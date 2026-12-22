@@ -607,8 +607,7 @@
   </div>
 
   <script>
-    // Optional: Paste your website-restricted YouTube Data API v3 key between the quotes below
-    const DEFAULT_YT_KEY = "AIzaSyCKCBKXcWlRa6j4exC8Kb9eJVqgL1RTiTg";
+    // YouTube Data API key is kept server-side in Cloudflare Worker (env.YT_API_KEY).
     
 
     // =========================================================================
@@ -764,7 +763,6 @@
       myMixLangs: (() => { const saved = loadStorage('svara_my_mix_langs', []); return Array.isArray(saved) ? saved.filter(id => id && id !== 'all').slice(0, 4) : []; })(),
       activeQuickPick: null,
       catalogMode: 'all', // 'all' | 'jiosaavn' | 'radio' | 'full' (Audius) | 'youtube'
-      youtubeApiKey: DEFAULT_YT_KEY || '',
       siteUnlocked: (() => { try { return sessionStorage.getItem('svara_site_unlocked_v2') === '1'; } catch (e) { return false; } })(),
       searchQuery: '',
       searchResults: [],
@@ -2152,11 +2150,11 @@
         };
       });
 
-      // Enrich YouTube durations asynchronously so search never blocks waiting for metadata
-      const ids = mapped.map(t => t.videoId).join(',');
-      if (ids && state.youtubeApiKey && !(externalSignal && externalSignal.aborted)) {
+      // Enrich YouTube durations asynchronously via Worker proxy (no API key in client code)
+      const ids = mapped.map(t => t.videoId).filter(Boolean).join(',');
+      if (ids && !(externalSignal && externalSignal.aborted)) {
         const linkedDur = makeLinkedSignal(externalSignal, 4000);
-        fetch(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${ids}&key=${encodeURIComponent(state.youtubeApiKey)}`, { signal: linkedDur.signal })
+        fetch(`${WORKER_BASE}/yt-videos?ids=${encodeURIComponent(ids)}`, { signal: linkedDur.signal })
           .then(r => r.ok ? r.json() : null)
           .then(dJson => {
             if (!dJson || !Array.isArray(dJson.items)) return;
