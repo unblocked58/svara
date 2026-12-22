@@ -1213,30 +1213,45 @@
 
     async function queryAudiusSingle(query, languageLabel) {
       // Query Audius directly first (worker /audius currently returns YouTube JSON)
-      const endpoints = [
-        `${AUDIUS_DIRECT_API}?query=${encodeURIComponent(query)}&app_name=svara`,
-        `${WORKER_BASE}/audius?q=${encodeURIComponent(query)}`
-      ];
-      let lastErr = null;
-      for (const url of endpoints) {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 9000);
-        try {
-          const res = await fetch(url, { signal: controller.signal });
-          clearTimeout(timeoutId);
-          if (!res.ok) throw new Error(`Audius API HTTP ${res.status}`);
-          const json = await res.json();
-          if (!Array.isArray(json?.data)) continue;
+      const directUrl = `${AUDIUS_DIRECT_API}?query=${encodeURIComponent(query)}&app_name=svara`;
+      let directErr = null;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 4500);
+      try {
+        const res = await fetch(directUrl, { signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error(`Audius API HTTP ${res.status}`);
+        const json = await res.json();
+        if (Array.isArray(json?.data)) {
           return json.data
             .filter(item => item.id && item.duration >= 60 && item.is_streamable !== false)
             .map(item => mapAudiusItem(item, languageLabel));
-        } catch (err) {
-          clearTimeout(timeoutId);
-          lastErr = err;
         }
+      } catch (err) {
+        clearTimeout(timer);
+        directErr = err;
       }
-      if (lastErr) throw lastErr;
-      return [];
+
+      // Fallback to worker /audius route
+      const workerUrl = `${WORKER_BASE}/audius?q=${encodeURIComponent(query)}`;
+      const wCtrl = new AbortController();
+      const wTimer = setTimeout(() => wCtrl.abort(), 5000);
+      try {
+        const res = await fetch(workerUrl, { signal: wCtrl.signal });
+        clearTimeout(wTimer);
+        if (!res.ok) throw new Error(`Worker /audius HTTP ${res.status}`);
+        const json = await res.json();
+        if (!Array.isArray(json?.data)) {
+          const gotKind = json?.kind ? ` (got ${json.kind})` : '';
+          throw new Error(`Audius unavailable: direct api.audius.co failed${directErr ? ` (${directErr.message})` : ''} and worker /audius did not return Audius data${gotKind}.`);
+        }
+        return json.data
+          .filter(item => item.id && item.duration >= 60 && item.is_streamable !== false)
+          .map(item => mapAudiusItem(item, languageLabel));
+      } catch (err) {
+        clearTimeout(wTimer);
+        throw err;
+      }
     }
 
     async function fetchFullTracksFromAudius(queryOrList, languageLabel = 'Global') {
@@ -1244,11 +1259,13 @@
       const seen = new Set();
       const combined = [];
       let lastErr = null;
+      let anySuccess = false;
 
       for (const q of queries) {
         if (!q) continue;
         try {
           const batch = await queryAudiusSingle(q, languageLabel);
+          anySuccess = true;
           for (const t of batch) {
             if (!seen.has(t.id)) {
               seen.add(t.id);
@@ -1258,6 +1275,8 @@
           if (combined.length >= 12) break;
         } catch (err) {
           lastErr = err;
+          // If the endpoint itself is unreachable or misconfigured, don't stall on extra retries
+          if (!anySuccess) break;
         }
       }
 
