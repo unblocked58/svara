@@ -427,6 +427,7 @@
             <i data-lucide="x" class="w-3.5 h-3.5"></i>
           </button>
           <kbd class="hidden sm:inline-block absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] rounded surface border border-soft text-mut">/</kbd>
+          <div id="search-suggestions" class="hidden absolute left-0 right-0 top-[calc(100%+6px)] surface border border-soft rounded-2xl shadow-xl overflow-hidden z-50 max-h-96 overflow-y-auto"></div>
         </div>
 
         <!-- Right Controls -->
@@ -508,7 +509,7 @@
         </div>
         <div class="min-w-0 flex-1">
           <div id="player-title" class="text-sm font-semibold truncate">Ready to play</div>
-          <div id="player-artist" class="text-xs text-sec truncate">Pick a genre or search a song</div>
+          <div id="player-artist" class="text-xs text-sec truncate">Pick a language or search a song</div>
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button id="btn-player-like" title="Like (L)" class="p-2 rounded-lg hover:bg-[var(--bg-hover)] text-sec transition-colors">
@@ -786,7 +787,7 @@
           <canvas id="np-visualizer" width="320" height="56" class="w-full max-w-xs h-14 rounded-xl"></canvas>
           <div class="text-center max-w-sm space-y-1">
             <h2 id="np-title" class="text-xl font-bold truncate">Ready to play</h2>
-            <p id="np-artist" class="text-sm text-sec truncate">Pick a genre or search a song</p>
+            <p id="np-artist" class="text-sm text-sec truncate">Pick a language or search a song</p>
           </div>
           <div class="w-full max-w-sm space-y-1.5">
             <input id="np-seek-slider" type="range" min="0" max="100" value="0" class="calm-range w-full" aria-label="Seek track" />
@@ -847,10 +848,10 @@
     const DEFAULT_ART = "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20240%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%234A7C59%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%232E4F42%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22240%22%20height%3D%22240%22%20fill%3D%22url(%23g)%22%2F%3E%3Cpath%20d%3D%22M52%20138C52%20100%2082%2070%20120%2070C158%2070%20188%20100%20188%20138%22%20fill%3D%22none%22%20stroke%3D%22rgba(255%2C255%2C255%2C0.9)%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M80%20150C80%20126%2098%20106%20120%20106C142%20106%20160%20126%20160%20150%22%20fill%3D%22none%22%20stroke%3D%22rgba(255%2C255%2C255%2C0.9)%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22120%22%20cy%3D%22164%22%20r%3D%2215%22%20fill%3D%22white%22%2F%3E%3C%2Fsvg%3E";
 
     // =========================================================================
-    // 2. LANGUAGE & GENRE CATALOG DEFINITIONS (Full-Length Live Streams)
+    // 2. LANGUAGE CATALOG DEFINITIONS (Full-Length Live Streams)
     // =========================================================================
     const LANGUAGES = [
-      { id: 'all', label: 'World Mix', query: 'chill acoustic', fallbacks: ['lofi chill', 'world music', 'global hits', 'indie vibes'], color: '#4A7C59' },
+      { id: 'all', label: 'World Mix', query: 'chill acoustic', fallbacks: ['lofi chill', 'world music', 'global hits', 'indie acoustic'], color: '#4A7C59' },
       { id: 'hindi', label: 'Hindi', query: 'hindi', fallbacks: ['bollywood hits', 'bollywood lofi', 'arijit singh', 'shreya ghoshal', 'hindi romantic', 'hindi indie'], color: '#C87A5B' },
       { id: 'telugu', label: 'Telugu', query: 'telugu', fallbacks: ['tollywood hits', 'telugu melody', 'telugu love songs', 'anirudh telugu', 'devi sri prasad'], color: '#5B7C99' },
       { id: 'tamil', label: 'Tamil', query: 'tamil', fallbacks: ['kollywood hits', 'ar rahman', 'anirudh tamil', 'tamil melody', 'ilayaraja'], color: '#8C6D53' },
@@ -864,186 +865,6 @@
       { id: 'arabic', label: 'Arabic', query: 'arabic', fallbacks: ['oud', 'arabic chill', 'arabic pop', 'levantine'], color: '#557A73' },
       { id: 'french', label: 'French', query: 'french acoustic', fallbacks: ['chanson', 'french lofi', 'french pop', 'paris cafe'], color: '#6A758C' }
     ];
-
-    const GENRES = [
-      {
-        id: 'focus',
-        label: 'Deep Focus',
-        subtitle: 'Instrumental & lofi',
-        icon: 'headphones',
-        gradient: 'from-[#3f6a58] via-[#4f7f6b] to-[#2e4f42]',
-        queries: {
-          all: ['lofi chill', 'instrumental focus', 'piano study', 'study beats'],
-          hindi: ['hindi lofi', 'bollywood instrumental', 'hindi acoustic', 'soft hindi'],
-          telugu: ['telugu lofi', 'telugu instrumental', 'soft telugu melody', 'telugu bgm'],
-          tamil: ['tamil lofi', 'tamil instrumental', 'ilayaraja instrumental', 'ar rahman instrumental'],
-          kannada: ['kannada lofi', 'kannada instrumental', 'soft kannada melody'],
-          malayalam: ['malayalam lofi', 'malayalam instrumental', 'soft malayalam melody'],
-          punjabi: ['punjabi lofi', 'soft punjabi acoustic', 'punjabi chill'],
-          english: ['deep focus', 'study piano', 'lo fi beats', 'ambient instrumental'],
-          korean: ['korean lofi', 'k drama piano', 'korean acoustic'],
-          japanese: ['japanese lofi', 'anime piano', 'joe hisaishi'],
-          spanish: ['spanish acoustic guitar', 'latin lofi', 'bossa nova chill'],
-          arabic: ['oud calm', 'arabic instrumental', 'arabic lofi'],
-          french: ['paris cafe piano', 'french lofi', 'french acoustic']
-        }
-      },
-      {
-        id: 'chill',
-        label: 'Chill & Unwind',
-        subtitle: 'Soft & acoustic',
-        icon: 'coffee',
-        gradient: 'from-[#4f6d85] via-[#5b7c99] to-[#395166]',
-        queries: {
-          all: ['chill acoustic', 'rainy day lofi', 'evening unwind', 'indie chill'],
-          hindi: ['hindi unplugged', 'rainy hindi songs', 'bollywood chill', 'soft bollywood'],
-          telugu: ['telugu melody', 'telugu unplugged', 'rainy telugu', 'soft telugu'],
-          tamil: ['tamil melody', 'tamil unplugged', 'rainy tamil songs', 'soft tamil'],
-          kannada: ['kannada melody', 'rainy kannada', 'kannada acoustic'],
-          malayalam: ['malayalam melody', 'kerala chill', 'rainy malayalam', 'malayalam unplugged'],
-          punjabi: ['punjabi chill', 'soft punjabi', 'punjabi unplugged'],
-          english: ['evening acoustic', 'indie folk chill', 'coffeehouse', 'soft indie'],
-          korean: ['korean indie chill', 'k drama ost', 'korean ballad'],
-          japanese: ['japanese chill', 'city pop chill', 'ghibli relaxing'],
-          spanish: ['latin chill', 'spanish acoustic', 'bachata chill'],
-          arabic: ['arabic chill', 'arabic acoustic', 'desert lofi'],
-          french: ['french cafe', 'chanson chill', 'french indie']
-        }
-      },
-      {
-        id: 'feelgood',
-        label: 'Feel-Good',
-        subtitle: 'Bright & upbeat',
-        icon: 'sun',
-        gradient: 'from-[#b86d4b] via-[#c87a5b] to-[#8f4f36]',
-        queries: {
-          all: ['feel good indie', 'happy acoustic', 'upbeat pop', 'bollywood feel good'],
-          hindi: ['bollywood feel good', 'happy hindi songs', 'hindi upbeat', 'amit trivedi'],
-          telugu: ['telugu feel good', 'happy telugu songs', 'telugu upbeat', 'anirudh telugu'],
-          tamil: ['tamil feel good', 'tamil upbeat', 'ar rahman hits', 'anirudh tamil'],
-          kannada: ['kannada feel good', 'kannada hits', 'kannada upbeat'],
-          malayalam: ['malayalam feel good', 'happy malayalam songs', 'mollywood hits'],
-          punjabi: ['punjabi upbeat', 'diljit dosanjh', 'punjabi feel good'],
-          english: ['feel good pop', 'sunny indie', 'happy acoustic', 'upbeat indie'],
-          korean: ['upbeat kpop', 'happy kpop', 'kpop hits'],
-          japanese: ['jpop hits', 'city pop', 'happy anime'],
-          spanish: ['latin pop hits', 'upbeat spanish', 'salsa chill'],
-          arabic: ['arabic pop hits', 'arabic upbeat', 'feel good arabic'],
-          french: ['french pop hits', 'upbeat chanson', 'indie french']
-        }
-      },
-      {
-        id: 'romantic',
-        label: 'Romantic',
-        subtitle: 'Warm love songs',
-        icon: 'heart',
-        gradient: 'from-[#9e5d6b] via-[#b46d7b] to-[#743f4b]',
-        queries: {
-          all: ['romantic hits', 'love songs acoustic', 'hindi romantic', 'english love songs'],
-          hindi: ['hindi romantic', 'arijit singh love', 'bollywood love songs', 'shreya ghoshal romantic'],
-          telugu: ['telugu love songs', 'telugu romantic melody', 'sid sriram telugu', 'telugu duet'],
-          tamil: ['tamil love songs', 'tamil romantic melody', 'ar rahman love', 'harris jayaraj'],
-          kannada: ['kannada romantic', 'kannada love songs', 'sonu nigam kannada'],
-          malayalam: ['malayalam romantic', 'malayalam love songs', 'vineeth sreenivasan'],
-          punjabi: ['punjabi romantic', 'punjabi love songs', 'satinder sartaaj'],
-          english: ['romantic acoustic', 'love ballads', 'indie love songs', 'soft love songs'],
-          korean: ['korean love songs', 'k drama romantic ost', 'korean ballad'],
-          japanese: ['japanese love songs', 'jpop ballad', 'anime love ost'],
-          spanish: ['latin romantic', 'bachata love', 'spanish ballads'],
-          arabic: ['arabic romantic', 'arabic love songs', 'fairuz love'],
-          french: ['french love songs', 'romantic chanson', 'paris romance']
-        }
-      },
-      {
-        id: 'nostalgia',
-        label: '90s Classics',
-        subtitle: 'Timeless gold',
-        icon: 'disc-3',
-        gradient: 'from-[#6f5d7d] via-[#7d6b8e] to-[#4f415c]',
-        queries: {
-          all: ['90s bollywood', '90s classic hits', '90s tamil melody', '90s soft rock'],
-          hindi: ['90s bollywood', 'kumar sanu', 'alka yagnik', '90s hindi melody', 'kk hits'],
-          telugu: ['90s telugu', 'spb telugu hits', '90s telugu melody', 'chitra telugu'],
-          tamil: ['90s tamil', 'ilayaraja 90s', 'ar rahman 90s', 'spb tamil hits'],
-          kannada: ['90s kannada', 'rajesh krishnan', 'spb kannada', '90s kannada melody'],
-          malayalam: ['90s malayalam', 'ks chithra malayalam', 'yesudas hits', '90s mollywood'],
-          punjabi: ['90s punjabi', 'classic punjabi hits', 'gurdas maan'],
-          english: ['90s soft rock', '90s classics', '90s acoustic hits', '90s pop'],
-          korean: ['classic kpop', '90s kpop', 'old k drama ost'],
-          japanese: ['80s city pop', '90s jpop', 'classic anime'],
-          spanish: ['90s latin pop', 'classic spanish hits', 'boleros'],
-          arabic: ['classic arabic', 'fairuz', '90s arabic pop'],
-          french: ['classic chanson', '90s french pop', 'edith piaf']
-        }
-      },
-      {
-        id: 'drive',
-        label: 'Road Trip',
-        subtitle: 'Highway melodies',
-        icon: 'car',
-        gradient: 'from-[#3d6f78] via-[#4f848d] to-[#2b4f56]',
-        queries: {
-          all: ['road trip songs', 'night drive music', 'hindi travel songs', 'indie drive'],
-          hindi: ['hindi road trip', 'bollywood travel songs', 'hindi night drive', 'pritam hits'],
-          telugu: ['telugu travel songs', 'telugu road trip', 'telugu night drive', 'dsp hits'],
-          tamil: ['tamil road trip', 'tamil travel songs', 'yuvan night drive', 'anirudh hits'],
-          kannada: ['kannada travel songs', 'kannada road trip', 'kannada long drive'],
-          malayalam: ['malayalam travel songs', 'malayalam road trip', 'sushin shyam'],
-          punjabi: ['punjabi night drive', 'ap dhillon', 'punjabi road trip'],
-          english: ['road trip indie', 'night drive pop', 'highway rock', 'driving acoustic'],
-          korean: ['korean night drive', 'kpop road trip', 'korean indie drive'],
-          japanese: ['city pop drive', 'tokyo night drive', 'jpop road trip'],
-          spanish: ['latin road trip', 'spanish driving', 'latin indie'],
-          arabic: ['arabic drive', 'arabic modern pop', 'oud fusion'],
-          french: ['french road trip', 'indie french pop', 'paris drive']
-        }
-      },
-      {
-        id: 'workout',
-        label: 'Workout',
-        subtitle: 'Energy & tempo',
-        icon: 'zap',
-        gradient: 'from-[#9a5540] via-[#b8654b] to-[#6e3a2b]',
-        queries: {
-          all: ['workout hits', 'gym energy music', 'punjabi workout', 'electronic energy'],
-          hindi: ['hindi workout', 'bollywood gym songs', 'high energy hindi', 'hindi party hits'],
-          telugu: ['telugu mass songs', 'telugu gym songs', 'telugu dance hits', 'thaman hits'],
-          tamil: ['tamil mass songs', 'tamil gym workout', 'anirudh kuthu', 'tamil dance hits'],
-          kannada: ['kannada mass songs', 'kannada dance hits', 'kannada energy'],
-          malayalam: ['malayalam workout', 'malayalam party hits', 'malayalam energetic'],
-          punjabi: ['punjabi workout', 'gym punjabi hits', 'karan aujla', 'sidhu moose wala'],
-          english: ['workout pop', 'gym hip hop', 'running beats', 'electronic workout'],
-          korean: ['kpop workout', 'kpop gym hits', 'high energy kpop'],
-          japanese: ['anime workout', 'jrock energy', 'jpop workout'],
-          spanish: ['latin workout', 'reggaeton hits', 'salsa energy'],
-          arabic: ['arabic dance hits', 'arabic workout', 'dabke energy'],
-          french: ['french workout', 'french electronic', 'french hip hop']
-        }
-      },
-      {
-        id: 'devotional',
-        label: 'Devotional',
-        subtitle: 'Peaceful & spiritual',
-        icon: 'sparkles',
-        gradient: 'from-[#8a6d3b] via-[#a38148] to-[#5e4a27]',
-        queries: {
-          all: ['peaceful devotional', 'morning bhajan', 'suprabhatam', 'spiritual acoustic'],
-          hindi: ['morning bhajan', 'hindi devotional', 'hanuman chalisa', 'shiva tandav', 'krishna flute'],
-          telugu: ['telugu devotional', 'venkateswara suprabhatam', 'telugu bhakti songs', 'annamacharya'],
-          tamil: ['tamil devotional', 'murugan songs', 'carnatic peaceful', 'tamil bhakti'],
-          kannada: ['kannada devotional', 'dasara padagalu', 'kannada bhakti'],
-          malayalam: ['malayalam devotional', 'ayyappa songs', 'malayalam bhakti', 'yesudas devotional'],
-          punjabi: ['gurbani shabad', 'punjabi devotional', 'waheguru simran'],
-          english: ['peaceful gospel', 'spiritual instrumental', 'meditation flute', 'sacred choir'],
-          korean: ['korean peaceful piano', 'korean healing music', 'korean calm'],
-          japanese: ['zen flute', 'japanese temple calm', 'shakuhachi peaceful'],
-          spanish: ['spiritual guitar', 'peaceful sacred', 'spanish hymn'],
-          arabic: ['spiritual oud', 'sufi music', 'arabic peaceful'],
-          french: ['peaceful choir', 'french sacred', 'calm harp']
-        }
-      }
-    ];
-    const MOODS = GENRES;
 
     const QUICK_PICKS = {
       all: [
@@ -1088,7 +909,7 @@
         { label: 'Sanjith Hegde', query: 'sanjith hegde' },
         { label: '90s Kannada', query: '90s kannada' },
         { label: 'Kannada Melody', query: 'kannada melody' },
-        { label: 'Rainy Vibe', query: 'rainy kannada' }
+        { label: 'Kannada Hits', query: 'kannada hits' }
       ],
       malayalam: [
         { label: 'Sushin Shyam', query: 'sushin shyam' },
@@ -1170,7 +991,6 @@
       view: 'home', // 'home' | 'search' | 'languages' | 'library' | 'playlist'
       activePlaylistId: null,
       selectedLanguage: 'all',
-      activeMoodId: null,
       activeQuickPick: null,
       catalogMode: 'all', // 'all' | 'jiosaavn' | 'radio' | 'full' (Audius) | 'youtube'
       youtubeApiKey: DEFAULT_YT_KEY || '',
@@ -1180,6 +1000,11 @@
       searchPage: 1,
       searchHasMore: false,
       searchLoadingMore: false,
+      searchLoadingMoreSources: false,
+      searchElapsedMs: null,
+      searchFromCache: false,
+      searchSort: 'best', // 'best' | 'short' | 'long' | 'title'
+      searchLangFilter: 'all',
       recentSearches: loadStorage('svara_recent_searches', []),
       languageTracks: {},
       languageMeta: {},
@@ -1564,7 +1389,7 @@
       } else {
         state.isPlaying = false;
         updatePlayerUI();
-        showToast('Audio blocked right now — try Live Radio or another genre');
+        showToast('Audio blocked right now — try Live Radio or another language');
       }
     }
 
@@ -2238,9 +2063,19 @@
       return decodeHtmlEntities(raw)
         .replace(/\|.*$/, '')
         .replace(/[\(\[][^\)\]]*(official|video|audio|lyric|lyrical|full\s*song|4k|hd|mv|teaser|trailer|status|feat\.?|ft\.?)[^\)\]]*[\)\]]/gi, '')
-        .replace(/\b(official\s*(music\s*)?video|full\s*video\s*song|full\s*audio\s*song|lyrical\s*video|lyrics?|lyrical|audio|video|full\s*song|4k|8k|hd|mv|whatsapp\s*status|status|official)\b/gi, '')
+        .replace(/\b(official\s*(music\s*)?video|full\s*video\s*song|full\s*audio\s*song|lyrical\s*video|lyrics?|lyrical|audio|video|full\s*song|songs?|mp3|download|free|4k|8k|hd|mv|whatsapp\s*status|status|official)\b/gi, '')
+        .replace(/\s+by\s+/gi, ' ')
+        .replace(/\s+-\s+/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
+    }
+
+    function stripDiacritics(str = '') {
+      return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function normalizeSearchInput(raw = '') {
+      return String(raw || '').replace(/^[\s"'`]+|[\s"'`]+$/g, '').replace(/\s+/g, ' ').trim();
     }
 
     window.findPlayableAudio = function(rawTitle) {
@@ -2254,12 +2089,13 @@
 
     async function fetchJioSaavnSinglePage(query, languageLabel = 'Global', page = 1, limit = 40, externalSignal = null) {
       const endpoints = [
-        `${WORKER_BASE}/saavn?q=${encodeURIComponent(query)}&limit=${limit}&page=${page}`,
-        `${SAAVN_DIRECT_API}?query=${encodeURIComponent(query)}&limit=${limit}&page=${page}`
+        { url: `${WORKER_BASE}/saavn?q=${encodeURIComponent(query)}&limit=${limit}&page=${page}`, timeoutMs: 4500 },
+        { url: `${SAAVN_DIRECT_API}?query=${encodeURIComponent(query)}&limit=${limit}&page=${page}`, timeoutMs: 5500 }
       ];
-      for (const url of endpoints) {
+      for (const ep of endpoints) {
         if (externalSignal && externalSignal.aborted) return { tracks: [], total: 0, page, hasMore: false };
-        const linked = makeLinkedSignal(externalSignal, 7000);
+        const linked = makeLinkedSignal(externalSignal, ep.timeoutMs);
+        const url = ep.url;
         try {
           const res = await fetch(url, { signal: linked.signal });
           linked.cleanup();
@@ -2290,16 +2126,25 @@
       if (page > 1 && primary.tracks.length === 0) {
         return fetchJioSaavnSinglePage(query, languageLabel, 1, limit, externalSignal);
       }
-      if (page === 1 && primary.tracks.length < 5) {
+      if (page === 1 && primary.tracks.length < 4) {
         const cleaned = cleanMusicQuery(query);
         if (cleaned && cleaned.toLowerCase() !== String(query).trim().toLowerCase()) {
           const retry = await fetchJioSaavnSinglePage(cleaned, languageLabel, 1, limit, externalSignal);
-          return {
-            tracks: dedupeTracks([...primary.tracks, ...retry.tracks]),
-            total: Math.max(primary.total, retry.total),
-            page: 1,
-            hasMore: primary.hasMore || retry.hasMore
-          };
+          if (retry.tracks.length > 0 || primary.tracks.length > 0) {
+            return {
+              tracks: dedupeTracks([...primary.tracks, ...retry.tracks]),
+              total: Math.max(primary.total, retry.total),
+              page: 1,
+              hasMore: primary.hasMore || retry.hasMore
+            };
+          }
+        }
+        // Last-resort relaxation for long multi-word queries returning zero matches
+        const tokens = (cleaned || String(query || '')).trim().split(/\s+/).filter(w => w.length >= 2);
+        if (primary.tracks.length === 0 && tokens.length >= 3) {
+          const relaxed = tokens.slice(0, 2).join(' ');
+          const relaxedRes = await fetchJioSaavnSinglePage(relaxed, languageLabel, 1, limit, externalSignal);
+          return relaxedRes;
         }
       }
       return primary;
@@ -2355,25 +2200,7 @@
       }
 
       const items = (data.items || []).filter(i => i.id && i.id.videoId);
-      const ids = items.map(i => i.id.videoId).join(',');
-      const durMap = {};
-      if (ids && state.youtubeApiKey) {
-        const dCtrl = new AbortController();
-        const dTimer = setTimeout(() => dCtrl.abort(), 4000);
-        try {
-          const dRes = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${ids}&key=${encodeURIComponent(state.youtubeApiKey)}`, { signal: dCtrl.signal });
-          if (dRes.ok) {
-            const dJson = await dRes.json();
-            (dJson.items || []).forEach(v => {
-              durMap[v.id] = parseIsoDuration(v.contentDetails && v.contentDetails.duration);
-            });
-          }
-        } catch (e) {} finally {
-          clearTimeout(dTimer);
-        }
-      }
-
-      return items.map(i => {
+      const mapped = items.map(i => {
         const vid = i.id.videoId;
         const snip = i.snippet || {};
         return {
@@ -2383,7 +2210,7 @@
           artist: decodeHtmlEntities(snip.channelTitle || 'YouTube'),
           album: 'YouTube Music',
           language: languageLabel,
-          durationSec: durMap[vid] || 0,
+          durationSec: 0,
           art: (snip.thumbnails && (snip.thumbnails.high || snip.thumbnails.medium || snip.thumbnails.default) || {}).url || DEFAULT_ART,
           previewUrl: `https://www.youtube.com/watch?v=${vid}`,
           isYouTube: true,
@@ -2392,6 +2219,29 @@
           source: 'YouTube'
         };
       });
+
+      // Enrich YouTube durations asynchronously so search never blocks waiting for metadata
+      const ids = mapped.map(t => t.videoId).join(',');
+      if (ids && state.youtubeApiKey && !(externalSignal && externalSignal.aborted)) {
+        const linkedDur = makeLinkedSignal(externalSignal, 4000);
+        fetch(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${ids}&key=${encodeURIComponent(state.youtubeApiKey)}`, { signal: linkedDur.signal })
+          .then(r => r.ok ? r.json() : null)
+          .then(dJson => {
+            if (!dJson || !Array.isArray(dJson.items)) return;
+            const durMap = {};
+            dJson.items.forEach(v => { durMap[v.id] = parseIsoDuration(v.contentDetails && v.contentDetails.duration); });
+            let patched = false;
+            mapped.forEach(t => { if (durMap[t.videoId]) { t.durationSec = durMap[t.videoId]; patched = true; } });
+            if (patched && state.view === 'search' && state.searchResults.some(t => t.isYouTube && durMap[t.videoId])) {
+              state.searchResults = state.searchResults.map(t => (t.isYouTube && durMap[t.videoId]) ? { ...t, durationSec: durMap[t.videoId] } : t);
+              renderCurrentView();
+            }
+          })
+          .catch(() => {})
+          .finally(() => linkedDur.cleanup());
+      }
+
+      return mapped;
     }
 
     async function fetchRadioStations(query, languageLabel = 'Global', externalSignal = null) {
@@ -2526,29 +2376,52 @@
       };
     }
 
+    const SEARCH_VARIANT_TERMS = ['remix', 'slowed', 'reverb', '8d', 'ringtone', 'status', 'mashup', 'cover', 'karaoke', 'sped up', 'nightcore', 'jukebox', 'nonstop', 'instrumental', 'lo fi flip'];
+
     function rankSearchResults(tracks, query) {
       const unique = dedupeTracks(tracks);
-      const qNorm = normalizeBaseTitle(query);
+      const qNorm = stripDiacritics(normalizeBaseTitle(query));
       if (!qNorm) return unique;
       const tokens = qNorm.split(' ').filter(Boolean);
+      const activeVariantTerms = SEARCH_VARIANT_TERMS.filter(term => !qNorm.includes(term));
+
+      const wordMatches = (hayWords, tok) => hayWords.some(w => w === tok || (tok.length >= 3 && w.startsWith(tok)));
+
       const scoreTrack = (t) => {
-        const title = normalizeBaseTitle(t.title || '');
-        const artist = normalizeBaseTitle(t.artist || '');
-        const album = normalizeBaseTitle(t.album || '');
+        const title = stripDiacritics(normalizeBaseTitle(t.title || ''));
+        const artist = stripDiacritics(normalizeBaseTitle(t.artist || ''));
+        const album = stripDiacritics(normalizeBaseTitle(t.album || ''));
+        const titleWords = title.split(' ').filter(Boolean);
+        const combinedWords = `${title} ${artist}`.split(' ').filter(Boolean);
         let score = 0;
-        if (title === qNorm) score += 100;
-        else if (title.startsWith(qNorm)) score += 60;
-        else if (title.includes(qNorm)) score += 45;
-        if (tokens.length > 1 && tokens.every(tok => title.includes(tok))) score += 35;
-        if (artist === qNorm) score += 55;
-        else if (artist.includes(qNorm)) score += 35;
-        else if (tokens.every(tok => title.includes(tok) || artist.includes(tok))) score += 20;
-        if (album && album.includes(qNorm)) score += 10;
+
+        if (title === qNorm) score += 110;
+        else if (title.startsWith(qNorm)) score += 68;
+        else if (title.includes(qNorm)) score += 48;
+
+        if (tokens.length > 0 && tokens.every(tok => wordMatches(titleWords, tok))) score += 38;
+        else if (tokens.length > 1 && tokens.every(tok => wordMatches(combinedWords, tok))) score += 24;
+        else score += tokens.filter(tok => wordMatches(combinedWords, tok)).length * 8;
+
+        if (artist === qNorm) score += 58;
+        else if (artist.startsWith(qNorm)) score += 42;
+        else if (artist.includes(qNorm)) score += 34;
+        if (album && album.includes(qNorm)) score += 12;
+
+        // Deprioritize remixes/ringtones/jukeboxes/slowed versions unless the user searched for them
+        if (activeVariantTerms.some(term => title.includes(term))) score -= 22;
+
+        // Slight preference for standard full-song duration (90s-480s) over snippets or 1-hr jukeboxes
+        const dur = Number(t.durationSec) || 0;
+        if (dur >= 90 && dur <= 480) score += 6;
+        else if (dur > 900 && !qNorm.includes('jukebox') && !qNorm.includes('nonstop')) score -= 18;
+
         // Prefer full direct playable audio over YouTube on company networks when relevance is close
         if (!t.isYouTube && t.previewUrl) score += 18;
         if (t.source === 'JioSaavn') score += 6;
         return score;
       };
+
       return unique
         .map((track, idx) => ({ track, idx, score: scoreTrack(track) }))
         .sort((a, b) => (b.score - a.score) || (a.idx - b.idx))
@@ -2624,74 +2497,12 @@
       return [tracks[idx], ...tracks.slice(0, idx), ...tracks.slice(idx + 1)];
     }
 
-    window.playMood = async function(moodId, options = {}) {
-      const mood = MOODS.find(m => m.id === moodId);
-      if (!mood) return;
-      const autoPlay = options.autoPlay !== false;
-      const langId = options.langId || state.selectedLanguage || 'all';
-      const langObj = LANGUAGES.find(l => l.id === langId) || LANGUAGES[0];
-      const pool = mood.queries[langId] || mood.queries.all || [langObj.query];
-      const query = pool[Math.floor(Math.random() * pool.length)];
-      const page = 1 + Math.floor(Math.random() * 4);
-      const cacheKey = `${state.catalogMode}:${langId}`;
-
-      state.selectedLanguage = langId;
-      state.activeMoodId = mood.id;
-      state.activeQuickPick = null;
-      state.isLoading = true;
-      state.apiError = null;
-      if (state.view === 'search') {
-        state.view = 'home';
-        updateNavActive();
-      }
-      renderCurrentView();
-
-      try {
-        const result = await fetchTracksFromAPI(query, langObj.label, {
-          page,
-          shuffle: true,
-          langId: `${langId}:${mood.id}`
-        });
-        const ordered = prioritizePlayableFirst(result.tracks);
-        state.languageTracks[cacheKey] = ordered;
-        state.languageMeta[cacheKey] = {
-          page: result.page || page,
-          hasMore: !!result.hasMore,
-          total: result.total || ordered.length,
-          query,
-          loadingMore: false
-        };
-        if (autoPlay && ordered.length) {
-          playTrackList(ordered, 0);
-          showToast(`Playing ${langObj.label} • ${mood.label}`);
-        } else {
-          showToast(`Loaded ${langObj.label} • ${mood.label}`);
-        }
-      } catch (e) {
-        state.apiError = `Could not load ${mood.label} right now. Tap Shuffle Fresh or try Live Radio.`;
-      } finally {
-        state.isLoading = false;
-        renderCurrentView();
-      }
-    };
-
-    window.playGenre = window.playMood;
-
-    function getTimeOfDayMeta() {
-      const hour = new Date().getHours();
-      if (hour >= 5 && hour < 12) return { greeting: 'Good morning', vibe: 'Gentle starts & fresh melodies', genreId: 'feelgood', genreLabel: 'Morning Lift' };
-      if (hour >= 12 && hour < 17) return { greeting: 'Good afternoon', vibe: 'Steady focus while you work', genreId: 'focus', genreLabel: 'Work Focus' };
-      if (hour >= 17 && hour < 22) return { greeting: 'Good evening', vibe: 'Soft acoustics to unwind', genreId: 'chill', genreLabel: 'Evening Unwind' };
-      return { greeting: 'Late night', vibe: 'Easy, low-key listening', genreId: 'romantic', genreLabel: 'Night Melodies' };
-    }
-
     window.playLiveRadioNow = async function() {
       const langId = state.selectedLanguage || 'all';
       const langObj = LANGUAGES.find(l => l.id === langId) || LANGUAGES[0];
       const radioQuery = langId === 'all' ? 'lofi' : langObj.label.toLowerCase().split(' ')[0];
       state.isLoading = true;
       state.apiError = null;
-      state.activeMoodId = null;
       state.activeQuickPick = { label: 'Live Radio', query: radioQuery };
       renderCurrentView();
       try {
@@ -2712,16 +2523,52 @@
       }
     };
 
-    window.playSomethingGood = function() {
-      const genre = GENRES[Math.floor(Math.random() * GENRES.length)];
+    window.playSomethingGood = async function() {
       const langId = state.selectedLanguage === 'all'
         ? LANGUAGES[1 + Math.floor(Math.random() * 6)].id
         : state.selectedLanguage;
-      window.playMood(genre.id, { langId, autoPlay: true });
+      const langObj = LANGUAGES.find(l => l.id === langId) || LANGUAGES[0];
+      const seed = pickFreshLanguageSeed(langObj);
+      const cacheKey = `${state.catalogMode}:${langId}`;
+      state.selectedLanguage = langId;
+      state.activeQuickPick = null;
+      state.isLoading = true;
+      state.apiError = null;
+      if (state.view === 'search') {
+        state.view = 'home';
+        updateNavActive();
+      }
+      renderCurrentView();
+      try {
+        const result = await fetchTracksFromAPI(seed.query, langObj.label, {
+          page: seed.page,
+          shuffle: true,
+          langId
+        });
+        const ordered = prioritizePlayableFirst(result.tracks);
+        state.languageTracks[cacheKey] = ordered;
+        state.languageMeta[cacheKey] = {
+          page: result.page || seed.page,
+          hasMore: !!result.hasMore,
+          total: result.total || ordered.length,
+          query: seed.query,
+          loadingMore: false
+        };
+        if (ordered.length) {
+          playTrackList(ordered, 0);
+          showToast(`Playing fresh ${langObj.label} mix`);
+        } else {
+          showToast('No songs returned — try again or Live Radio');
+        }
+      } catch (e) {
+        state.apiError = `Could not load ${langObj.label} right now. Tap Shuffle Fresh or try Live Radio.`;
+      } finally {
+        state.isLoading = false;
+        renderCurrentView();
+      }
     };
 
-    window.clearActiveFilter = function() {
-      state.activeMoodId = null;
+    window.clearQuickPick = function() {
       state.activeQuickPick = null;
       loadLanguageTracks(state.selectedLanguage, { fresh: true });
     };
@@ -2739,7 +2586,6 @@
       }
 
       state.activeQuickPick = { label, query };
-      state.activeMoodId = null;
       state.isLoading = true;
       state.apiError = null;
       if (state.view === 'search') {
@@ -2776,9 +2622,7 @@
       if (state.catalogMode === mode) return;
       state.catalogMode = mode;
       if (state.view === 'search' && state.searchQuery) {
-        runSearch(state.searchQuery);
-      } else if (state.activeMoodId) {
-        window.playMood(state.activeMoodId, { autoPlay: false });
+        runSearch(state.searchQuery, { immediate: true, force: true });
       } else if (state.activeQuickPick) {
         const qp = state.activeQuickPick;
         state.activeQuickPick = null;
@@ -2789,10 +2633,6 @@
     };
 
     window.refreshHomeTracks = function() {
-      if (state.activeMoodId) {
-        window.playMood(state.activeMoodId, { autoPlay: false });
-        return;
-      }
       if (state.activeQuickPick) {
         const qp = state.activeQuickPick;
         state.activeQuickPick = null;
@@ -2805,7 +2645,6 @@
     async function loadLanguageTracks(langId, options = {}) {
       state.selectedLanguage = langId;
       if (options.clearFilters !== false) {
-        state.activeMoodId = null;
         state.activeQuickPick = null;
       }
       const cacheKey = `${state.catalogMode}:${langId}`;
@@ -2876,11 +2715,24 @@
 
     let searchDebounce = null;
     let searchAbortCtrl = null;
+    let lastCompletedSearchKey = '';
+    let searchSuggestions = [];
+    let activeSuggestionIdx = -1;
     const searchCache = new Map();
-    const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
+    const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
+
+    function getSearchCacheKey(mode, q) {
+      return `${mode}:${stripDiacritics(normalizeSearchInput(q)).toLowerCase()}`;
+    }
+
+    function setSearchCache(key, entry) {
+      if (searchCache.has(key)) searchCache.delete(key);
+      else if (searchCache.size >= 60) searchCache.delete(searchCache.keys().next().value);
+      searchCache.set(key, { ...entry, at: Date.now() });
+    }
 
     function recordRecentSearch(q) {
-      const clean = q.trim();
+      const clean = normalizeSearchInput(q);
       if (clean.length < 2) return;
       const list = Array.isArray(state.recentSearches) ? state.recentSearches : [];
       state.recentSearches = [clean, ...list.filter(item => item.toLowerCase() !== clean.toLowerCase())].slice(0, 8);
@@ -2892,59 +2744,250 @@
       state.recentSearches = (state.recentSearches || []).filter(item => item !== q);
       saveStorage('svara_recent_searches', state.recentSearches);
       renderCurrentView();
+      renderSearchSuggestions(document.getElementById('global-search-input')?.value || '');
     };
 
     window.clearRecentSearches = function() {
       state.recentSearches = [];
       saveStorage('svara_recent_searches', []);
       renderCurrentView();
+      renderSearchSuggestions('');
+    };
+
+    function getAllKnownArtists() {
+      const seen = new Set();
+      const out = [];
+      Object.values(QUICK_PICKS).forEach(list => {
+        (list || []).forEach(p => {
+          const key = p.label.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            out.push(p);
+          }
+        });
+      });
+      return out;
+    }
+
+    function getLocalTrackIndex() {
+      const pool = [
+        ...(state.likedTracks || []),
+        ...(state.recentTracks || []),
+        ...((state.playlists || []).flatMap(p => p.tracks || [])),
+        ...Object.values(state.languageTracks || {}).flat()
+      ];
+      return dedupeTracks(pool);
+    }
+
+    function buildSearchSuggestions(rawVal) {
+      const q = normalizeSearchInput(rawVal);
+      const qLow = stripDiacritics(q).toLowerCase();
+      const items = [];
+      const seenQueries = new Set();
+
+      const pushQuery = (type, label, query, sub = '') => {
+        const key = `${type}:${query.toLowerCase()}`;
+        if (seenQueries.has(key)) return;
+        seenQueries.add(key);
+        items.push({ type, label, query, sub });
+      };
+
+      // 1. Recent searches
+      (state.recentSearches || [])
+        .filter(r => !qLow || stripDiacritics(r).toLowerCase().includes(qLow))
+        .slice(0, qLow ? 3 : 5)
+        .forEach(r => pushQuery('recent', r, r, 'Recent'));
+
+      // 2. Cached queries matching input (instant!)
+      if (qLow) {
+        for (const [k, v] of Array.from(searchCache.entries()).reverse()) {
+          if (Date.now() - v.at >= SEARCH_CACHE_TTL_MS) continue;
+          const qPart = k.split(':').slice(1).join(':');
+          if (qPart && qPart.includes(qLow) && qPart !== qLow) {
+            pushQuery('cache', qPart, qPart, `${v.tracks.length} cached`);
+          }
+          if (items.length >= 6) break;
+        }
+      }
+
+      // 3. Instant local track matches (zero latency play!)
+      if (qLow.length >= 2) {
+        const localHits = getLocalTrackIndex()
+          .filter(t => {
+            const title = stripDiacritics(t.title || '').toLowerCase();
+            const artist = stripDiacritics(t.artist || '').toLowerCase();
+            return title.includes(qLow) || artist.includes(qLow);
+          })
+          .slice(0, 3);
+        localHits.forEach(t => items.push({
+          type: 'track',
+          label: formatDisplayTitle(t.title),
+          sub: `${t.artist} • ${t.source === 'JioSaavn' ? 'Full' : (t.source || 'Play')}`,
+          query: t.title,
+          track: t
+        }));
+      }
+
+      // 4. Known artists / Quick Picks
+      getAllKnownArtists()
+        .filter(a => !qLow || stripDiacritics(a.label).toLowerCase().includes(qLow) || stripDiacritics(a.query).toLowerCase().includes(qLow))
+        .slice(0, qLow ? 4 : 5)
+        .forEach(a => pushQuery('artist', a.label, a.query, 'Quick search'));
+
+      return items.slice(0, 8);
+    }
+
+    function hideSearchSuggestions() {
+      const box = document.getElementById('search-suggestions');
+      if (box) box.classList.add('hidden');
+      activeSuggestionIdx = -1;
+    }
+
+    function renderSearchSuggestions(rawVal) {
+      const box = document.getElementById('search-suggestions');
+      if (!box) return;
+      searchSuggestions = buildSearchSuggestions(rawVal);
+      activeSuggestionIdx = -1;
+      if (!searchSuggestions.length) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.innerHTML = searchSuggestions.map((s, idx) => {
+        const icon = s.type === 'recent' ? 'history' : (s.type === 'cache' ? 'zap' : (s.type === 'track' ? 'play' : 'search'));
+        return `
+          <button type="button" data-sug-idx="${idx}" onmousedown="selectSearchSuggestion(${idx}, event)" class="w-full flex items-center gap-3 px-3.5 py-2.5 text-left text-xs hover:bg-[var(--bg-hover)] transition-colors border-b last:border-b-0 border-soft">
+            <span class="w-7 h-7 rounded-lg subtle-bg flex items-center justify-center shrink-0 text-sec">
+              ${s.type === 'track' && s.track && s.track.art
+                ? `<img src="${s.track.art}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" class="w-full h-full object-cover rounded-lg" />`
+                : `<i data-lucide="${icon}" class="w-3.5 h-3.5"></i>`
+              }
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block font-medium truncate text-[var(--text-primary)]">${escapeHtml(s.label)}</span>
+              <span class="block text-[11px] text-mut truncate">${escapeHtml(s.sub)}</span>
+            </span>
+            <span class="text-[10px] text-mut shrink-0">${s.type === 'track' ? 'Play' : '↵'}</span>
+          </button>
+        `;
+      }).join('');
+      box.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function highlightSuggestion(idx) {
+      const box = document.getElementById('search-suggestions');
+      if (!box) return;
+      box.querySelectorAll('[data-sug-idx]').forEach((el) => {
+        const active = Number(el.dataset.sugIdx) === idx;
+        el.classList.toggle('bg-[var(--bg-hover)]', active);
+      });
+    }
+
+    window.selectSearchSuggestion = function(idx, ev) {
+      if (ev) ev.preventDefault();
+      const s = searchSuggestions[idx];
+      if (!s) return;
+      hideSearchSuggestions();
+      if (s.type === 'track' && s.track) {
+        playTrackList([s.track], 0);
+        showToast(`Playing ${formatDisplayTitle(s.track.title)}`);
+        return;
+      }
+      window.applySearchSuggestion(s.query);
     };
 
     window.applySearchSuggestion = function(q) {
+      hideSearchSuggestions();
       const inp = document.getElementById('global-search-input');
       const clr = document.getElementById('btn-clear-search');
       if (inp) inp.value = q;
       if (clr) clr.classList.toggle('hidden', !q);
       clearTimeout(searchDebounce);
-      runSearch(q, { immediate: true });
+      runSearch(q, { immediate: true, force: true });
     };
 
-    async function runSearch(query, options = {}) {
-      const q = String(query || '').trim();
-      state.searchQuery = q;
-      if (searchAbortCtrl) {
-        searchAbortCtrl.abort();
-        searchAbortCtrl = null;
+    window.setSearchSort = function(sort) {
+      state.searchSort = sort;
+      renderCurrentView();
+    };
+
+    window.setSearchLangFilter = function(lang) {
+      state.searchLangFilter = lang;
+      renderCurrentView();
+    };
+
+    function getFilteredSortedSearchResults() {
+      let list = Array.isArray(state.searchResults) ? [...state.searchResults] : [];
+      if (state.searchLangFilter && state.searchLangFilter !== 'all') {
+        list = list.filter(t => String(t.language || '').toLowerCase() === state.searchLangFilter.toLowerCase());
       }
+      if (state.searchSort === 'short') {
+        list.sort((a, b) => (a.durationSec || 9999) - (b.durationSec || 9999));
+      } else if (state.searchSort === 'long') {
+        list.sort((a, b) => (b.durationSec || 0) - (a.durationSec || 0));
+      } else if (state.searchSort === 'title') {
+        list.sort((a, b) => formatDisplayTitle(a.title).localeCompare(formatDisplayTitle(b.title)));
+      }
+      return list;
+    }
+
+    async function runSearch(query, options = {}) {
+      const q = normalizeSearchInput(query);
+      state.searchQuery = q;
+
       if (!q) {
+        if (searchAbortCtrl) { searchAbortCtrl.abort(); searchAbortCtrl = null; }
+        lastCompletedSearchKey = '';
         state.isLoading = false;
+        state.searchLoadingMoreSources = false;
         state.apiError = null;
         state.searchResults = [];
         state.searchPage = 1;
         state.searchHasMore = false;
+        state.searchElapsedMs = null;
+        state.searchFromCache = false;
+        state.searchLangFilter = 'all';
         renderCurrentView();
         return;
       }
+
       if (q.length < 2 && !options.immediate) {
         state.view = 'search';
         updateNavActive();
         state.isLoading = false;
+        state.searchLoadingMoreSources = false;
         state.searchResults = [];
+        state.searchElapsedMs = null;
+        state.searchFromCache = false;
         renderCurrentView();
         return;
+      }
+
+      const cacheKey = getSearchCacheKey(state.catalogMode, q);
+      if (!options.force && cacheKey === lastCompletedSearchKey && state.view === 'search' && state.searchResults.length > 0) {
+        return;
+      }
+
+      if (searchAbortCtrl) {
+        searchAbortCtrl.abort();
+        searchAbortCtrl = null;
       }
 
       state.view = 'search';
       updateNavActive();
       state.apiError = null;
+      state.searchLangFilter = 'all';
 
-      const cacheKey = `${state.catalogMode}:${q.toLowerCase()}`;
       const cached = searchCache.get(cacheKey);
-      if (cached && (Date.now() - cached.at < SEARCH_CACHE_TTL_MS)) {
+      if (!options.force && cached && (Date.now() - cached.at < SEARCH_CACHE_TTL_MS)) {
         state.searchResults = cached.tracks;
         state.searchPage = cached.page;
         state.searchHasMore = cached.hasMore;
         state.isLoading = false;
+        state.searchLoadingMoreSources = false;
+        state.searchElapsedMs = 0;
+        state.searchFromCache = true;
+        lastCompletedSearchKey = cacheKey;
         recordRecentSearch(q);
         renderCurrentView();
         return;
@@ -2952,30 +2995,99 @@
 
       const myCtrl = new AbortController();
       searchAbortCtrl = myCtrl;
+      const startedAt = performance.now();
       state.isLoading = true;
+      state.searchLoadingMoreSources = false;
+      state.searchFromCache = false;
+      state.searchElapsedMs = null;
       state.searchPage = 1;
       state.searchHasMore = false;
       renderCurrentView();
 
       try {
-        const result = await fetchTracksFromAPI(q, 'Search', { rank: true, signal: myCtrl.signal });
-        if (searchAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
-        state.searchResults = result.tracks;
-        state.searchPage = result.page || 1;
-        state.searchHasMore = !!result.hasMore;
-        if (result.tracks.length > 0) {
-          if (searchCache.size >= 40) searchCache.delete(searchCache.keys().next().value);
-          searchCache.set(cacheKey, { tracks: result.tracks, page: state.searchPage, hasMore: state.searchHasMore, at: Date.now() });
-          recordRecentSearch(q);
+        // Progressive streaming search in 'all' mode: paint JioSaavn immediately, then merge Audius & YouTube silently!
+        if (state.catalogMode === 'all' && !extractYouTubeId(q)) {
+          let saavnData = { tracks: [], hasMore: false, page: 1, total: 0 };
+          let audTracks = [];
+          let ytTracks = [];
+          let ytErr = null;
+          let paintedFirst = false;
+
+          const mergeAndRender = (isFinal) => {
+            if (searchAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
+            const merged = rankSearchResults([...saavnData.tracks, ...audTracks, ...ytTracks], q);
+            if (merged.length > 0 || isFinal) {
+              state.searchResults = merged;
+              state.searchPage = saavnData.page || 1;
+              state.searchHasMore = !!saavnData.hasMore;
+              state.isLoading = false;
+              state.searchLoadingMoreSources = !isFinal;
+              state.searchElapsedMs = Math.round(performance.now() - startedAt);
+              paintedFirst = true;
+              renderCurrentView();
+            }
+          };
+
+          const saavnPromise = fetchJioSaavnTracks(q, 'Search', 1, 40, myCtrl.signal)
+            .then(res => {
+              saavnData = res;
+              if (res.tracks.length > 0 && !paintedFirst) mergeAndRender(false);
+            })
+            .catch(() => {});
+
+          const audPromise = queryAudiusSingle(q, 'Search', myCtrl.signal)
+            .then(list => {
+              audTracks = list;
+              if (paintedFirst && list.length > 0) mergeAndRender(false);
+            })
+            .catch(() => {});
+
+          const ytPromise = fetchTracksFromYouTube(q, 'Search', myCtrl.signal)
+            .then(list => {
+              ytTracks = list;
+              if (paintedFirst && list.length > 0) mergeAndRender(false);
+            })
+            .catch(err => { ytErr = err; });
+
+          await Promise.allSettled([saavnPromise, audPromise, ytPromise]);
+          if (searchAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
+
+          const finalTracks = rankSearchResults([...saavnData.tracks, ...audTracks, ...ytTracks], q);
+          if (finalTracks.length === 0 && ytErr) throw ytErr;
+          state.searchResults = finalTracks;
+          state.searchPage = saavnData.page || 1;
+          state.searchHasMore = !!saavnData.hasMore;
+          state.searchElapsedMs = Math.round(performance.now() - startedAt);
+          state.searchLoadingMoreSources = false;
+          state.isLoading = false;
+          lastCompletedSearchKey = cacheKey;
+          if (finalTracks.length > 0) {
+            setSearchCache(cacheKey, { tracks: finalTracks, page: state.searchPage, hasMore: state.searchHasMore });
+            recordRecentSearch(q);
+          }
+          renderCurrentView();
+        } else {
+          const result = await fetchTracksFromAPI(q, 'Search', { rank: true, signal: myCtrl.signal });
+          if (searchAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
+          state.searchResults = result.tracks;
+          state.searchPage = result.page || 1;
+          state.searchHasMore = !!result.hasMore;
+          state.searchElapsedMs = Math.round(performance.now() - startedAt);
+          lastCompletedSearchKey = cacheKey;
+          if (result.tracks.length > 0) {
+            setSearchCache(cacheKey, { tracks: result.tracks, page: state.searchPage, hasMore: state.searchHasMore });
+            recordRecentSearch(q);
+          }
         }
       } catch (e) {
         if (searchAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
-        state.apiError = `Search error: ${e.message || 'Unable to load live search results'}. Tap Retry or browse a genre below.`;
+        state.apiError = `Search error: ${e.message || 'Unable to load live search results'}. Tap Retry or pick a language.`;
         state.searchResults = [];
       } finally {
         if (searchAbortCtrl === myCtrl) {
           searchAbortCtrl = null;
           state.isLoading = false;
+          state.searchLoadingMoreSources = false;
           renderCurrentView();
         }
       }
@@ -2991,6 +3103,10 @@
         state.searchResults = dedupeTracks([...state.searchResults, ...res.tracks]);
         state.searchPage = nextPage;
         state.searchHasMore = res.hasMore;
+        const cacheKey = getSearchCacheKey(state.catalogMode, state.searchQuery);
+        if (searchCache.has(cacheKey)) {
+          setSearchCache(cacheKey, { tracks: state.searchResults, page: nextPage, hasMore: res.hasMore });
+        }
       } catch (e) {
         showToast('Could not load more songs right now');
       } finally {
@@ -3034,7 +3150,7 @@
       if (!track) {
         artEl.src = DEFAULT_ART;
         titleEl.textContent = 'Ready to play';
-        artistEl.textContent = 'Pick a genre or search a song';
+        artistEl.textContent = 'Pick a language or search a song';
         badgeEl.textContent = 'Full Audio';
       } else {
         artEl.src = track.art || DEFAULT_ART;
@@ -3075,7 +3191,7 @@
         npArt.onerror = () => { npArt.onerror = null; npArt.src = DEFAULT_ART; };
         document.getElementById('np-backdrop').style.backgroundImage = `url("${artUrl}")`;
         document.getElementById('np-title').textContent = track ? formatDisplayTitle(track.title) : 'Ready to play';
-        document.getElementById('np-artist').textContent = track ? `${track.artist} • ${track.language || 'Music'}` : 'Pick a genre or search a song';
+        document.getElementById('np-artist').textContent = track ? `${track.artist} • ${track.language || 'Music'}` : 'Pick a language or search a song';
         document.getElementById('np-source-label').textContent = badgeEl.textContent;
         const npPlay = document.getElementById('btn-np-play-pause');
         if (npPlay) npPlay.innerHTML = `<i data-lucide="${state.isPlaying ? 'pause' : 'play'}" class="w-6 h-6 ${state.isPlaying ? '' : 'ml-0.5'}"></i>`;
@@ -3311,32 +3427,6 @@
       `;
     }
 
-    function renderGenreCards(compact = false) {
-      return `
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          ${GENRES.map(g => {
-            const active = state.activeMoodId === g.id;
-            return `
-              <button onclick="playGenre('${g.id}')" class="group relative overflow-hidden rounded-2xl bg-gradient-to-br ${g.gradient} text-white text-left ${compact ? 'p-3' : 'p-3.5'} shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all ${active ? 'ring-2 ring-offset-2 ring-[var(--accent)]' : ''}">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="w-8 h-8 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0">
-                    <i data-lucide="${g.icon}" class="w-4 h-4"></i>
-                  </div>
-                  <div class="w-7 h-7 rounded-full bg-white/20 group-hover:bg-white/35 flex items-center justify-center transition-all shrink-0">
-                    <i data-lucide="play" class="w-3 h-3 ml-0.5 fill-current"></i>
-                  </div>
-                </div>
-                <div class="mt-2.5">
-                  <div class="font-semibold text-sm leading-tight truncate">${escapeHtml(g.label)}</div>
-                  <div class="text-[11px] text-white/80 mt-0.5 truncate">${escapeHtml(g.subtitle)}</div>
-                </div>
-              </button>
-            `;
-          }).join('')}
-        </div>
-      `;
-    }
-
     function renderQuickPicksRow(langId) {
       const picks = QUICK_PICKS[langId] || QUICK_PICKS.all;
       if (!picks || !picks.length) return '';
@@ -3383,19 +3473,18 @@
       const container = document.getElementById('view-container');
 
       if (state.view === 'home') {
-        const tod = getTimeOfDayMeta();
+        const hour = new Date().getHours();
+        const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
         const activeLangObj = LANGUAGES.find(l => l.id === state.selectedLanguage) || LANGUAGES[0];
-        const activeGenreObj = state.activeMoodId ? GENRES.find(g => g.id === state.activeMoodId) : null;
         const homeTracks = state.languageTracks[`${state.catalogMode}:${state.selectedLanguage}`] || [];
         const lastTrack = state.recentTracks[0] || null;
-        const heroImgMatch = HERO_BANNER_IMG;
 
         container.innerHTML = `
-          <!-- Practical Compact Hero Banner -->
+          <!-- Clean Compact Hero Banner -->
           <section class="relative rounded-3xl overflow-hidden border border-soft shadow-sm">
-            <img src="${heroImgMatch}" alt="Serene hills" class="w-full h-44 md:h-52 object-cover" />
+            <img src="${HERO_BANNER_IMG}" alt="Serene hills" class="w-full h-44 md:h-52 object-cover" />
             <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/10 flex flex-col justify-end p-5 md:p-7 text-white">
-              <span class="text-[11px] uppercase tracking-widest opacity-85 mb-1">${escapeHtml(tod.greeting)} • ${escapeHtml(tod.vibe)}</span>
+              <span class="text-[11px] uppercase tracking-widest opacity-85 mb-1">${greeting} • Svara</span>
               <h1 class="text-xl md:text-3xl font-semibold tracking-tight">Full-length music, ready in one tap.</h1>
               <div class="flex flex-wrap gap-2 mt-3.5">
                 <button onclick="playSomethingGood()" class="px-4 py-2 rounded-full accent-bg text-xs sm:text-sm font-medium flex items-center gap-2 shadow-sm hover:opacity-95 transition-opacity">
@@ -3411,9 +3500,9 @@
             </div>
           </section>
 
-          <!-- Practical Quick-Start Strip (Inspired by Spotify / Apple Music) -->
-          <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-            <button onclick="loadLanguageTracks(state.selectedLanguage, { fresh: true })" class="group flex items-center gap-3 p-2.5 rounded-2xl surface border border-soft hover:bg-[var(--bg-hover)] text-left transition-colors">
+          <!-- Balanced 3-Card Quick Start Strip -->
+          <section class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button onclick="loadLanguageTracks(state.selectedLanguage, { fresh: true })" class="flex items-center gap-3 p-3 rounded-2xl surface border border-soft hover:bg-[var(--bg-hover)] text-left transition-colors">
               <div class="w-10 h-10 rounded-xl accent-soft-bg flex items-center justify-center shrink-0">
                 <i data-lucide="shuffle" class="w-4 h-4"></i>
               </div>
@@ -3422,16 +3511,7 @@
                 <div class="text-[11px] text-mut truncate">Freshly shuffled</div>
               </div>
             </button>
-            <button onclick="playGenre('${tod.genreId}')" class="group flex items-center gap-3 p-2.5 rounded-2xl surface border border-soft hover:bg-[var(--bg-hover)] text-left transition-colors">
-              <div class="w-10 h-10 rounded-xl subtle-bg flex items-center justify-center shrink-0 text-[var(--warm)]">
-                <i data-lucide="clock" class="w-4 h-4"></i>
-              </div>
-              <div class="min-w-0">
-                <div class="text-xs font-semibold truncate">${escapeHtml(tod.genreLabel)}</div>
-                <div class="text-[11px] text-mut truncate">Fits right now</div>
-              </div>
-            </button>
-            <button onclick="playLiveRadioNow()" class="group flex items-center gap-3 p-2.5 rounded-2xl surface border border-soft hover:bg-[var(--bg-hover)] text-left transition-colors">
+            <button onclick="playLiveRadioNow()" class="flex items-center gap-3 p-3 rounded-2xl surface border border-soft hover:bg-[var(--bg-hover)] text-left transition-colors">
               <div class="w-10 h-10 rounded-xl subtle-bg flex items-center justify-center shrink-0 text-[var(--accent)]">
                 <i data-lucide="radio" class="w-4 h-4"></i>
               </div>
@@ -3440,30 +3520,18 @@
                 <div class="text-[11px] text-mut truncate">Non-stop stream</div>
               </div>
             </button>
-            <button onclick="${lastTrack ? 'playTrackList(state.recentTracks, 0)' : "playGenre('nostalgia')"}" class="group flex items-center gap-3 p-2.5 rounded-2xl surface border border-soft hover:bg-[var(--bg-hover)] text-left transition-colors">
+            <button onclick="${lastTrack ? 'playTrackList(state.recentTracks, 0)' : "document.getElementById('global-search-input').focus()"}" class="flex items-center gap-3 p-3 rounded-2xl surface border border-soft hover:bg-[var(--bg-hover)] text-left transition-colors">
               <div class="w-10 h-10 rounded-xl overflow-hidden subtle-bg flex items-center justify-center shrink-0">
                 ${lastTrack
                   ? `<img src="${lastTrack.art || DEFAULT_ART}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" class="w-full h-full object-cover" />`
-                  : `<i data-lucide="disc-3" class="w-4 h-4 text-sec"></i>`
+                  : `<i data-lucide="search" class="w-4 h-4 text-sec"></i>`
                 }
               </div>
               <div class="min-w-0">
-                <div class="text-xs font-semibold truncate">${lastTrack ? escapeHtml(formatDisplayTitle(lastTrack.title)) : '90s Classics'}</div>
-                <div class="text-[11px] text-mut truncate">${lastTrack ? 'Jump back in' : 'Timeless favorites'}</div>
+                <div class="text-xs font-semibold truncate">${lastTrack ? escapeHtml(formatDisplayTitle(lastTrack.title)) : 'Search any song'}</div>
+                <div class="text-[11px] text-mut truncate">${lastTrack ? 'Jump back in' : 'Instant results across sources'}</div>
               </div>
             </button>
-          </section>
-
-          <!-- Browse by Genre & Vibe (Randomized songs per selected genre + language) -->
-          <section class="space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="text-lg font-semibold">Pick a Genre or Vibe</h2>
-                <p class="text-xs text-sec">Every tap shuffles fresh ${escapeHtml(activeLangObj.label)} songs for that genre</p>
-              </div>
-              ${activeGenreObj ? `<button onclick="clearActiveFilter()" class="text-xs font-medium px-2.5 py-1 rounded-full accent-soft-bg hover:opacity-85 transition-opacity">${escapeHtml(activeGenreObj.label)} ×</button>` : ''}
-            </div>
-            ${renderGenreCards()}
           </section>
 
           <!-- Browse by Language + Familiar Quick Picks + Randomized Track List -->
@@ -3471,11 +3539,12 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-lg font-semibold">
-                  ${escapeHtml(activeLangObj.label)}${activeGenreObj ? ` • ${escapeHtml(activeGenreObj.label)}` : (state.activeQuickPick ? ` • ${escapeHtml(state.activeQuickPick.label)}` : '')}
+                  ${escapeHtml(activeLangObj.label)}${state.activeQuickPick ? ` • ${escapeHtml(state.activeQuickPick.label)}` : ''}
                 </h2>
                 <p class="text-xs text-sec">Freshly randomized • ${getCatalogSubtitle()}</p>
               </div>
               <div class="flex items-center gap-2">
+                ${state.activeQuickPick ? `<button onclick="clearQuickPick()" class="text-xs font-medium px-2.5 py-1 rounded-full accent-soft-bg hover:opacity-85 transition-opacity">${escapeHtml(state.activeQuickPick.label)} ×</button>` : ''}
                 ${renderCatalogTabs()}
                 <button onclick="refreshHomeTracks()" title="Shuffle fresh songs" class="px-2.5 py-1.5 rounded-full surface border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec flex items-center gap-1 transition-colors">
                   <i data-lucide="refresh-cw" class="w-3 h-3"></i>
@@ -3527,21 +3596,64 @@
         `;
       } else if (state.view === 'search') {
         const recentSearchList = Array.isArray(state.recentSearches) ? state.recentSearches : [];
+        const visibleResults = getFilteredSortedSearchResults();
+        const langCounts = {};
+        (state.searchResults || []).forEach(t => {
+          const lang = String(t.language || '').trim();
+          if (lang && lang !== 'Search') langCounts[lang] = (langCounts[lang] || 0) + 1;
+        });
+        const langEntries = Object.entries(langCounts).sort((a, b) => b[1] - a[1]);
+        const speedLabel = state.searchFromCache
+          ? 'instant'
+          : (state.searchElapsedMs !== null ? `${(state.searchElapsedMs / 1000).toFixed(2)}s` : '');
+
         container.innerHTML = `
-          <div class="space-y-5">
+          <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h1 class="text-2xl font-semibold">Search Music</h1>
-                <p class="text-sm text-sec">${state.searchQuery ? `${state.searchResults.length} result${state.searchResults.length === 1 ? '' : 's'} for "${escapeHtml(state.searchQuery)}" • Best playable matches first` : 'Search any song or artist — or jump straight into a genre below'}</p>
+                <p class="text-sm text-sec">${state.searchQuery
+                  ? `${visibleResults.length} result${visibleResults.length === 1 ? '' : 's'} for "${escapeHtml(state.searchQuery)}"${speedLabel ? ` • ${speedLabel}` : ''}${state.searchLoadingMoreSources ? ' • checking more sources…' : ''}`
+                  : 'Instant search across JioSaavn, Audius, Live Radio & YouTube'
+                }</p>
               </div>
-              ${state.searchQuery && state.searchResults.length ? `<button onclick="playTrackList(state.searchResults, 0)" class="px-4 py-2 rounded-full accent-bg text-xs font-medium flex items-center gap-1.5 shadow-sm"><i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i> Play Top Result</button>` : ''}
+              ${state.searchQuery && visibleResults.length ? `
+                <div class="flex items-center gap-2">
+                  <button onclick="playTrackList(shuffleArray(getFilteredSortedSearchResults()), 0)" class="px-3.5 py-2 rounded-full surface border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec flex items-center gap-1.5">
+                    <i data-lucide="shuffle" class="w-3.5 h-3.5"></i> Shuffle
+                  </button>
+                  <button onclick="playTrackList(getFilteredSortedSearchResults(), 0)" class="px-4 py-2 rounded-full accent-bg text-xs font-medium flex items-center gap-1.5 shadow-sm">
+                    <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i> Play Top Result
+                  </button>
+                </div>
+              ` : ''}
             </div>
-            ${renderSearchFilterPills()}
-            ${state.apiError ? `<div class="p-3 rounded-xl bg-[var(--warm-soft)] text-[var(--warm)] text-xs flex items-center justify-between gap-3"><span>${escapeHtml(state.apiError)}</span><button onclick="runSearch(state.searchQuery, { immediate: true })" class="px-2.5 py-1 rounded-full surface text-xs font-medium text-[var(--text-primary)] shrink-0">Retry</button></div>` : ''}
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              ${renderSearchFilterPills()}
+              ${state.searchQuery && state.searchResults.length > 1 ? `
+                <select aria-label="Sort results" onchange="setSearchSort(this.value)" class="px-3 py-1.5 rounded-full subtle-bg border border-soft text-xs font-medium text-sec focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer">
+                  <option value="best" ${state.searchSort === 'best' ? 'selected' : ''}>Best Match</option>
+                  <option value="short" ${state.searchSort === 'short' ? 'selected' : ''}>Shortest</option>
+                  <option value="long" ${state.searchSort === 'long' ? 'selected' : ''}>Longest</option>
+                  <option value="title" ${state.searchSort === 'title' ? 'selected' : ''}>Title A–Z</option>
+                </select>
+              ` : ''}
+            </div>
+            ${state.searchQuery && langEntries.length >= 2 ? `
+              <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                <button onclick="setSearchLangFilter('all')" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${state.searchLangFilter === 'all' ? 'accent-soft-bg border-[var(--accent)]' : 'subtle-bg border-soft text-sec hover:bg-[var(--bg-hover)]'}">All (${state.searchResults.length})</button>
+                ${langEntries.slice(0, 8).map(([lang, count]) => {
+                  const safeLang = escapeHtml(lang).replace(/'/g, '&#39;');
+                  const active = state.searchLangFilter.toLowerCase() === lang.toLowerCase();
+                  return `<button onclick="setSearchLangFilter('${safeLang}')" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${active ? 'accent-soft-bg border-[var(--accent)]' : 'subtle-bg border-soft text-sec hover:bg-[var(--bg-hover)]'}">${escapeHtml(lang)} (${count})</button>`;
+                }).join('')}
+              </div>
+            ` : ''}
+            ${state.apiError ? `<div class="p-3 rounded-xl bg-[var(--warm-soft)] text-[var(--warm)] text-xs flex items-center justify-between gap-3"><span>${escapeHtml(state.apiError)}</span><button onclick="runSearch(state.searchQuery, { immediate: true, force: true })" class="px-2.5 py-1 rounded-full surface text-xs font-medium text-[var(--text-primary)] shrink-0">Retry</button></div>` : ''}
             ${state.searchQuery ? (
               state.searchQuery.length < 2 && !state.isLoading && !state.searchResults.length
                 ? `<div class="p-6 text-center rounded-2xl subtle-bg text-sm text-sec">Type at least 2 letters or press <kbd class="px-1.5 py-0.5 rounded surface border border-soft text-xs">Enter</kbd> to search.</div>`
-                : renderTrackRows(state.searchResults, 'searchResults')
+                : renderTrackRows(visibleResults, 'searchResults')
             ) : `
               <div class="space-y-6 pt-1">
                 ${recentSearchList.length ? `
@@ -3565,10 +3677,6 @@
                 </section>
                 ` : ''}
                 <section class="space-y-3">
-                  <h2 class="text-sm font-semibold text-sec">Browse by genre</h2>
-                  ${renderGenreCards(true)}
-                </section>
-                <section class="space-y-3">
                   <h2 class="text-sm font-semibold text-sec">Popular artists & eras</h2>
                   <div class="flex flex-wrap gap-2">
                     ${[
@@ -3584,7 +3692,7 @@
                       { label: '90s Mollywood', query: '90s malayalam' },
                       { label: 'Ilaiyaraaja', query: 'ilayaraja' },
                       { label: 'Studio Ghibli', query: 'joe hisaishi' },
-                      { label: 'Acoustic Chill', query: 'acoustic chill' },
+                      { label: 'Coldplay', query: 'coldplay' },
                       { label: 'K-Drama OST', query: 'k drama ost' }
                     ].map(p => {
                       const safeQ = escapeHtml(p.query).replace(/'/g, '&#39;');
@@ -3631,7 +3739,7 @@
             <div class="pt-2 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-3">
-                  <h2 class="text-lg font-semibold">${escapeHtml(activeLang.label)}${state.activeMoodId ? ` • ${escapeHtml((MOODS.find(m => m.id === state.activeMoodId) || {}).label || '')}` : (state.activeQuickPick ? ` • ${escapeHtml(state.activeQuickPick.label)}` : ' Selection')}</h2>
+                  <h2 class="text-lg font-semibold">${escapeHtml(activeLang.label)}${state.activeQuickPick ? ` • ${escapeHtml(state.activeQuickPick.label)}` : ' Selection'}</h2>
                   ${renderCatalogTabs()}
                 </div>
                 <div class="flex items-center gap-2">
@@ -3806,24 +3914,58 @@
 
     const searchInput = document.getElementById('global-search-input');
     const clearSearchBtn = document.getElementById('btn-clear-search');
+    searchInput.addEventListener('focus', () => {
+      renderSearchSuggestions(searchInput.value);
+    });
     searchInput.addEventListener('input', (e) => {
       const val = e.target.value;
       clearSearchBtn.classList.toggle('hidden', !val);
+      renderSearchSuggestions(val);
       clearTimeout(searchDebounce);
-      searchDebounce = setTimeout(() => runSearch(val), 260);
+      searchDebounce = setTimeout(() => runSearch(val), 220);
     });
     searchInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
+      const box = document.getElementById('search-suggestions');
+      const open = box && !box.classList.contains('hidden') && searchSuggestions.length > 0;
+      if (e.key === 'ArrowDown' && open) {
+        e.preventDefault();
+        activeSuggestionIdx = (activeSuggestionIdx + 1) % searchSuggestions.length;
+        highlightSuggestion(activeSuggestionIdx);
+      } else if (e.key === 'ArrowUp' && open) {
+        e.preventDefault();
+        activeSuggestionIdx = (activeSuggestionIdx - 1 + searchSuggestions.length) % searchSuggestions.length;
+        highlightSuggestion(activeSuggestionIdx);
+      } else if (e.key === 'Enter') {
         e.preventDefault();
         clearTimeout(searchDebounce);
-        runSearch(searchInput.value, { immediate: true });
+        if (open && activeSuggestionIdx >= 0) {
+          window.selectSearchSuggestion(activeSuggestionIdx);
+        } else {
+          hideSearchSuggestions();
+          runSearch(searchInput.value, { immediate: true });
+        }
+      } else if (e.key === 'Escape') {
+        if (open) {
+          e.stopPropagation();
+          hideSearchSuggestions();
+        } else {
+          searchInput.blur();
+        }
+      }
+    });
+    document.addEventListener('pointerdown', (e) => {
+      const box = document.getElementById('search-suggestions');
+      if (box && !box.contains(e.target) && e.target !== searchInput) {
+        hideSearchSuggestions();
       }
     });
     clearSearchBtn.addEventListener('click', () => {
       clearTimeout(searchDebounce);
       searchInput.value = '';
       clearSearchBtn.classList.add('hidden');
+      lastCompletedSearchKey = '';
       runSearch('');
+      renderSearchSuggestions('');
       searchInput.focus();
     });
 
