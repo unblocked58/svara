@@ -1,0 +1,17 @@
+# Secrets & environment files
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+node_modules/
+.vscode/
+.idea/
