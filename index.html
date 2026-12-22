@@ -783,13 +783,7 @@
       const vid = track && track.videoId;
       if (openEl && vid) openEl.href = `https://www.youtube.com/watch?v=${vid}`;
       if (saavnBtn && track) {
-        saavnBtn.onclick = () => {
-          const clean = formatDisplayTitle(track.title).replace(/\s*[\|\-].*$/, '').trim() || track.title;
-          state.catalogMode = 'jiosaavn';
-          document.getElementById('global-search-input').value = clean;
-          clearSearchBtn.classList.remove('hidden');
-          runSearch(clean);
-        };
+        saavnBtn.onclick = () => findPlayableAudio(track.title);
       }
       box.classList.remove('hidden');
     }
@@ -1420,12 +1414,30 @@
       };
     }
 
-    async function fetchJioSaavnTracks(query, languageLabel = 'Global', page = 1, limit = 40) {
+    function cleanMusicQuery(raw = '') {
+      return decodeHtmlEntities(raw)
+        .replace(/\|.*$/, '')
+        .replace(/[\(\[][^\)\]]*(official|video|audio|lyric|lyrical|full\s*song|4k|hd|mv|teaser|trailer|status|feat\.?|ft\.?)[^\)\]]*[\)\]]/gi, '')
+        .replace(/\b(official\s*(music\s*)?video|full\s*video\s*song|full\s*audio\s*song|lyrical\s*video|lyrics?|lyrical|audio|video|full\s*song|4k|8k|hd|mv|whatsapp\s*status|status|official)\b/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    window.findPlayableAudio = function(rawTitle) {
+      const clean = cleanMusicQuery(rawTitle) || formatDisplayTitle(rawTitle);
+      state.catalogMode = 'all';
+      document.getElementById('global-search-input').value = clean;
+      clearSearchBtn.classList.remove('hidden');
+      runSearch(clean);
+      showToast(`Searching playable audio for "${clean}"`);
+    };
+
+    async function fetchJioSaavnSinglePage(query, languageLabel = 'Global', page = 1, limit = 40) {
       // Primary: direct saavn.sumit.co (40 results/page + real pagination)
       // Fallback: Cloudflare worker /saavn (24 results) if direct API is blocked
       const directUrl = `${SAAVN_DIRECT_API}?query=${encodeURIComponent(query)}&limit=${limit}&page=${page}`;
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 9000);
+      const timeoutId = setTimeout(() => controller.abort(), 4500);
       try {
         const res = await fetch(directUrl, { signal: controller.signal });
         clearTimeout(timeoutId);
@@ -1452,7 +1464,7 @@
 
       const fallbackUrl = `${WORKER_BASE}/saavn?q=${encodeURIComponent(query)}`;
       const fbCtrl = new AbortController();
-      const fbTimer = setTimeout(() => fbCtrl.abort(), 9000);
+      const fbTimer = setTimeout(() => fbCtrl.abort(), 7000);
       try {
         const res = await fetch(fallbackUrl, { signal: fbCtrl.signal });
         clearTimeout(fbTimer);
@@ -1470,10 +1482,27 @@
       }
     }
 
+    async function fetchJioSaavnTracks(query, languageLabel = 'Global', page = 1, limit = 40) {
+      const primary = await fetchJioSaavnSinglePage(query, languageLabel, page, limit);
+      if (page === 1 && primary.tracks.length < 5) {
+        const cleaned = cleanMusicQuery(query);
+        if (cleaned && cleaned.toLowerCase() !== String(query).trim().toLowerCase()) {
+          const retry = await fetchJioSaavnSinglePage(cleaned, languageLabel, 1, limit);
+          return {
+            tracks: dedupeTracks([...primary.tracks, ...retry.tracks]),
+            total: Math.max(primary.total, retry.total),
+            page: 1,
+            hasMore: primary.hasMore || retry.hasMore
+          };
+        }
+      }
+      return primary;
+    }
+
     async function fetchPreviewsFromItunes(query, languageLabel = 'Global') {
       const url = `${ITUNES_DIRECT_API}?term=${encodeURIComponent(query)}&media=music&entity=song&limit=30`;
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 9000);
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
       try {
         const res = await fetch(url, { signal: controller.signal });
         clearTimeout(timeoutId);
@@ -1482,21 +1511,24 @@
         const results = Array.isArray(json?.results) ? json.results : [];
         const mapped = results
           .filter(t => t.previewUrl)
-          .map(t => ({
-            id: `itunes-${t.trackId}`,
-            title: t.trackName || 'Untitled',
-            artist: t.artistName || 'Unknown Artist',
-            album: t.collectionName || 'Single',
-            language: languageLabel,
-            durationSec: t.trackTimeMillis ? Math.round(t.trackTimeMillis / 1000) : 30,
-            art: (t.artworkUrl100 || '').replace('100x100', '300x300') || AMBIENT_TRACKS[0].art,
-            previewUrl: t.previewUrl,
-            audioUrl: t.previewUrl,
-            streamUrl: t.previewUrl,
-            isFullTrack: false,
-            isAmbient: false,
-            source: 'iTunes'
-          }));
+          .map(t => {
+            const proxied = `${WORKER_BASE}/stream?url=${encodeURIComponent(t.previewUrl)}`;
+            return {
+              id: `itunes-${t.trackId}`,
+              title: t.trackName || 'Untitled',
+              artist: t.artistName || 'Unknown Artist',
+              album: t.collectionName || 'Single',
+              language: languageLabel,
+              durationSec: t.trackTimeMillis ? Math.round(t.trackTimeMillis / 1000) : 30,
+              art: (t.artworkUrl100 || '').replace('100x100', '300x300') || AMBIENT_TRACKS[0].art,
+              previewUrl: proxied,
+              audioUrl: proxied,
+              streamUrl: proxied,
+              isFullTrack: false,
+              isAmbient: false,
+              source: 'iTunes'
+            };
+          });
         return dedupeTracks(mapped);
       } catch (err) {
         clearTimeout(timeoutId);
@@ -1626,15 +1658,18 @@
         return { tracks: dedupeTracks(tracks), hasMore: false, page: 1, total: tracks.length };
       }
       if (state.catalogMode === 'all') {
-        const [saavnRes, ytRes, audiusRes] = await Promise.allSettled([
+        const [saavnRes, audiusRes, itunesRes, ytRes] = await Promise.allSettled([
           fetchJioSaavnTracks(qSingle, languageLabel, 1, 40),
-          fetchTracksFromYouTube(qSingle, languageLabel),
-          queryAudiusSingle(qSingle, languageLabel)
+          queryAudiusSingle(qSingle, languageLabel),
+          fetchPreviewsFromItunes(qSingle, languageLabel),
+          fetchTracksFromYouTube(qSingle, languageLabel)
         ]);
         const saavnData = saavnRes.status === 'fulfilled' ? saavnRes.value : { tracks: [], hasMore: false, total: 0 };
-        const ytTracks = ytRes.status === 'fulfilled' ? ytRes.value : [];
         const audTracks = audiusRes.status === 'fulfilled' ? audiusRes.value : [];
-        const combined = dedupeTracks([...saavnData.tracks, ...ytTracks, ...audTracks]);
+        const itunesTracks = itunesRes.status === 'fulfilled' ? itunesRes.value.slice(0, 10) : [];
+        const ytTracks = ytRes.status === 'fulfilled' ? ytRes.value : [];
+        // Playable audio first (JioSaavn -> Audius -> iTunes 30s backup), then YouTube video results
+        const combined = dedupeTracks([...saavnData.tracks, ...audTracks, ...itunesTracks, ...ytTracks]);
         if (combined.length === 0 && ytRes.status === 'rejected') {
           throw ytRes.reason;
         }
@@ -1913,7 +1948,8 @@
                   <div class="text-sm font-medium truncate ${active ? 'text-[var(--accent)] font-semibold' : ''}">${escapeHtml(formatDisplayTitle(t.title))}</div>
                   <div class="text-xs text-sec truncate">${escapeHtml(formatTrackSubtitle(t))}</div>
                 </div>
-                <span class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full border border-soft text-mut shrink-0">${escapeHtml(t.isAmbient ? 'Synth' : (t.source || (t.isYouTube ? 'YouTube' : 'Music')))}</span>
+                ${t.isYouTube ? `<button onclick="findPlayableAudioByRendered('${listName}', ${idx})" title="Find playable audio version" class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full accent-soft-bg font-medium shrink-0 hover:opacity-80">Find Audio</button>` : ''}
+                <span class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full border border-soft text-mut shrink-0">${escapeHtml(t.isAmbient ? 'Synth' : (t.source === 'iTunes' ? 'iTunes 30s' : (t.source || (t.isYouTube ? 'YouTube' : 'Music'))))}</span>
                 <span class="hidden md:inline-block text-[11px] px-2 py-0.5 rounded-full subtle-bg text-sec shrink-0">${escapeHtml(t.language || 'Music')}</span>
                 <span class="text-xs text-mut tabular-nums w-10 text-right shrink-0">${t.durationSec ? formatTime(t.durationSec) : (t.source === 'Radio' ? 'LIVE' : '—')}</span>
                 <button onclick="toggleLikeByRendered('${listName}', ${idx})" title="Like" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors ${liked ? 'text-[var(--warm)]' : 'text-mut'}">
@@ -1932,6 +1968,11 @@
     window.playFromRendered = function(listName, idx) {
       const list = (window._renderedLists && window._renderedLists[listName]) || [];
       playTrackList(list, idx);
+    };
+
+    window.findPlayableAudioByRendered = function(listName, idx) {
+      const list = (window._renderedLists && window._renderedLists[listName]) || [];
+      if (list[idx]) findPlayableAudio(list[idx].title);
     };
 
     window.toggleLikeByRendered = function(listName, idx) {
@@ -1977,12 +2018,12 @@
     }
 
     function getCatalogSubtitle() {
-      return state.catalogMode === 'all' ? 'Combined: JioSaavn + YouTube + Audius' :
+      return state.catalogMode === 'all' ? 'Playable audio first (JioSaavn + Audius + iTunes 30s backup), then YouTube' :
         state.catalogMode === 'jiosaavn' ? 'Streaming full-length, ad-free songs (JioSaavn)' :
-        state.catalogMode === 'radio' ? 'Streaming live, ad-free radio stations' :
-        state.catalogMode === 'youtube' ? 'Streaming via YouTube embed (requires YouTube access)' :
+        state.catalogMode === 'radio' ? 'Live radio — search station names or genres (e.g. "hindi", "lofi", "jazz")' :
+        state.catalogMode === 'youtube' ? 'Streaming via YouTube embed (blocked if company firewall blocks YouTube)' :
         state.catalogMode === 'full' ? 'Streaming complete full-length tracks (Audius)' :
-        'Streaming 30s mainstream previews (iTunes)';
+        'Streaming 30s mainstream previews (iTunes backup)';
     }
 
     function renderLoadMoreButton(onClickJs, isLoadingMore) {
