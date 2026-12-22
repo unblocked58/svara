@@ -1212,46 +1212,33 @@
     }
 
     async function queryAudiusSingle(query, languageLabel) {
-      // Query Audius directly first (worker /audius currently returns YouTube JSON)
-      const directUrl = `${AUDIUS_DIRECT_API}?query=${encodeURIComponent(query)}&app_name=svara`;
-      let directErr = null;
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 4500);
-      try {
-        const res = await fetch(directUrl, { signal: ctrl.signal });
-        clearTimeout(timer);
-        if (!res.ok) throw new Error(`Audius API HTTP ${res.status}`);
-        const json = await res.json();
-        if (Array.isArray(json?.data)) {
+      // Primary: Cloudflare Worker /audius route (now fixed); fallback: direct api.audius.co
+      const endpoints = [
+        `${WORKER_BASE}/audius?q=${encodeURIComponent(query)}`,
+        `${AUDIUS_DIRECT_API}?query=${encodeURIComponent(query)}&app_name=svara`
+      ];
+      let lastErr = null;
+      for (const url of endpoints) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 7000);
+        try {
+          const res = await fetch(url, { signal: ctrl.signal });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error(`Audius HTTP ${res.status}`);
+          const json = await res.json();
+          if (!Array.isArray(json?.data)) {
+            throw new Error(`Unexpected Audius response${json?.kind ? ` (${json.kind})` : ''}`);
+          }
           return json.data
             .filter(item => item.id && item.duration >= 60 && item.is_streamable !== false)
             .map(item => mapAudiusItem(item, languageLabel));
+        } catch (err) {
+          clearTimeout(timer);
+          lastErr = err;
         }
-      } catch (err) {
-        clearTimeout(timer);
-        directErr = err;
       }
-
-      // Fallback to worker /audius route
-      const workerUrl = `${WORKER_BASE}/audius?q=${encodeURIComponent(query)}`;
-      const wCtrl = new AbortController();
-      const wTimer = setTimeout(() => wCtrl.abort(), 5000);
-      try {
-        const res = await fetch(workerUrl, { signal: wCtrl.signal });
-        clearTimeout(wTimer);
-        if (!res.ok) throw new Error(`Worker /audius HTTP ${res.status}`);
-        const json = await res.json();
-        if (!Array.isArray(json?.data)) {
-          const gotKind = json?.kind ? ` (got ${json.kind})` : '';
-          throw new Error(`Audius unavailable: direct api.audius.co failed${directErr ? ` (${directErr.message})` : ''} and worker /audius did not return Audius data${gotKind}.`);
-        }
-        return json.data
-          .filter(item => item.id && item.duration >= 60 && item.is_streamable !== false)
-          .map(item => mapAudiusItem(item, languageLabel));
-      } catch (err) {
-        clearTimeout(wTimer);
-        throw err;
-      }
+      if (lastErr) throw lastErr;
+      return [];
     }
 
     async function fetchFullTracksFromAudius(queryOrList, languageLabel = 'Global') {
@@ -1452,53 +1439,35 @@
     };
 
     async function fetchJioSaavnSinglePage(query, languageLabel = 'Global', page = 1, limit = 40) {
-      // Primary: direct saavn.sumit.co (40 results/page + real pagination)
-      // Fallback: Cloudflare worker /saavn (24 results) if direct API is blocked
-      const directUrl = `${SAAVN_DIRECT_API}?query=${encodeURIComponent(query)}&limit=${limit}&page=${page}`;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4500);
-      try {
-        const res = await fetch(directUrl, { signal: controller.signal });
-        clearTimeout(timeoutId);
-        if (!res.ok) throw new Error(`Saavn HTTP ${res.status}`);
-        const json = await res.json();
-        const data = json?.data || {};
-        const results = Array.isArray(data.results) ? data.results : [];
-        const total = Number(data.total) || results.length;
-        const tracks = results.map(t => mapSaavnTrack(t, languageLabel)).filter(t => t.previewUrl);
-        return {
-          tracks: dedupeTracks(tracks),
-          total,
-          page,
-          hasMore: page * limit < total && results.length >= limit
-        };
-      } catch (err) {
-        clearTimeout(timeoutId);
-        if (page > 1) {
-          console.warn('[Svara] JioSaavn pagination failed:', err);
-          return { tracks: [], total: 0, page, hasMore: false };
+      // Primary: Cloudflare Worker /saavn (now supports limit=40 & page=N); fallback: direct saavn.sumit.co
+      const endpoints = [
+        `${WORKER_BASE}/saavn?q=${encodeURIComponent(query)}&limit=${limit}&page=${page}`,
+        `${SAAVN_DIRECT_API}?query=${encodeURIComponent(query)}&limit=${limit}&page=${page}`
+      ];
+      for (const url of endpoints) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 7000);
+        try {
+          const res = await fetch(url, { signal: controller.signal });
+          clearTimeout(timeoutId);
+          if (!res.ok) throw new Error(`Saavn HTTP ${res.status}`);
+          const json = await res.json();
+          const data = json?.data || {};
+          const results = Array.isArray(data.results) ? data.results : [];
+          const total = Number(data.total) || results.length;
+          const tracks = results.map(t => mapSaavnTrack(t, languageLabel)).filter(t => t.previewUrl);
+          return {
+            tracks: dedupeTracks(tracks),
+            total,
+            page,
+            hasMore: page * limit < total && results.length >= limit
+          };
+        } catch (err) {
+          clearTimeout(timeoutId);
+          console.warn('[Svara] JioSaavn endpoint failed:', err);
         }
-        console.warn('[Svara] Direct JioSaavn failed, falling back to worker:', err);
       }
-
-      const fallbackUrl = `${WORKER_BASE}/saavn?q=${encodeURIComponent(query)}`;
-      const fbCtrl = new AbortController();
-      const fbTimer = setTimeout(() => fbCtrl.abort(), 7000);
-      try {
-        const res = await fetch(fallbackUrl, { signal: fbCtrl.signal });
-        clearTimeout(fbTimer);
-        if (!res.ok) throw new Error('Network response was not ok');
-        const json = await res.json();
-        const data = json?.data || {};
-        const results = Array.isArray(data.results) ? data.results : [];
-        const total = Number(data.total) || results.length;
-        const tracks = results.map(t => mapSaavnTrack(t, languageLabel)).filter(t => t.previewUrl);
-        return { tracks: dedupeTracks(tracks), total, page: 1, hasMore: false };
-      } catch (err) {
-        clearTimeout(fbTimer);
-        console.warn('[Svara] JioSaavn fallback failed:', err);
-        return { tracks: [], total: 0, page: 1, hasMore: false };
-      }
+      return { tracks: [], total: 0, page, hasMore: false };
     }
 
     async function fetchJioSaavnTracks(query, languageLabel = 'Global', page = 1, limit = 40) {
