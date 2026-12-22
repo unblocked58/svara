@@ -479,6 +479,9 @@
               <p class="text-xs text-mut" id="queue-subtitle">0 tracks queued</p>
             </div>
             <div class="flex items-center gap-1 shrink-0">
+              <button onclick="shuffleRemainingQueue()" title="Shuffle upcoming tracks" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec transition-colors">
+                <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+              </button>
               <button id="btn-auto-queue" title="Endless Auto-Queue" class="px-2 py-1 rounded-lg border border-soft text-[11px] font-medium flex items-center gap-1 transition-colors text-sec hover:bg-[var(--bg-hover)]">
                 <i data-lucide="infinity" class="w-3.5 h-3.5"></i>
                 <span>Auto</span>
@@ -709,6 +712,15 @@
       <div class="space-y-2.5">
         <span class="text-xs font-semibold uppercase tracking-wider text-mut">Equalizer Preset</span>
         <div id="eq-preset-grid" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Playback Speed -->
+      <div class="flex items-center justify-between p-3.5 rounded-2xl subtle-bg border border-soft gap-3">
+        <div>
+          <div class="text-xs font-semibold">Playback Speed</div>
+          <div class="text-[11px] text-mut">Slow down to relax or speed up</div>
+        </div>
+        <div id="speed-preset-grid" class="flex items-center gap-1"></div>
       </div>
 
       <!-- Gentle Fade Toggle -->
@@ -1144,6 +1156,7 @@
       queueOpen: false,
       autoQueue: loadStorage('svara_auto_queue', true),
       gentleFade: loadStorage('svara_gentle_fade', true),
+      playbackRate: loadStorage('svara_playback_rate', 1),
       eqPreset: loadStorage('svara_eq_preset', 'flat'),
       mixer: { rain: 0, brown: 0, vinyl: 0 },
       sleepTimerEnd: null,
@@ -1460,9 +1473,72 @@
       }
     }
 
+    let audioConsecutiveErrors = 0;
+    let audioStallTimer = null;
+
+    function clearAudioStallTimer() {
+      if (audioStallTimer) {
+        clearTimeout(audioStallTimer);
+        audioStallTimer = null;
+      }
+    }
+
+    function applyPlaybackRate() {
+      const rate = Number(state.playbackRate) || 1;
+      try { audioEl.playbackRate = rate; } catch (e) {}
+    }
+
+    function renderSpeedButtons() {
+      const grid = document.getElementById('speed-preset-grid');
+      if (!grid) return;
+      const speeds = [0.85, 1, 1.15, 1.25];
+      const current = Number(state.playbackRate) || 1;
+      grid.innerHTML = speeds.map(s => `
+        <button onclick="setPlaybackRate(${s})" class="px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${current === s ? 'accent-bg border-transparent' : 'surface border-soft text-sec hover:bg-[var(--bg-hover)]'}">${s === 1 ? '1x' : `${s}x`}</button>
+      `).join('');
+    }
+
+    window.setPlaybackRate = function(rate) {
+      const valid = [0.85, 1, 1.15, 1.25];
+      state.playbackRate = valid.includes(Number(rate)) ? Number(rate) : 1;
+      saveStorage('svara_playback_rate', state.playbackRate);
+      applyPlaybackRate();
+      renderSpeedButtons();
+      showToast(`Playback speed: ${state.playbackRate}x`);
+    };
+
+    function handleBrokenAudioStream(track, reason = 'Stream unavailable on this network') {
+      clearAudioStallTimer();
+      if (!state.isPlaying || !track || track.isAmbient || track.isYouTube) return;
+      audioConsecutiveErrors += 1;
+      if (audioConsecutiveErrors <= 3 && state.queue.length > 1) {
+        showToast(`${reason} — trying next song`);
+        setTimeout(() => {
+          const curr = getCurrentTrack();
+          if (curr && curr.id === track.id && state.isPlaying) playNext();
+        }, 700);
+      } else {
+        state.isPlaying = false;
+        updatePlayerUI();
+        showToast('Audio blocked right now — try Radio or Calm Soundscapes');
+      }
+    }
+
+    audioEl.addEventListener('playing', () => {
+      audioConsecutiveErrors = 0;
+      clearAudioStallTimer();
+    });
+
+    audioEl.addEventListener('error', () => {
+      const track = getCurrentTrack();
+      if (!track || track.isAmbient || track.isYouTube || !audioEl.getAttribute('src')) return;
+      handleBrokenAudioStream(track, 'Stream blocked or failed');
+    });
+
     audioEl.addEventListener('timeupdate', () => {
       const track = getCurrentTrack();
       if (track && !track.isAmbient) {
+        if (audioEl.currentTime > 0) clearAudioStallTimer();
         updateProgressUI(audioEl.currentTime, audioEl.duration || track.durationSec || 30);
       }
     });
@@ -1562,6 +1638,7 @@
       synthElapsed = 0;
 
       cancelFade();
+      clearAudioStallTimer();
       audioEl.pause();
       stopAmbientSynth();
       stopYouTube();
@@ -1581,11 +1658,19 @@
         }
         const targetVol = state.isMuted ? 0 : state.volume / 100;
         audioEl.src = track.previewUrl;
+        applyPlaybackRate();
         audioEl.volume = state.gentleFade ? 0 : targetVol;
         updateProgressUI(0, track.durationSec || 30);
+        audioStallTimer = setTimeout(() => {
+          const curr = getCurrentTrack();
+          if (curr && curr.id === track.id && state.isPlaying && audioEl.currentTime === 0 && audioEl.readyState < 3) {
+            handleBrokenAudioStream(curr, 'Slow or blocked stream');
+          }
+        }, 9000);
         audioEl.play().then(() => {
           fadeAudioVolume(audioEl.volume, targetVol, 420);
         }).catch(() => {
+          clearAudioStallTimer();
           applyVolume();
           showToast('Tap Play again to start audio preview');
           state.isPlaying = false;
@@ -1614,6 +1699,7 @@
 
       if (state.isPlaying) {
         state.isPlaying = false;
+        clearAudioStallTimer();
         stopAmbientSynth();
         if (track.isYouTube && ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
           try { ytPlayer.pauseVideo(); } catch (e) {}
@@ -2677,6 +2763,38 @@
       `).join('');
     }
 
+    window.shuffleRemainingQueue = function() {
+      if (state.queue.length <= 2) return;
+      const current = state.queue[state.currentIndex];
+      const others = state.queue.filter((_, idx) => idx !== state.currentIndex);
+      state.queue = current ? [current, ...shuffleArray(others)] : shuffleArray(others);
+      state.currentIndex = 0;
+      renderQueue();
+      showToast('Upcoming queue shuffled');
+    };
+
+    window.removeFromQueue = function(idx, ev) {
+      if (ev) ev.stopPropagation();
+      if (idx < 0 || idx >= state.queue.length) return;
+      const removingCurrent = idx === state.currentIndex;
+      state.queue.splice(idx, 1);
+      if (state.queue.length === 0) {
+        state.currentIndex = 0;
+        state.isPlaying = false;
+        clearAudioStallTimer();
+        audioEl.pause();
+        stopAmbientSynth();
+        stopYouTube();
+      } else if (idx < state.currentIndex) {
+        state.currentIndex -= 1;
+      } else if (removingCurrent) {
+        state.currentIndex = Math.min(state.currentIndex, state.queue.length - 1);
+        if (state.isPlaying) playTrackAt(state.currentIndex);
+      }
+      renderQueue();
+      updatePlayerUI();
+    };
+
     function renderQueue() {
       const list = document.getElementById('queue-list');
       const badge = document.getElementById('queue-badge');
@@ -2688,22 +2806,27 @@
       list.innerHTML = state.queue.map((t, idx) => {
         const isCurrent = idx === state.currentIndex;
         return `
-          <div onclick="playTrackAt(${idx})" class="flex items-center gap-2.5 p-2 rounded-xl cursor-pointer transition-colors ${isCurrent ? 'accent-soft-bg' : 'hover:bg-[var(--bg-hover)]'}">
+          <div onclick="playTrackAt(${idx})" class="group flex items-center gap-2.5 p-2 rounded-xl cursor-pointer transition-colors ${isCurrent ? 'accent-soft-bg' : 'hover:bg-[var(--bg-hover)]'}">
             <img src="${t.art}" alt="" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-[var(--bg-subtle)]" />
             <div class="min-w-0 flex-1">
               <div class="text-xs font-semibold truncate ${isCurrent ? 'text-[var(--accent)]' : ''}">${escapeHtml(formatDisplayTitle(t.title))}</div>
               <div class="text-[11px] text-mut truncate">${escapeHtml(t.artist)}</div>
             </div>
             ${isCurrent && state.isPlaying ? `
-              <div class="flex items-end gap-0.5 h-3.5 px-1">
+              <div class="flex items-end gap-0.5 h-3.5 px-1 shrink-0">
                 <span class="w-0.5 bg-[var(--accent)] rounded-full eq-bar-1"></span>
                 <span class="w-0.5 bg-[var(--accent)] rounded-full eq-bar-2"></span>
                 <span class="w-0.5 bg-[var(--accent)] rounded-full eq-bar-3"></span>
               </div>
-            ` : ''}
+            ` : `
+              <button onclick="removeFromQueue(${idx}, event)" title="Remove from queue" class="p-1 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--warm)] transition-all shrink-0">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            `}
           </div>
         `;
       }).join('');
+      lucide.createIcons();
     }
 
     function escapeHtml(str) {
@@ -4090,6 +4213,7 @@
     });
 
     renderEqPresetButtons();
+    renderSpeedButtons();
     updateTimerUI();
 
     audioEl.addEventListener('timeupdate', () => {
