@@ -278,6 +278,29 @@
       flex-shrink: 0 !important;
     }
   }
+
+  /* Now Playing Full-Screen Overlay */
+  #now-playing-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    overflow: hidden;
+  }
+  #np-backdrop {
+    position: absolute;
+    inset: -24px;
+    background-size: cover;
+    background-position: center;
+    filter: blur(42px) saturate(1.25);
+    opacity: 0.32;
+    transform: scale(1.08);
+    pointer-events: none;
+  }
+  .dark #np-backdrop {
+    opacity: 0.26;
+  }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 </style>
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
@@ -407,7 +430,15 @@
         </div>
 
         <!-- Right Controls -->
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button id="btn-open-mixer" title="Ambient Mixer & Equalizer" class="p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors relative">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+            <span id="mixer-active-dot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[var(--accent)]"></span>
+          </button>
+          <button id="btn-open-timer" title="Focus / Sleep Timer" class="p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors flex items-center gap-1">
+            <i data-lucide="timer" class="w-4 h-4"></i>
+            <span id="timer-header-pill" class="hidden text-[11px] font-medium tabular-nums text-[var(--accent)]"></span>
+          </button>
           <button id="btn-theme-toggle" title="Switch Theme" class="p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors">
             <i id="theme-icon" data-lucide="moon" class="w-4 h-4"></i>
           </button>
@@ -442,14 +473,20 @@
 
         <!-- Up Next Queue Drawer -->
         <aside id="queue-drawer" class="hidden w-72 lg:w-80 border-l border-soft surface flex-col shrink-0 overflow-hidden">
-          <div class="p-4 border-b border-soft flex items-center justify-between">
-            <div>
+          <div class="p-4 border-b border-soft flex items-center justify-between gap-2">
+            <div class="min-w-0">
               <h3 class="font-semibold text-sm">Up Next Queue</h3>
               <p class="text-xs text-mut" id="queue-subtitle">0 tracks queued</p>
             </div>
-            <button id="btn-close-queue" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec">
-              <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="btn-auto-queue" title="Endless Auto-Queue" class="px-2 py-1 rounded-lg border border-soft text-[11px] font-medium flex items-center gap-1 transition-colors text-sec hover:bg-[var(--bg-hover)]">
+                <i data-lucide="infinity" class="w-3.5 h-3.5"></i>
+                <span>Auto</span>
+              </button>
+              <button id="btn-close-queue" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
           </div>
           <div id="queue-list" class="flex-1 overflow-y-auto p-3 space-y-1.5"></div>
         </aside>
@@ -509,12 +546,16 @@
       </div>
 
       <!-- Volume & Source Badge -->
-      <div class="hidden md:flex items-center justify-end gap-2.5 w-1/4">
+      <div class="hidden md:flex items-center justify-end gap-2 w-1/4">
+        <span id="player-timer-pill" class="hidden text-[10px] px-2 py-0.5 rounded-full accent-soft-bg font-medium tabular-nums"></span>
         <span id="player-source-badge" class="text-[11px] px-2.5 py-1 rounded-full subtle-bg text-sec font-medium">Calm Synth</span>
+        <button id="btn-open-now-playing" title="Now Playing & Visualizer" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec transition-colors">
+          <i data-lucide="maximize-2" class="w-4 h-4"></i>
+        </button>
         <button id="btn-mute" title="Mute (M)" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec transition-colors">
           <i id="volume-icon" data-lucide="volume-2" class="w-4 h-4"></i>
         </button>
-        <input id="volume-slider" type="range" min="0" max="100" value="75" class="calm-range w-24" aria-label="Volume" />
+        <input id="volume-slider" type="range" min="0" max="100" value="75" class="calm-range w-20 lg:w-24" aria-label="Volume" />
       </div>
 
     </div>
@@ -626,6 +667,156 @@
   <div id="lyrics-scroll" class="max-w-2xl w-full mx-auto space-y-1"></div>
 </div>
   
+  <!-- Ambient Sound Mixer & Equalizer Modal -->
+  <div id="mixer-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="surface border border-soft rounded-3xl max-w-md w-full p-5 shadow-xl space-y-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5 text-[var(--accent)]"></i>
+          <h2 class="font-semibold text-base">Sound Lab — Mixer & EQ</h2>
+        </div>
+        <button id="btn-close-mixer" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Ambient Sound Layers -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-mut">Ambient Layers (Offline)</span>
+          <button id="btn-mixer-stop-all" class="text-[11px] text-[var(--accent)] hover:underline">Stop all</button>
+        </div>
+        <div class="space-y-2.5 p-3.5 rounded-2xl subtle-bg border border-soft">
+          <label class="flex items-center gap-3 text-xs">
+            <span class="w-24 font-medium flex items-center gap-1.5"><i data-lucide="cloud-rain" class="w-3.5 h-3.5 text-[var(--accent)]"></i> Rain</span>
+            <input id="mix-rain" type="range" min="0" max="100" value="0" class="calm-range flex-1" />
+            <span id="mix-rain-val" class="w-8 text-right tabular-nums text-mut">0%</span>
+          </label>
+          <label class="flex items-center gap-3 text-xs">
+            <span class="w-24 font-medium flex items-center gap-1.5"><i data-lucide="wind" class="w-3.5 h-3.5 text-[var(--accent)]"></i> Brown Noise</span>
+            <input id="mix-brown" type="range" min="0" max="100" value="0" class="calm-range flex-1" />
+            <span id="mix-brown-val" class="w-8 text-right tabular-nums text-mut">0%</span>
+          </label>
+          <label class="flex items-center gap-3 text-xs">
+            <span class="w-24 font-medium flex items-center gap-1.5"><i data-lucide="disc-3" class="w-3.5 h-3.5 text-[var(--accent)]"></i> Vinyl Crackle</span>
+            <input id="mix-vinyl" type="range" min="0" max="100" value="0" class="calm-range flex-1" />
+            <span id="mix-vinyl-val" class="w-8 text-right tabular-nums text-mut">0%</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Equalizer Presets -->
+      <div class="space-y-2.5">
+        <span class="text-xs font-semibold uppercase tracking-wider text-mut">Equalizer Preset</span>
+        <div id="eq-preset-grid" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Gentle Fade Toggle -->
+      <div class="flex items-center justify-between p-3.5 rounded-2xl subtle-bg border border-soft">
+        <div>
+          <div class="text-xs font-semibold">Gentle Fade</div>
+          <div class="text-[11px] text-mut">Smooth fade on play, pause & skip</div>
+        </div>
+        <button id="btn-toggle-fade" class="px-3 py-1 rounded-full text-xs font-medium transition-colors">ON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Focus / Sleep Timer Modal -->
+  <div id="timer-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="surface border border-soft rounded-3xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="timer" class="w-5 h-5 text-[var(--accent)]"></i>
+          <h2 class="font-semibold text-base">Focus / Sleep Timer</h2>
+        </div>
+        <button id="btn-close-timer" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p id="timer-status-text" class="text-xs text-sec">Auto-pause music with a gentle fade when time is up.</p>
+      <div class="grid grid-cols-3 gap-2">
+        <button onclick="setSleepTimer(15)" class="py-2.5 rounded-xl subtle-bg border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium">15 min</button>
+        <button onclick="setSleepTimer(30)" class="py-2.5 rounded-xl subtle-bg border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium">30 min</button>
+        <button onclick="setSleepTimer(45)" class="py-2.5 rounded-xl subtle-bg border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium">45 min</button>
+        <button onclick="setSleepTimer(60)" class="py-2.5 rounded-xl subtle-bg border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium">60 min</button>
+        <button onclick="setSleepTimer('track')" class="py-2.5 rounded-xl subtle-bg border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium col-span-2">End of Track</button>
+      </div>
+      <div class="flex justify-end">
+        <button onclick="cancelSleepTimer()" class="px-4 py-1.5 rounded-xl text-xs font-medium text-[var(--warm)] hover:bg-[var(--warm-soft)]">Turn Off Timer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Now Playing + Live Visualizer Overlay -->
+  <div id="now-playing-modal" class="hidden flex flex-col" style="background-color: var(--bg-app);">
+    <div id="np-backdrop"></div>
+    <div class="relative z-10 flex items-center justify-between px-5 py-4 border-b border-soft shrink-0">
+      <div class="flex items-center gap-2 text-xs text-sec">
+        <span class="font-semibold text-[var(--text-primary)]">Now Playing</span>
+        <span>•</span>
+        <span id="np-source-label">Calm Synth</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-np-mixer" class="px-3 py-1.5 rounded-full subtle-bg border border-soft text-xs font-medium text-sec hover:bg-[var(--bg-hover)]">Mixer & EQ</button>
+        <button id="btn-close-now-playing" title="Close" class="p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec">
+          <i data-lucide="chevron-down" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+    <div class="relative z-10 flex-1 min-h-0 overflow-y-auto p-5 md:p-8">
+      <div class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+        <!-- Left: Art + Visualizer + Controls -->
+        <div class="flex flex-col items-center space-y-5">
+          <div class="w-60 h-60 sm:w-72 sm:h-72 rounded-3xl overflow-hidden shadow-2xl border border-soft bg-[var(--bg-subtle)]">
+            <img id="np-art" src="" alt="" class="w-full h-full object-cover" />
+          </div>
+          <canvas id="np-visualizer" width="320" height="56" class="w-full max-w-xs h-14 rounded-xl"></canvas>
+          <div class="text-center max-w-sm space-y-1">
+            <h2 id="np-title" class="text-xl font-bold truncate">Morning Mist</h2>
+            <p id="np-artist" class="text-sm text-sec truncate">Svara Soundscapes</p>
+          </div>
+          <div class="w-full max-w-sm space-y-1.5">
+            <input id="np-seek-slider" type="range" min="0" max="100" value="0" class="calm-range w-full" aria-label="Seek track" />
+            <div class="flex justify-between text-[11px] text-mut tabular-nums">
+              <span id="np-time-current">0:00</span>
+              <span id="np-time-total">0:00</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-5">
+            <button onclick="document.getElementById('btn-player-like').click()" id="btn-np-like" class="p-2 rounded-full hover:bg-[var(--bg-hover)] text-sec">
+              <i data-lucide="heart" class="w-5 h-5"></i>
+            </button>
+            <button onclick="playPrev()" class="p-2.5 rounded-full subtle-bg hover:bg-[var(--bg-hover)] text-sec">
+              <i data-lucide="skip-back" class="w-5 h-5"></i>
+            </button>
+            <button onclick="togglePlayPause()" id="btn-np-play-pause" class="w-14 h-14 rounded-full accent-bg flex items-center justify-center shadow-lg transition-transform active:scale-95">
+              <i data-lucide="play" class="w-6 h-6 ml-0.5"></i>
+            </button>
+            <button onclick="playNext()" class="p-2.5 rounded-full subtle-bg hover:bg-[var(--bg-hover)] text-sec">
+              <i data-lucide="skip-forward" class="w-5 h-5"></i>
+            </button>
+            <button onclick="document.getElementById('btn-open-timer').click()" class="p-2 rounded-full hover:bg-[var(--bg-hover)] text-sec" title="Sleep Timer">
+              <i data-lucide="timer" class="w-5 h-5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Live Lyrics Panel -->
+        <div class="surface border border-soft rounded-3xl p-5 flex flex-col h-80 lg:h-[440px]">
+          <div class="flex items-center justify-between pb-3 border-b border-soft shrink-0">
+            <span class="text-xs font-semibold uppercase tracking-wider text-mut">Lyrics</span>
+            <span id="np-lyrics-mode" class="text-[11px] text-mut"></span>
+          </div>
+          <div id="np-lyrics-scroll" class="flex-1 overflow-y-auto pt-3 space-y-1.5 text-center"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden file input for Playlist JSON import -->
+  <input id="playlist-import-input" type="file" accept=".json,application/json" class="hidden" />
+
   <!-- Toast Notification -->
   <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full surface border border-soft shadow-lg text-xs font-medium flex items-center gap-2">
     <span class="w-2 h-2 rounded-full bg-[var(--accent)]"></span>
@@ -754,13 +945,20 @@
         { id: 'pl-evening', name: 'Evening Unwind', trackIds: [], tracks: [] }
       ]),
       theme: loadStorage('svara_theme', 'light'),
-      queueOpen: false
+      queueOpen: false,
+      autoQueue: loadStorage('svara_auto_queue', true),
+      gentleFade: loadStorage('svara_gentle_fade', true),
+      eqPreset: loadStorage('svara_eq_preset', 'flat'),
+      mixer: { rain: 0, brown: 0, vinyl: 0 },
+      sleepTimerEnd: null,
+      sleepTimerMode: null
     };
 
     // =========================================================================
-    // 4. AUDIO ENGINE (HTML5 Audio + Web Audio Ambient Synth)
+    // 4. AUDIO ENGINE (HTML5 Audio + Web Audio EQ/Analyser/Mixer + Ambient Synth)
     // =========================================================================
     const audioEl = new Audio();
+    audioEl.crossOrigin = 'anonymous';
 
     let ytPlayer = null;
     let ytReady = false;
@@ -1013,6 +1211,35 @@
       }
     }
 
+    // Gentle volume fade helper (used for Play/Pause/Skip and Sleep Timer)
+    let activeFadeRaf = null;
+    function cancelFade() {
+      if (activeFadeRaf) { cancelAnimationFrame(activeFadeRaf); activeFadeRaf = null; }
+    }
+    function fadeAudioVolume(fromVol, toVol, durationMs = 420) {
+      cancelFade();
+      const target = Math.max(0, Math.min(1, toVol));
+      const startVol = Math.max(0, Math.min(1, fromVol));
+      if (!state.gentleFade || durationMs <= 0) {
+        audioEl.volume = target;
+        return Promise.resolve();
+      }
+      const startTime = performance.now();
+      return new Promise(resolve => {
+        function step(now) {
+          const t = Math.min(1, (now - startTime) / durationMs);
+          audioEl.volume = startVol + (target - startVol) * t;
+          if (t < 1) {
+            activeFadeRaf = requestAnimationFrame(step);
+          } else {
+            activeFadeRaf = null;
+            resolve();
+          }
+        }
+        activeFadeRaf = requestAnimationFrame(step);
+      });
+    }
+
     function formatTime(sec) {
       if (!sec || isNaN(sec)) return '0:00';
       const s = Math.floor(sec);
@@ -1023,9 +1250,17 @@
 
     function updateProgressUI(curr, total) {
       const pct = total > 0 ? Math.min(100, (curr / total) * 100) : 0;
+      const curStr = formatTime(curr);
+      const totStr = formatTime(total);
       document.getElementById('seek-slider').value = pct;
-      document.getElementById('time-current').textContent = formatTime(curr);
-      document.getElementById('time-total').textContent = formatTime(total);
+      document.getElementById('time-current').textContent = curStr;
+      document.getElementById('time-total').textContent = totStr;
+      const npSeek = document.getElementById('np-seek-slider');
+      if (npSeek) {
+        npSeek.value = pct;
+        document.getElementById('np-time-current').textContent = curStr;
+        document.getElementById('np-time-total').textContent = totStr;
+      }
     }
 
     audioEl.addEventListener('timeupdate', () => {
@@ -1039,10 +1274,55 @@
       handleTrackEnded();
     });
 
-    function handleTrackEnded() {
+    let autoQueueLoading = false;
+    async function tryAutoQueueMore() {
+      if (!state.autoQueue || autoQueueLoading) return false;
+      const curr = getCurrentTrack();
+      if (!curr) return false;
+      autoQueueLoading = true;
+      try {
+        const artistFirst = String(curr.artist || '').split(/,|&/)[0].trim();
+        const langObj = LANGUAGES.find(l => l.id === state.selectedLanguage) || LANGUAGES[1] || LANGUAGES[0];
+        const query = (!curr.isAmbient && curr.source !== 'Radio' && artistFirst && artistFirst !== 'Unknown Artist' && artistFirst !== 'Svara Soundscapes')
+          ? artistFirst
+          : langObj.query;
+        const saavnRes = await fetchJioSaavnTracks(query, curr.language || langObj.label, 1 + Math.floor(Math.random() * 2), 20);
+        const existingIds = new Set(state.queue.map(t => t.id));
+        const additions = saavnRes.tracks.filter(t => t.id && !existingIds.has(t.id));
+        if (additions.length === 0) return false;
+        state.queue = [...state.queue, ...shuffleArray(additions).slice(0, 12)];
+        renderQueue();
+        showToast(`Auto-Queue added ${Math.min(12, additions.length)} similar songs`);
+        return true;
+      } catch (e) {
+        return false;
+      } finally {
+        autoQueueLoading = false;
+      }
+    }
+
+    async function handleTrackEnded() {
+      // End-of-track Sleep Timer check
+      if (state.sleepTimerMode === 'track') {
+        cancelSleepTimer(true);
+        state.isPlaying = false;
+        stopAmbientSynth();
+        stopYouTube();
+        audioEl.pause();
+        updatePlayerUI();
+        showToast('Sleep timer finished — paused after track');
+        return;
+      }
       if (state.repeatMode === 'one') {
         playTrackAt(state.currentIndex);
         return;
+      }
+      if (state.currentIndex >= state.queue.length - 1 && state.autoQueue) {
+        const added = await tryAutoQueueMore();
+        if (added) {
+          playTrackAt(state.currentIndex + 1);
+          return;
+        }
       }
       if (state.currentIndex < state.queue.length - 1 || state.repeatMode === 'all' || state.isShuffle) {
         playNext();
@@ -1084,6 +1364,7 @@
       state.isPlaying = true;
       synthElapsed = 0;
 
+      cancelFade();
       audioEl.pause();
       stopAmbientSynth();
       stopYouTube();
@@ -1097,9 +1378,18 @@
         updateProgressUI(0, track.durationSec || 180);
         startAmbientSynth(track);
       } else {
+        ensureAudioGraph();
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        const targetVol = state.isMuted ? 0 : state.volume / 100;
         audioEl.src = track.previewUrl;
+        audioEl.volume = state.gentleFade ? 0 : targetVol;
         updateProgressUI(0, track.durationSec || 30);
-        audioEl.play().catch(() => {
+        audioEl.play().then(() => {
+          fadeAudioVolume(audioEl.volume, targetVol, 420);
+        }).catch(() => {
+          applyVolume();
           showToast('Tap Play again to start audio preview');
           state.isPlaying = false;
           updatePlayerUI();
@@ -1109,8 +1399,14 @@
       updatePlayerUI();
       renderQueue();
       renderCurrentViewIfTrackListVisible();
-      if (typeof fetchLyricsForTrack === 'function' && !document.getElementById('lyrics-modal').classList.contains('hidden')) {
-        fetchLyricsForTrack(track);
+      if (typeof fetchLyricsForTrack === 'function') {
+        const lyricsOpen = !document.getElementById('lyrics-modal').classList.contains('hidden');
+        const npOpen = !document.getElementById('now-playing-modal').classList.contains('hidden');
+        if (lyricsOpen || npOpen) fetchLyricsForTrack(track);
+      }
+      // Proactively top up queue when near the end
+      if (state.autoQueue && state.queue.length > 1 && state.currentIndex >= state.queue.length - 2) {
+        tryAutoQueueMore();
       }
     }
 
@@ -1120,10 +1416,18 @@
 
       if (state.isPlaying) {
         state.isPlaying = false;
-        audioEl.pause();
         stopAmbientSynth();
         if (track.isYouTube && ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
           try { ytPlayer.pauseVideo(); } catch (e) {}
+        } else if (!track.isAmbient && track.previewUrl && state.gentleFade && !audioEl.paused) {
+          fadeAudioVolume(audioEl.volume, 0, 260).then(() => {
+            if (!state.isPlaying) {
+              audioEl.pause();
+              applyVolume();
+            }
+          });
+        } else {
+          audioEl.pause();
         }
       } else {
         state.isPlaying = true;
@@ -1136,10 +1440,16 @@
         } else if (track.isAmbient || !track.previewUrl) {
           startAmbientSynth(track);
         } else {
+          ensureAudioGraph();
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
           if (!audioEl.src || audioEl.src !== track.previewUrl) {
             audioEl.src = track.previewUrl;
           }
-          audioEl.play().catch(() => {});
+          const targetVol = state.isMuted ? 0 : state.volume / 100;
+          audioEl.volume = state.gentleFade ? 0 : targetVol;
+          audioEl.play().then(() => fadeAudioVolume(audioEl.volume, targetVol, 320)).catch(() => { applyVolume(); });
         }
       }
       updatePlayerUI();
@@ -1908,6 +2218,32 @@
         muteBtn.innerHTML = `<i id="volume-icon" data-lucide="${(state.isMuted || state.volume == 0) ? 'volume-x' : 'volume-2'}" class="w-4 h-4"></i>`;
       }
 
+      // Keep Now Playing overlay synced
+      const npArt = document.getElementById('np-art');
+      if (npArt) {
+        const artUrl = track.art || AMBIENT_TRACKS[0].art;
+        npArt.src = artUrl;
+        document.getElementById('np-backdrop').style.backgroundImage = `url("${artUrl}")`;
+        document.getElementById('np-title').textContent = formatDisplayTitle(track.title);
+        document.getElementById('np-artist').textContent = `${track.artist} • ${track.language || 'Music'}`;
+        document.getElementById('np-source-label').textContent = document.getElementById('player-source-badge').textContent;
+        const npPlay = document.getElementById('btn-np-play-pause');
+        if (npPlay) npPlay.innerHTML = `<i data-lucide="${state.isPlaying ? 'pause' : 'play'}" class="w-6 h-6 ${state.isPlaying ? '' : 'ml-0.5'}"></i>`;
+        const npLike = document.getElementById('btn-np-like');
+        if (npLike) {
+          npLike.classList.toggle('text-[var(--warm)]', liked);
+          npLike.innerHTML = `<i data-lucide="heart" class="w-5 h-5 ${liked ? 'fill-current' : ''}"></i>`;
+        }
+      }
+
+      // Keep Auto-Queue button visual state synced
+      const aqBtn = document.getElementById('btn-auto-queue');
+      if (aqBtn) {
+        aqBtn.classList.toggle('accent-soft-bg', state.autoQueue);
+        aqBtn.classList.toggle('border-transparent', state.autoQueue);
+        aqBtn.classList.toggle('text-sec', !state.autoQueue);
+      }
+
       lucide.createIcons();
     }
 
@@ -2139,6 +2475,35 @@
             </div>
           </section>
 
+          ${state.recentTracks.length ? `
+          <!-- Recently Played Shelf -->
+          <section class="space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-lg font-semibold">Recently Played</h2>
+                <p class="text-xs text-sec">Jump right back into your last listened tracks</p>
+              </div>
+              <button onclick="clearRecentTracks()" class="text-xs font-medium text-mut hover:text-[var(--warm)] transition-colors">Clear</button>
+            </div>
+            <div class="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+              ${state.recentTracks.slice(0, 12).map((t, idx) => `
+                <button onclick="playTrackList(state.recentTracks, ${idx})" class="group shrink-0 w-36 surface border border-soft rounded-2xl p-2.5 text-left hover:shadow-md transition-all space-y-2">
+                  <div class="relative aspect-square rounded-xl overflow-hidden subtle-bg">
+                    <img src="${t.art || AMBIENT_TRACKS[0].art}" alt="" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                    <div class="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full accent-bg flex items-center justify-center shadow opacity-0 group-hover:opacity-100 transition-opacity">
+                      <i data-lucide="play" class="w-3.5 h-3.5 ml-0.5"></i>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="text-xs font-semibold truncate">${escapeHtml(formatDisplayTitle(t.title))}</div>
+                    <div class="text-[11px] text-mut truncate">${escapeHtml(t.artist)}</div>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </section>
+          ` : ''}
+
           <!-- Quick Language Switcher -->
           <section class="space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2227,14 +2592,22 @@
       } else if (state.view === 'library') {
         container.innerHTML = `
           <div class="space-y-6">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h1 class="text-2xl font-semibold">Your Library</h1>
-                <p class="text-sm text-sec">${state.likedTracks.length} liked songs • ${state.playlists.length} playlists</p>
+                <p class="text-sm text-sec">${state.likedTracks.length} liked songs • ${state.playlists.length} playlists • Stored locally (no cookies)</p>
               </div>
-              <button onclick="openCreatePlaylistDialog()" class="px-4 py-2 rounded-full accent-bg text-xs font-medium flex items-center gap-1.5">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i> New Playlist
-              </button>
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="exportAllPlaylists()" class="px-3.5 py-2 rounded-full surface border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec flex items-center gap-1.5">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i> Export
+                </button>
+                <button onclick="document.getElementById('playlist-import-input').click()" class="px-3.5 py-2 rounded-full surface border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec flex items-center gap-1.5">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import
+                </button>
+                <button onclick="openCreatePlaylistDialog()" class="px-4 py-2 rounded-full accent-bg text-xs font-medium flex items-center gap-1.5">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> New Playlist
+                </button>
+              </div>
             </div>
 
             <div class="space-y-3">
@@ -2263,7 +2636,10 @@
                   <p class="text-xs text-sec mt-1">${pl.tracks.length} song${pl.tracks.length === 1 ? '' : 's'}</p>
                 </div>
               </div>
-              ${pl.tracks.length ? `<button onclick="playPlaylist('${pl.id}')" class="px-5 py-2.5 rounded-full accent-bg text-sm font-medium flex items-center gap-2 self-start sm:self-auto"><i data-lucide="play" class="w-4 h-4"></i> Play Playlist</button>` : ''}
+              <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                <button onclick="exportSinglePlaylist('${pl.id}')" class="px-3.5 py-2.5 rounded-full subtle-bg border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> Share JSON</button>
+                ${pl.tracks.length ? `<button onclick="playPlaylist('${pl.id}')" class="px-5 py-2.5 rounded-full accent-bg text-sm font-medium flex items-center gap-2"><i data-lucide="play" class="w-4 h-4"></i> Play Playlist</button>` : ''}
+              </div>
             </div>
             ${renderTrackRows(pl.tracks, 'plView')}
           </div>
@@ -2467,6 +2843,9 @@
         toggleShortcutsModal();
       } else if (e.key === 'Escape') {
         document.getElementById('shortcuts-modal').classList.add('hidden');
+        document.getElementById('mixer-modal').classList.add('hidden');
+        document.getElementById('timer-modal').classList.add('hidden');
+        closeNowPlaying();
         closePlaylistModal();
       } else if (e.key.toLowerCase() === 'j' || e.key === 'ArrowLeft') {
         playPrev();
@@ -2632,6 +3011,8 @@
       const track = getCurrentTrack();
       const scroll = document.getElementById('lyrics-scroll');
       const status = document.getElementById('lyrics-status');
+      const npScroll = document.getElementById('np-lyrics-scroll');
+      const npMode = document.getElementById('np-lyrics-mode');
 
       document.getElementById('lyrics-art').src = (track && track.art) || AMBIENT_TRACKS[0].art;
       document.getElementById('lyrics-title').textContent = (track && track.title) || 'No track playing';
@@ -2639,18 +3020,24 @@
 
       if (lyricsLines.length === 0) {
         status.classList.add('hidden');
-        scroll.innerHTML = `<div class="text-center text-sm text-sec py-16">No lyrics found for this track.</div>`;
+        const emptyHtml = `<div class="text-center text-sm text-sec py-16">No lyrics found for this track.</div>`;
+        scroll.innerHTML = emptyHtml;
+        if (npScroll) npScroll.innerHTML = emptyHtml;
+        if (npMode) npMode.textContent = '';
         return;
       }
 
       status.textContent = lyricsMode === 'synced' ? 'Synced lyrics — tap any line to jump' : 'Plain lyrics';
       status.classList.remove('hidden');
+      if (npMode) npMode.textContent = lyricsMode === 'synced' ? 'Synced' : 'Plain';
 
-      scroll.innerHTML = lyricsLines.map((line, i) => `
+      const html = lyricsLines.map((line, i) => `
         <div class="lyric-line ${i === activeLyricIdx ? 'active' : ''}" data-idx="${i}" onclick="seekToLyric(${i})">
           ${escapeHtml(line.text)}
         </div>
       `).join('');
+      scroll.innerHTML = html;
+      if (npScroll) npScroll.innerHTML = html;
     }
 
     window.seekToLyric = function(idx) {
@@ -2674,10 +3061,13 @@
       if (idx === activeLyricIdx) return;
       activeLyricIdx = idx;
 
-      document.querySelectorAll('#lyrics-scroll .lyric-line').forEach((el, i) => {
+      document.querySelectorAll('#lyrics-scroll .lyric-line, #np-lyrics-scroll .lyric-line').forEach((el) => {
+        const i = Number(el.dataset.idx);
         el.classList.toggle('active', i === idx);
-        if (i === idx && !document.getElementById('lyrics-modal').classList.contains('hidden')) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (i === idx) {
+          const inLyrics = el.closest('#lyrics-scroll') && !document.getElementById('lyrics-modal').classList.contains('hidden');
+          const inNp = el.closest('#np-lyrics-scroll') && !document.getElementById('now-playing-modal').classList.contains('hidden');
+          if (inLyrics || inNp) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
       });
     }
@@ -2742,11 +3132,444 @@
     }
 
     document.getElementById('btn-open-lyrics')?.addEventListener('click', openLyricsModal);
-    document.getElementById('player-title')?.addEventListener('click', openLyricsModal);
-    document.getElementById('player-art')?.addEventListener('click', openLyricsModal);
+    document.getElementById('player-title')?.addEventListener('click', openNowPlaying);
+    document.getElementById('player-art')?.addEventListener('click', openNowPlaying);
+    document.getElementById('btn-open-now-playing')?.addEventListener('click', openNowPlaying);
+    document.getElementById('btn-close-now-playing')?.addEventListener('click', closeNowPlaying);
+    document.getElementById('btn-np-mixer')?.addEventListener('click', () => {
+      document.getElementById('mixer-modal').classList.remove('hidden');
+      renderEqPresetButtons();
+      lucide.createIcons();
+    });
     document.getElementById('btn-close-lyrics')?.addEventListener('click', () => {
       document.getElementById('lyrics-modal').classList.add('hidden');
     });
+
+    document.getElementById('np-seek-slider')?.addEventListener('input', (e) => {
+      const mainSeek = document.getElementById('seek-slider');
+      mainSeek.value = e.target.value;
+      mainSeek.dispatchEvent(new Event('input'));
+    });
+
+    // =========================================================================
+    // 11. AUDIO GRAPH (EQ + ANALYSER + AMBIENT MIXER + VISUALIZER + TIMER + EXPORT)
+    // =========================================================================
+    const EQ_PRESETS = {
+      flat:  { label: 'Flat',       low: 0,   mid: 0,   high: 0 },
+      warm:  { label: 'Warm',       low: 3.5, mid: 1,   high: -2 },
+      bass:  { label: 'Bass Boost', low: 6.5, mid: -1,  high: 1 },
+      vocal: { label: 'Vocal',      low: -2,  mid: 4.5, high: 2.5 },
+      night: { label: 'Late Night', low: -3,  mid: 0,   high: -5 }
+    };
+
+    let mediaSourceNode = null;
+    let eqLow = null;
+    let eqMid = null;
+    let eqHigh = null;
+    let analyserNode = null;
+    let vizRaf = null;
+    const mixerNodes = { rain: null, brown: null, vinyl: null };
+
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      return audioCtx;
+    }
+
+    function ensureAudioGraph() {
+      const ctx = ensureAudioCtx();
+      if (!ctx || mediaSourceNode) return;
+      try {
+        mediaSourceNode = ctx.createMediaElementSource(audioEl);
+        eqLow = ctx.createBiquadFilter();
+        eqLow.type = 'lowshelf';
+        eqLow.frequency.value = 120;
+        eqMid = ctx.createBiquadFilter();
+        eqMid.type = 'peaking';
+        eqMid.frequency.value = 1000;
+        eqMid.Q.value = 1.0;
+        eqHigh = ctx.createBiquadFilter();
+        eqHigh.type = 'highshelf';
+        eqHigh.frequency.value = 8000;
+        analyserNode = ctx.createAnalyser();
+        analyserNode.fftSize = 64;
+        analyserNode.smoothingTimeConstant = 0.82;
+
+        mediaSourceNode.connect(eqLow);
+        eqLow.connect(eqMid);
+        eqMid.connect(eqHigh);
+        eqHigh.connect(analyserNode);
+        analyserNode.connect(ctx.destination);
+        applyEqPreset(state.eqPreset);
+      } catch (e) {
+        console.warn('[Svara] Web Audio EQ/Analyser unavailable:', e);
+      }
+    }
+
+    function applyEqPreset(presetKey) {
+      const preset = EQ_PRESETS[presetKey] || EQ_PRESETS.flat;
+      state.eqPreset = EQ_PRESETS[presetKey] ? presetKey : 'flat';
+      saveStorage('svara_eq_preset', state.eqPreset);
+      if (eqLow && eqMid && eqHigh && audioCtx) {
+        eqLow.gain.setTargetAtTime(preset.low, audioCtx.currentTime, 0.05);
+        eqMid.gain.setTargetAtTime(preset.mid, audioCtx.currentTime, 0.05);
+        eqHigh.gain.setTargetAtTime(preset.high, audioCtx.currentTime, 0.05);
+      }
+      renderEqPresetButtons();
+    }
+
+    function renderEqPresetButtons() {
+      const grid = document.getElementById('eq-preset-grid');
+      if (!grid) return;
+      grid.innerHTML = Object.entries(EQ_PRESETS).map(([key, p]) => `
+        <button onclick="setEqPreset('${key}')" class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${state.eqPreset === key ? 'accent-bg border-transparent' : 'subtle-bg border-soft text-sec hover:bg-[var(--bg-hover)]'}">${p.label}</button>
+      `).join('');
+      const fadeBtn = document.getElementById('btn-toggle-fade');
+      if (fadeBtn) {
+        fadeBtn.textContent = state.gentleFade ? 'ON' : 'OFF';
+        fadeBtn.className = `px-3 py-1 rounded-full text-xs font-medium transition-colors ${state.gentleFade ? 'accent-bg' : 'surface border border-soft text-sec'}`;
+      }
+    }
+
+    window.setEqPreset = function(key) {
+      ensureAudioGraph();
+      applyEqPreset(key);
+      showToast(`EQ: ${(EQ_PRESETS[key] || EQ_PRESETS.flat).label}`);
+    };
+
+    // Ambient Sound Mixer (100% synthesized in browser — zero cookies, works offline)
+    function createNoiseBuffer(ctx, type) {
+      const length = ctx.sampleRate * 3;
+      const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      if (type === 'brown') {
+        let last = 0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          last = (last + 0.02 * white) / 1.02;
+          data[i] = last * 2.8;
+        }
+      } else if (type === 'vinyl') {
+        for (let i = 0; i < length; i++) {
+          const r = Math.random();
+          data[i] = r > 0.9985 ? (Math.random() * 2 - 1) * 0.65 : (Math.random() * 2 - 1) * 0.015;
+        }
+      } else {
+        // Soft pink-ish rain texture
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + white * 0.029;
+          b1 = 0.985 * b1 + white * 0.032;
+          b2 = 0.950 * b2 + white * 0.048;
+          data[i] = (b0 + b1 + b2 + white * 0.14) * 0.7;
+        }
+      }
+      return buf;
+    }
+
+    function setMixerLayer(layer, pct) {
+      state.mixer[layer] = pct;
+      const valEl = document.getElementById(`mix-${layer}-val`);
+      if (valEl) valEl.textContent = `${pct}%`;
+      const anyActive = Object.values(state.mixer).some(v => v > 0);
+      document.getElementById('mixer-active-dot')?.classList.toggle('hidden', !anyActive);
+
+      if (pct <= 0) {
+        if (mixerNodes[layer]) {
+          try { mixerNodes[layer].gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.08); } catch (e) {}
+        }
+        return;
+      }
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+      if (!mixerNodes[layer]) {
+        const src = ctx.createBufferSource();
+        src.buffer = createNoiseBuffer(ctx, layer);
+        src.loop = true;
+        const filter = ctx.createBiquadFilter();
+        if (layer === 'rain') { filter.type = 'bandpass'; filter.frequency.value = 1100; filter.Q.value = 0.55; }
+        else if (layer === 'brown') { filter.type = 'lowpass'; filter.frequency.value = 280; }
+        else { filter.type = 'highpass'; filter.frequency.value = 600; }
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        src.start();
+        mixerNodes[layer] = { src, gain };
+      }
+      const maxScale = layer === 'vinyl' ? 0.25 : layer === 'brown' ? 0.35 : 0.28;
+      mixerNodes[layer].gain.gain.setTargetAtTime((pct / 100) * maxScale, ctx.currentTime, 0.08);
+    }
+
+    ['rain', 'brown', 'vinyl'].forEach(layer => {
+      document.getElementById(`mix-${layer}`)?.addEventListener('input', (e) => {
+        setMixerLayer(layer, Number(e.target.value));
+      });
+    });
+
+    document.getElementById('btn-mixer-stop-all')?.addEventListener('click', () => {
+      ['rain', 'brown', 'vinyl'].forEach(layer => {
+        const slider = document.getElementById(`mix-${layer}`);
+        if (slider) slider.value = 0;
+        setMixerLayer(layer, 0);
+      });
+      showToast('Ambient layers stopped');
+    });
+
+    document.getElementById('btn-toggle-fade')?.addEventListener('click', () => {
+      state.gentleFade = !state.gentleFade;
+      saveStorage('svara_gentle_fade', state.gentleFade);
+      renderEqPresetButtons();
+      showToast(state.gentleFade ? 'Gentle Fade ON' : 'Gentle Fade OFF');
+    });
+
+    document.getElementById('btn-open-mixer')?.addEventListener('click', () => {
+      document.getElementById('mixer-modal').classList.remove('hidden');
+      renderEqPresetButtons();
+      lucide.createIcons();
+    });
+    document.getElementById('btn-close-mixer')?.addEventListener('click', () => {
+      document.getElementById('mixer-modal').classList.add('hidden');
+    });
+    document.getElementById('mixer-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'mixer-modal') document.getElementById('mixer-modal').classList.add('hidden');
+    });
+
+    // Auto-Queue toggle
+    document.getElementById('btn-auto-queue')?.addEventListener('click', () => {
+      state.autoQueue = !state.autoQueue;
+      saveStorage('svara_auto_queue', state.autoQueue);
+      updatePlayerUI();
+      showToast(state.autoQueue ? 'Endless Auto-Queue ON' : 'Endless Auto-Queue OFF');
+    });
+
+    // Recently Played clear
+    window.clearRecentTracks = function() {
+      state.recentTracks = [];
+      saveStorage('svara_recent', []);
+      renderCurrentView();
+      showToast('Cleared recently played');
+    };
+
+    // Focus / Sleep Timer
+    let sleepTimerInterval = null;
+    function updateTimerUI() {
+      const headerPill = document.getElementById('timer-header-pill');
+      const playerPill = document.getElementById('player-timer-pill');
+      const statusText = document.getElementById('timer-status-text');
+      if (!state.sleepTimerMode) {
+        headerPill?.classList.add('hidden');
+        playerPill?.classList.add('hidden');
+        if (statusText) statusText.textContent = 'Auto-pause music with a gentle fade when time is up.';
+        return;
+      }
+      const label = state.sleepTimerMode === 'track'
+        ? 'End'
+        : formatTime(Math.max(0, Math.ceil((state.sleepTimerEnd - Date.now()) / 1000)));
+      if (headerPill) { headerPill.textContent = label; headerPill.classList.remove('hidden'); }
+      if (playerPill) { playerPill.textContent = `Timer ${label}`; playerPill.classList.remove('hidden'); }
+      if (statusText) statusText.textContent = state.sleepTimerMode === 'track' ? 'Pausing smoothly when the current track ends.' : `Pausing smoothly in ${label}.`;
+    }
+
+    window.setSleepTimer = function(minutesOrTrack) {
+      if (sleepTimerInterval) { clearInterval(sleepTimerInterval); sleepTimerInterval = null; }
+      if (minutesOrTrack === 'track') {
+        state.sleepTimerMode = 'track';
+        state.sleepTimerEnd = null;
+        showToast('Sleep timer: End of current track');
+      } else {
+        state.sleepTimerMode = 'time';
+        state.sleepTimerEnd = Date.now() + Number(minutesOrTrack) * 60 * 1000;
+        sleepTimerInterval = setInterval(() => {
+          if (state.sleepTimerMode !== 'time') return;
+          const remaining = state.sleepTimerEnd - Date.now();
+          if (remaining <= 0) {
+            cancelSleepTimer(true);
+            fadeAudioVolume(audioEl.volume, 0, 1500).then(() => {
+              state.isPlaying = false;
+              audioEl.pause();
+              stopAmbientSynth();
+              stopYouTube();
+              applyVolume();
+              updatePlayerUI();
+              showToast('Sleep timer finished — paused');
+            });
+          } else {
+            updateTimerUI();
+          }
+        }, 1000);
+        showToast(`Sleep timer set for ${minutesOrTrack} min`);
+      }
+      updateTimerUI();
+      document.getElementById('timer-modal').classList.add('hidden');
+    };
+
+    window.cancelSleepTimer = function(silent = false) {
+      if (sleepTimerInterval) { clearInterval(sleepTimerInterval); sleepTimerInterval = null; }
+      state.sleepTimerMode = null;
+      state.sleepTimerEnd = null;
+      updateTimerUI();
+      if (!silent) {
+        showToast('Sleep timer turned off');
+        document.getElementById('timer-modal').classList.add('hidden');
+      }
+    };
+
+    document.getElementById('btn-open-timer')?.addEventListener('click', () => {
+      updateTimerUI();
+      document.getElementById('timer-modal').classList.remove('hidden');
+      lucide.createIcons();
+    });
+    document.getElementById('btn-close-timer')?.addEventListener('click', () => {
+      document.getElementById('timer-modal').classList.add('hidden');
+    });
+    document.getElementById('timer-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'timer-modal') document.getElementById('timer-modal').classList.add('hidden');
+    });
+
+    // Full-Screen Now Playing + Live Visualizer Canvas
+    function startVisualizer() {
+      stopVisualizer();
+      const canvas = document.getElementById('np-visualizer');
+      if (!canvas) return;
+      const ctx2d = canvas.getContext('2d');
+      const bars = 32;
+      const dataArr = analyserNode ? new Uint8Array(analyserNode.frequencyBinCount) : null;
+
+      function draw(now) {
+        if (document.getElementById('now-playing-modal').classList.contains('hidden')) {
+          vizRaf = null;
+          return;
+        }
+        const w = canvas.width, h = canvas.height;
+        ctx2d.clearRect(0, 0, w, h);
+        const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#5B8073';
+        ctx2d.fillStyle = accent;
+
+        let hasLive = false;
+        if (analyserNode && state.isPlaying && !getCurrentTrack()?.isYouTube && !getCurrentTrack()?.isAmbient) {
+          analyserNode.getByteFrequencyData(dataArr);
+          for (let i = 0; i < dataArr.length; i++) if (dataArr[i] > 2) { hasLive = true; break; }
+        }
+
+        const gap = 3;
+        const barW = (w - gap * (bars - 1)) / bars;
+        for (let i = 0; i < bars; i++) {
+          let level;
+          if (hasLive) {
+            const idx = Math.min(dataArr.length - 1, Math.floor((i / bars) * dataArr.length));
+            level = dataArr[idx] / 255;
+          } else if (state.isPlaying) {
+            level = 0.18 + 0.34 * Math.abs(Math.sin(now * 0.0028 + i * 0.42));
+          } else {
+            level = 0.08;
+          }
+          const barH = Math.max(4, Math.min(h - 4, level * (h - 4)));
+          const x = i * (barW + gap);
+          const y = (h - barH) / 2;
+          ctx2d.globalAlpha = 0.45 + level * 0.55;
+          ctx2d.beginPath();
+          if (ctx2d.roundRect) ctx2d.roundRect(x, y, barW, barH, 3);
+          else ctx2d.rect(x, y, barW, barH);
+          ctx2d.fill();
+        }
+        ctx2d.globalAlpha = 1;
+        vizRaf = requestAnimationFrame(draw);
+      }
+      vizRaf = requestAnimationFrame(draw);
+    }
+
+    function stopVisualizer() {
+      if (vizRaf) { cancelAnimationFrame(vizRaf); vizRaf = null; }
+    }
+
+    function openNowPlaying() {
+      const modal = document.getElementById('now-playing-modal');
+      modal.classList.remove('hidden');
+      updatePlayerUI();
+      fetchLyricsForTrack(getCurrentTrack());
+      startVisualizer();
+      lucide.createIcons();
+    }
+
+    function closeNowPlaying() {
+      document.getElementById('now-playing-modal')?.classList.add('hidden');
+      stopVisualizer();
+    }
+
+    // Shareable Playlists (Export / Import JSON — zero cookies)
+    function downloadJsonFile(data, filename) {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    window.exportAllPlaylists = function() {
+      const payload = { app: 'Svara', version: 1, exportedAt: new Date().toISOString(), playlists: state.playlists };
+      downloadJsonFile(payload, 'svara-playlists.json');
+      showToast(`Exported ${state.playlists.length} playlist(s)`);
+    };
+
+    window.exportSinglePlaylist = function(plId) {
+      const pl = state.playlists.find(p => p.id === plId);
+      if (!pl) return;
+      const slug = (pl.name || 'playlist').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'playlist';
+      downloadJsonFile({ app: 'Svara', version: 1, exportedAt: new Date().toISOString(), playlists: [pl] }, `svara-${slug}.json`);
+      showToast(`Exported "${pl.name}"`);
+    };
+
+    document.getElementById('playlist-import-input')?.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const incoming = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.playlists) ? parsed.playlists : []);
+        if (!incoming.length) {
+          showToast('No valid playlists found in JSON');
+          return;
+        }
+        let added = 0;
+        const existingNames = new Set(state.playlists.map(p => String(p.name || '').toLowerCase()));
+        incoming.forEach(pl => {
+          if (!pl || !pl.name) return;
+          const cleanTracks = dedupeTracks(Array.isArray(pl.tracks) ? pl.tracks.filter(t => t && t.title) : []);
+          const baseName = String(pl.name).trim();
+          let finalName = baseName;
+          if (existingNames.has(finalName.toLowerCase())) finalName = `${baseName} (Imported)`;
+          existingNames.add(finalName.toLowerCase());
+          state.playlists.push({
+            id: `pl-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+            name: finalName,
+            trackIds: cleanTracks.map(t => t.id),
+            tracks: cleanTracks
+          });
+          added += 1;
+        });
+        saveStorage('svara_playlists', state.playlists);
+        renderSidebarPlaylists();
+        renderCurrentView();
+        showToast(`Imported ${added} playlist(s)`);
+      } catch (err) {
+        showToast('Could not read playlist JSON file');
+      }
+    });
+
+    renderEqPresetButtons();
+    updateTimerUI();
 
     audioEl.addEventListener('timeupdate', () => {
       syncLyricsToTime(audioEl.currentTime);
