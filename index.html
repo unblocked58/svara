@@ -2389,7 +2389,6 @@
         const lead = picked[0];
         const leadSeed = pickFreshLanguageSeed(lead);
         jobs.push(queryAudiusSingle(leadSeed.query, lead.label));
-        jobs.push(fetchTracksFromYouTube(leadSeed.query, lead.label));
       }
       const settled = await Promise.allSettled(jobs);
       const allTracks = settled.flatMap(r => r.status === 'fulfilled' && Array.isArray(r.value) ? r.value : []);
@@ -2503,17 +2502,15 @@
         return { tracks: dedupeTracks(tracks), hasMore: false, page: 1, total: tracks.length };
       }
       if (state.catalogMode === 'all') {
-        const [saavnRes, audiusRes, ytRes] = await Promise.allSettled([
+        const [saavnRes, audiusRes] = await Promise.allSettled([
           fetchJioSaavnTracks(qSingle, languageLabel, saavnPage, 40, signal),
-          queryAudiusSingle(qSingle, languageLabel, signal),
-          fetchTracksFromYouTube(qSingle, languageLabel, signal)
+          queryAudiusSingle(qSingle, languageLabel, signal)
         ]);
         const saavnData = saavnRes.status === 'fulfilled' ? saavnRes.value : { tracks: [], hasMore: false, page: saavnPage, total: 0 };
         const audTracks = audiusRes.status === 'fulfilled' ? audiusRes.value : [];
-        const ytTracks = ytRes.status === 'fulfilled' ? ytRes.value : [];
-        const combined = finalize([...saavnData.tracks, ...audTracks, ...ytTracks]);
-        if (combined.length === 0 && ytRes.status === 'rejected' && !(signal && signal.aborted)) {
-          throw ytRes.reason;
+        const combined = finalize([...saavnData.tracks, ...audTracks]);
+        if (combined.length === 0 && saavnRes.status === 'rejected' && audiusRes.status === 'rejected' && !(signal && signal.aborted)) {
+          throw saavnRes.reason;
         }
         return { tracks: combined, hasMore: saavnData.hasMore, page: saavnData.page || saavnPage, total: saavnData.total, query: qSingle };
       }
@@ -3180,17 +3177,16 @@
       renderCurrentView();
 
       try {
-        // Progressive streaming search in 'all' mode: paint JioSaavn immediately, then merge Audius & YouTube silently!
+        // Progressive streaming search in 'all' mode: paint JioSaavn immediately, then merge Audius silently (YouTube only runs when explicitly selected).
         if (state.catalogMode === 'all' && !extractYouTubeId(q)) {
           let saavnData = { tracks: [], hasMore: false, page: 1, total: 0 };
           let audTracks = [];
-          let ytTracks = [];
-          let ytErr = null;
+          let saavnErr = null;
           let paintedFirst = false;
 
           const mergeAndRender = (isFinal) => {
             if (searchAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
-            const merged = rankSearchResults([...saavnData.tracks, ...audTracks, ...ytTracks], q);
+            const merged = rankSearchResults([...saavnData.tracks, ...audTracks], q);
             if (merged.length > 0 || isFinal) {
               state.searchResults = merged;
               state.searchPage = saavnData.page || 1;
@@ -3208,7 +3204,7 @@
               saavnData = res;
               if (res.tracks.length > 0 && !paintedFirst) mergeAndRender(false);
             })
-            .catch(() => {});
+            .catch(err => { saavnErr = err; });
 
           const audPromise = queryAudiusSingle(q, 'Search', myCtrl.signal)
             .then(list => {
@@ -3217,18 +3213,11 @@
             })
             .catch(() => {});
 
-          const ytPromise = fetchTracksFromYouTube(q, 'Search', myCtrl.signal)
-            .then(list => {
-              ytTracks = list;
-              if (paintedFirst && list.length > 0) mergeAndRender(false);
-            })
-            .catch(err => { ytErr = err; });
-
-          await Promise.allSettled([saavnPromise, audPromise, ytPromise]);
+          await Promise.allSettled([saavnPromise, audPromise]);
           if (searchAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
 
-          const finalTracks = rankSearchResults([...saavnData.tracks, ...audTracks, ...ytTracks], q);
-          if (finalTracks.length === 0 && ytErr) throw ytErr;
+          const finalTracks = rankSearchResults([...saavnData.tracks, ...audTracks], q);
+          if (finalTracks.length === 0 && saavnErr) throw saavnErr;
           state.searchResults = finalTracks;
           state.searchPage = saavnData.page || 1;
           state.searchHasMore = !!saavnData.hasMore;
@@ -3658,10 +3647,10 @@
     }
 
     function getCatalogSubtitle() {
-      return state.catalogMode === 'all' ? 'Full-length playable audio first (JioSaavn + Audius), then YouTube' :
+      return state.catalogMode === 'all' ? 'Full-length playable audio (JioSaavn + Audius) — use YouTube tab to search YouTube' :
         state.catalogMode === 'jiosaavn' ? 'Full-length, ad-free songs via JioSaavn' :
         state.catalogMode === 'radio' ? 'Live radio stations — try "hindi", "lofi", "jazz", or "telugu"' :
-        state.catalogMode === 'youtube' ? 'YouTube embeds (may be restricted on some office networks)' :
+        state.catalogMode === 'youtube' ? 'YouTube embeds — press Enter to search (saves daily quota)' :
         'Full-length independent tracks via Audius';
     }
 
@@ -3829,7 +3818,7 @@
                 <h1 class="text-2xl font-semibold">Search Music</h1>
                 <p class="text-sm text-sec">${state.searchQuery
                   ? `${visibleResults.length} result${visibleResults.length === 1 ? '' : 's'} for "${escapeHtml(state.searchQuery)}"${speedLabel ? ` • ${speedLabel}` : ''}${state.searchLoadingMoreSources ? ' • checking more sources…' : ''}`
-                  : 'Instant search across JioSaavn, Audius, Live Radio & YouTube'
+                  : 'Instant search across JioSaavn, Audius & Live Radio (switch to YouTube for YT search)'
                 }</p>
               </div>
               ${state.searchQuery && visibleResults.length ? `
@@ -4141,6 +4130,10 @@
       clearSearchBtn.classList.toggle('hidden', !val);
       renderSearchSuggestions(val);
       clearTimeout(searchDebounce);
+      if (state.catalogMode === 'youtube') {
+        state.searchQuery = normalizeSearchInput(val);
+        return;
+      }
       searchDebounce = setTimeout(() => runSearch(val), 220);
     });
     searchInput.addEventListener('keydown', (e) => {
@@ -5276,7 +5269,10 @@
               : `<span>Searching by lyrics or fuzzy spelling?</span>`
             }
           </div>
-          <button type="button" data-ai-query="${escapeHtml(q)}" onclick="openAiWithQuery(this.dataset.aiQuery)" class="px-2.5 py-1 rounded-full accent-soft-bg text-[11px] font-medium hover:opacity-85 transition-opacity">Try Smart AI</button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${state.catalogMode !== 'youtube' ? `<button type="button" onclick="setCatalogMode('youtube')" class="px-2.5 py-1 rounded-full surface border border-soft text-[11px] font-medium text-sec hover:bg-[var(--bg-hover)] transition-colors">Search YouTube</button>` : ''}
+            <button type="button" data-ai-query="${escapeHtml(q)}" onclick="openAiWithQuery(this.dataset.aiQuery)" class="px-2.5 py-1 rounded-full accent-soft-bg text-[11px] font-medium hover:opacity-85 transition-opacity">Try Smart AI</button>
+          </div>
         </div>
       `;
     }
