@@ -4,7 +4,7 @@
 
 (() => {
   const YT_WORKER_URL = "https://svara-yt.grandhi-12103606.workers.dev";
-  const SAAVN_API = "https://saavn.dev/api/search/songs?limit=15&query=";
+  const SAAVN_API = "https://saavn.sumit.co/api/search/songs?limit=40&query=";
   const RADIO_API = "https://de1.api.radio-browser.info/json/stations/search?limit=15&hidebroken=true&order=clickcount&reverse=true&name=";
 
   // Shared ad-free HTML5 audio player for JioSaavn & Radio Browser

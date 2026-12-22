@@ -584,12 +584,22 @@
   </div>
 
   <!-- Floating YouTube Mini-Player (shown only when playing a YouTube track) -->
-  <div id="yt-mini-container" class="hidden fixed bottom-24 right-4 z-40 surface border border-soft rounded-2xl shadow-xl overflow-hidden w-60">
+  <div id="yt-mini-container" class="hidden fixed bottom-24 right-4 z-40 surface border border-soft rounded-2xl shadow-xl overflow-hidden w-72">
     <div class="flex items-center justify-between px-3 py-1.5 border-b border-soft text-[11px] text-sec">
       <span class="font-medium truncate">YouTube Stream</span>
-      <button id="btn-yt-minimize" class="hover:text-[var(--text-primary)]" title="Collapse video">
-        <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
-      </button>
+      <div class="flex items-center gap-2 shrink-0">
+        <a id="yt-open-external" href="#" target="_blank" rel="noopener noreferrer" class="text-[var(--accent)] hover:underline hidden">Open</a>
+        <button id="btn-yt-minimize" class="hover:text-[var(--text-primary)]" title="Collapse video">
+          <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </div>
+    <div id="yt-mini-status" class="hidden px-3 py-2 text-[11px] bg-[var(--warm-soft)] text-[var(--warm)] space-y-1.5">
+      <div id="yt-mini-status-msg"></div>
+      <div class="flex items-center gap-2">
+        <a id="yt-status-open" href="#" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-full surface border border-soft text-[var(--text-primary)] font-medium">Open on YouTube</a>
+        <button id="yt-status-saavn" class="px-2 py-0.5 rounded-full accent-bg font-medium">Try JioSaavn</button>
+      </div>
     </div>
     <div id="yt-player-wrap" class="w-full aspect-video bg-black">
       <div id="yt-player-frame"></div>
@@ -718,12 +728,16 @@
       view: 'home', // 'home' | 'search' | 'languages' | 'library' | 'playlist'
       activePlaylistId: null,
       selectedLanguage: 'hindi',
-      catalogMode: 'jiosaavn', // 'jiosaavn' | 'full' (Audius) | 'youtube' (YouTube) | 'preview' (iTunes 30s)
+      catalogMode: 'all', // 'all' | 'jiosaavn' | 'youtube' | 'radio' | 'full' (Audius) | 'preview' (iTunes 30s)
       youtubeApiKey: DEFAULT_YT_KEY || '',
       siteUnlocked: (() => { try { return sessionStorage.getItem('svara_site_unlocked_v2') === '1'; } catch (e) { return false; } })(),
       searchQuery: '',
       searchResults: [],
+      searchPage: 1,
+      searchHasMore: false,
+      searchLoadingMore: false,
       languageTracks: {},
+      languageMeta: {},
       isLoading: false,
       apiError: null,
       queue: [...AMBIENT_TRACKS],
@@ -753,12 +767,51 @@
     let ytApiRequested = false;
     let ytTimerInterval = null;
     let pendingYtVideoId = null;
+    let ytConsecutiveErrors = 0;
+
+    function setYtMiniStatus(msg, track) {
+      const box = document.getElementById('yt-mini-status');
+      const msgEl = document.getElementById('yt-mini-status-msg');
+      const openEl = document.getElementById('yt-status-open');
+      const saavnBtn = document.getElementById('yt-status-saavn');
+      if (!box || !msgEl) return;
+      if (!msg) {
+        box.classList.add('hidden');
+        return;
+      }
+      msgEl.textContent = msg;
+      const vid = track && track.videoId;
+      if (openEl && vid) openEl.href = `https://www.youtube.com/watch?v=${vid}`;
+      if (saavnBtn && track) {
+        saavnBtn.onclick = () => {
+          const clean = formatDisplayTitle(track.title).replace(/\s*[\|\-].*$/, '').trim() || track.title;
+          state.catalogMode = 'jiosaavn';
+          document.getElementById('global-search-input').value = clean;
+          clearSearchBtn.classList.remove('hidden');
+          runSearch(clean);
+        };
+      }
+      box.classList.remove('hidden');
+    }
+
+    function updateYtExternalLink(videoId) {
+      const ext = document.getElementById('yt-open-external');
+      if (!ext) return;
+      if (videoId) {
+        ext.href = `https://www.youtube.com/watch?v=${videoId}`;
+        ext.classList.remove('hidden');
+      } else {
+        ext.classList.add('hidden');
+      }
+    }
 
     function createOrLoadYtPlayer(videoId) {
       const wrap = document.getElementById('yt-player-wrap');
+      updateYtExternalLink(videoId);
+      setYtMiniStatus('', null);
       if (!window.YT || !window.YT.Player) {
-        // Fallback direct embed if YT IFrame API hasn't loaded or was blocked
-        wrap.innerHTML = `<iframe id="yt-direct-iframe" class="w-full h-full border-0" src="https://www.youtube.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+        // Fallback privacy-enhanced direct embed if YT IFrame API hasn't loaded or was blocked
+        wrap.innerHTML = `<iframe id="yt-direct-iframe" class="w-full h-full border-0" src="https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
         return;
       }
       if (!ytPlayer) {
@@ -785,8 +838,11 @@
             },
             onStateChange: (ev) => {
               if (ev.data === YT.PlayerState.ENDED) {
+                ytConsecutiveErrors = 0;
                 handleTrackEnded();
               } else if (ev.data === YT.PlayerState.PLAYING) {
+                ytConsecutiveErrors = 0;
+                setYtMiniStatus('', null);
                 state.isPlaying = true;
                 updatePlayerUI();
               } else if (ev.data === YT.PlayerState.PAUSED) {
@@ -797,11 +853,22 @@
                 }
               }
             },
-            onError: () => {
+            onError: (ev) => {
               const curr = getCurrentTrack();
-              if (curr && curr.isYouTube) {
-                showToast('This video blocks embedding — skipping to next');
-                setTimeout(playNext, 1200);
+              if (!curr || !curr.isYouTube) return;
+              ytConsecutiveErrors += 1;
+              const code = ev && ev.data;
+              const reason = (code === 101 || code === 150)
+                ? 'Uploader disabled embedding for this video.'
+                : 'YouTube video unavailable or blocked in this browser.';
+              setYtMiniStatus(reason, curr);
+              if (ytConsecutiveErrors < 2 && state.queue.length > 1) {
+                showToast(`${reason} Trying next track...`);
+                setTimeout(playNext, 1400);
+              } else {
+                state.isPlaying = false;
+                updatePlayerUI();
+                showToast('YouTube playback blocked — use "Try JioSaavn" or open on YouTube');
               }
             }
           }
@@ -847,6 +914,8 @@
       }
       const direct = document.getElementById('yt-direct-iframe');
       if (direct) direct.src = 'about:blank';
+      setYtMiniStatus('', null);
+      updateYtExternalLink(null);
       document.getElementById('yt-mini-container').classList.add('hidden');
     }
 
@@ -1010,6 +1079,7 @@
       if (!clean.length) return;
       const mappedIdx = target ? clean.findIndex(t => t.id === target.id) : 0;
       state.queue = clean;
+      ytConsecutiveErrors = 0;
       playTrackAt(mappedIdx >= 0 ? mappedIdx : 0);
     }
 
@@ -1124,35 +1194,55 @@
     }
 
     // =========================================================================
-    // 6. LIVE MULTI-LANGUAGE MUSIC FETCH (Audius Full Tracks + iTunes Previews)
+    // 6. LIVE MULTI-LANGUAGE MUSIC FETCH (JioSaavn + YouTube + Audius + Radio + iTunes)
     // =========================================================================
+    const WORKER_BASE = 'https://svara-yt.grandhi-12103606.workers.dev';
+    const SAAVN_DIRECT_API = 'https://saavn.sumit.co/api/search/songs';
+    const AUDIUS_DIRECT_API = 'https://api.audius.co/v1/tracks/search';
+    const ITUNES_DIRECT_API = 'https://itunes.apple.com/search';
+
+    function mapAudiusItem(item, languageLabel) {
+      return {
+        id: `aud-${item.id}`,
+        title: item.title,
+        artist: (item.user && item.user.name) ? item.user.name : 'Independent Artist',
+        album: item.genre || 'Full Track',
+        language: languageLabel,
+        durationSec: item.duration || 180,
+        art: (item.artwork && (item.artwork['480x480'] || item.artwork['150x150'])) || AMBIENT_TRACKS[0].art,
+        previewUrl: `${WORKER_BASE}/stream?url=${encodeURIComponent(`https://api.audius.co/v1/tracks/${item.id}/stream?app_name=svara`)}`,
+        isFullTrack: true,
+        isAmbient: false,
+        source: 'Audius'
+      };
+    }
+
     async function queryAudiusSingle(query, languageLabel) {
-      const url = `https://svara-yt.grandhi-12103606.workers.dev/audius?q=${encodeURIComponent(query)}`;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 9000);
-      try {
-        const res = await fetch(url, { signal: controller.signal });
-        clearTimeout(timeoutId);
-        if (!res.ok) throw new Error(`Audius API HTTP ${res.status}`);
-        const json = await res.json();
-        return (json.data || [])
-          .filter(item => item.id && item.duration >= 60 && item.is_streamable !== false)
-          .map(item => ({
-            id: `aud-${item.id}`,
-            title: item.title,
-            artist: (item.user && item.user.name) ? item.user.name : 'Independent Artist',
-            album: item.genre || 'Full Track',
-            language: languageLabel,
-            durationSec: item.duration || 180,
-            art: (item.artwork && (item.artwork['480x480'] || item.artwork['150x150'])) || AMBIENT_TRACKS[0].art,
-            previewUrl: `https://svara-yt.grandhi-12103606.workers.dev/stream?url=${encodeURIComponent(`https://api.audius.co/v1/tracks/${item.id}/stream?app_name=svara`)}`,
-            isFullTrack: true,
-            isAmbient: false
-          }));
-      } catch (err) {
-        clearTimeout(timeoutId);
-        throw err;
+      // Query Audius directly first (worker /audius currently returns YouTube JSON)
+      const endpoints = [
+        `${AUDIUS_DIRECT_API}?query=${encodeURIComponent(query)}&app_name=svara`,
+        `${WORKER_BASE}/audius?q=${encodeURIComponent(query)}`
+      ];
+      let lastErr = null;
+      for (const url of endpoints) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 9000);
+        try {
+          const res = await fetch(url, { signal: controller.signal });
+          clearTimeout(timeoutId);
+          if (!res.ok) throw new Error(`Audius API HTTP ${res.status}`);
+          const json = await res.json();
+          if (!Array.isArray(json?.data)) continue;
+          return json.data
+            .filter(item => item.id && item.duration >= 60 && item.is_streamable !== false)
+            .map(item => mapAudiusItem(item, languageLabel));
+        } catch (err) {
+          clearTimeout(timeoutId);
+          lastErr = err;
+        }
       }
+      if (lastErr) throw lastErr;
+      return [];
     }
 
     async function fetchFullTracksFromAudius(queryOrList, languageLabel = 'Global') {
@@ -1261,11 +1351,17 @@
         const isRadio = track.source === 'Radio';
         const isSingleTag =
           /[\(\[]\s*from\s+/i.test(rawTitle) || /\s*-\s*from\s+/i.test(rawTitle);
+        const src = track.source || (track.isYouTube ? 'YouTube' : 'Other');
+        const primaryArtist = normalizeBaseTitle(String(track.artist || '').split(/,|&/)[0] || '');
 
         const bucket = byTitle.get(key) || [];
         const matchIdx = key
           ? bucket.findIndex(item => {
               if (isRadio || item.isRadio) return isRadio && item.isRadio;
+              // Never collapse tracks from different sources (e.g. JioSaavn vs YouTube)
+              if (item.src !== src) return false;
+              // Keep different artists' covers/versions even with matching title & length
+              if (primaryArtist && item.primaryArtist && primaryArtist !== item.primaryArtist) return false;
               return dur > 0 && item.dur > 0 && Math.abs(item.dur - dur) <= 2;
             })
           : -1;
@@ -1274,7 +1370,7 @@
           const existing = bucket[matchIdx];
           if (existing.isSingleTag && !isSingleTag) {
             result[existing.index] = track;
-            bucket[matchIdx] = { index: existing.index, dur, isSingleTag, isRadio };
+            bucket[matchIdx] = { index: existing.index, dur, isSingleTag, isRadio, src, primaryArtist };
           }
           if (track.id) seenIds.add(track.id);
           continue;
@@ -1284,7 +1380,7 @@
         const index = result.length;
         result.push(track);
         if (key) {
-          bucket.push({ index, dur, isSingleTag, isRadio });
+          bucket.push({ index, dur, isSingleTag, isRadio, src, primaryArtist });
           byTitle.set(key, bucket);
         }
       }
@@ -1296,52 +1392,115 @@
     window.toSeconds = toSeconds;
     window.dedupeTracks = dedupeTracks;
 
+    function mapSaavnTrack(track, languageLabel) {
+      const urls = track.downloadUrl || [];
+      const lastAudio = urls.length ? urls[urls.length - 1] : null;
+      const bestAudio = lastAudio ? (lastAudio.link || lastAudio.url || '') : '';
+      const imgs = track.image || [];
+      const lastImg = imgs.length ? imgs[imgs.length - 1] : null;
+      const bestImg = lastImg ? (lastImg.link || lastImg.url || '') : '';
+      const artistNames = (track.artists && track.artists.primary)
+        ? track.artists.primary.map(a => a.name).join(', ')
+        : (track.primaryArtists || 'Unknown Artist');
+      const proxied = bestAudio ? `${WORKER_BASE}/stream?url=${encodeURIComponent(bestAudio)}` : '';
+      return {
+        id: `saavn-${track.id}`,
+        title: decodeHtmlEntities(track.name || 'Untitled'),
+        artist: decodeHtmlEntities(artistNames),
+        album: decodeHtmlEntities((track.album && track.album.name) ? track.album.name : 'Single'),
+        language: track.language || languageLabel,
+        durationSec: Number(track.duration) || 0,
+        art: bestImg,
+        previewUrl: proxied,
+        audioUrl: proxied,
+        streamUrl: proxied,
+        isFullTrack: true,
+        isAmbient: false,
+        source: 'JioSaavn'
+      };
+    }
+
+    async function fetchJioSaavnTracks(query, languageLabel = 'Global', page = 1, limit = 40) {
+      // Primary: direct saavn.sumit.co (40 results/page + real pagination)
+      // Fallback: Cloudflare worker /saavn (24 results) if direct API is blocked
+      const directUrl = `${SAAVN_DIRECT_API}?query=${encodeURIComponent(query)}&limit=${limit}&page=${page}`;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 9000);
+      try {
+        const res = await fetch(directUrl, { signal: controller.signal });
+        clearTimeout(timeoutId);
+        if (!res.ok) throw new Error(`Saavn HTTP ${res.status}`);
+        const json = await res.json();
+        const data = json?.data || {};
+        const results = Array.isArray(data.results) ? data.results : [];
+        const total = Number(data.total) || results.length;
+        const tracks = results.map(t => mapSaavnTrack(t, languageLabel)).filter(t => t.previewUrl);
+        return {
+          tracks: dedupeTracks(tracks),
+          total,
+          page,
+          hasMore: page * limit < total && results.length >= limit
+        };
+      } catch (err) {
+        clearTimeout(timeoutId);
+        if (page > 1) {
+          console.warn('[Svara] JioSaavn pagination failed:', err);
+          return { tracks: [], total: 0, page, hasMore: false };
+        }
+        console.warn('[Svara] Direct JioSaavn failed, falling back to worker:', err);
+      }
+
+      const fallbackUrl = `${WORKER_BASE}/saavn?q=${encodeURIComponent(query)}`;
+      const fbCtrl = new AbortController();
+      const fbTimer = setTimeout(() => fbCtrl.abort(), 9000);
+      try {
+        const res = await fetch(fallbackUrl, { signal: fbCtrl.signal });
+        clearTimeout(fbTimer);
+        if (!res.ok) throw new Error('Network response was not ok');
+        const json = await res.json();
+        const data = json?.data || {};
+        const results = Array.isArray(data.results) ? data.results : [];
+        const total = Number(data.total) || results.length;
+        const tracks = results.map(t => mapSaavnTrack(t, languageLabel)).filter(t => t.previewUrl);
+        return { tracks: dedupeTracks(tracks), total, page: 1, hasMore: false };
+      } catch (err) {
+        clearTimeout(fbTimer);
+        console.warn('[Svara] JioSaavn fallback failed:', err);
+        return { tracks: [], total: 0, page: 1, hasMore: false };
+      }
+    }
+
     async function fetchPreviewsFromItunes(query, languageLabel = 'Global') {
-      const url = `https://svara-yt.grandhi-12103606.workers.dev/saavn?q=${encodeURIComponent(query)}`;
+      const url = `${ITUNES_DIRECT_API}?term=${encodeURIComponent(query)}&media=music&entity=song&limit=30`;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 9000);
       try {
         const res = await fetch(url, { signal: controller.signal });
         clearTimeout(timeoutId);
-        if (!res.ok) throw new Error('Network response was not ok');
+        if (!res.ok) throw new Error(`iTunes HTTP ${res.status}`);
         const json = await res.json();
-        const results = (json && json.data && json.data.results) ? json.data.results : [];
+        const results = Array.isArray(json?.results) ? json.results : [];
         const mapped = results
-          .map(track => {
-            const urls = track.downloadUrl || [];
-            const lastAudio = urls.length ? urls[urls.length - 1] : null;
-            const bestAudio = lastAudio ? (lastAudio.link || lastAudio.url || '') : '';
-            const imgs = track.image || [];
-            const lastImg = imgs.length ? imgs[imgs.length - 1] : null;
-            const bestImg = lastImg ? (lastImg.link || lastImg.url || '') : '';
-            const artistNames = (track.artists && track.artists.primary)
-              ? track.artists.primary.map(a => a.name).join(', ')
-              : (track.primaryArtists || 'Unknown Artist');
-            const cleanTitle = String(track.name || 'Untitled')
-              .replace(/&quot;/g, '"')
-              .replace(/&#039;/g, "'")
-              .replace(/&amp;/g, '&');
-            return {
-              id: `saavn-${track.id}`,
-              title: cleanTitle,
-              artist: artistNames,
-              album: (track.album && track.album.name) ? track.album.name : 'Single',
-              language: track.language || languageLabel,
-              durationSec: Number(track.duration) || 0,
-              art: bestImg,
-              previewUrl: `https://svara-yt.grandhi-12103606.workers.dev/stream?url=${encodeURIComponent(bestAudio)}`,
-              audioUrl: `https://svara-yt.grandhi-12103606.workers.dev/stream?url=${encodeURIComponent(bestAudio)}`,
-              streamUrl: `https://svara-yt.grandhi-12103606.workers.dev/stream?url=${encodeURIComponent(bestAudio)}`,
-              isFullTrack: true,
-              isAmbient: false,
-              source: 'JioSaavn'
-            };
-          })
-          .filter(t => t.previewUrl);
+          .filter(t => t.previewUrl)
+          .map(t => ({
+            id: `itunes-${t.trackId}`,
+            title: t.trackName || 'Untitled',
+            artist: t.artistName || 'Unknown Artist',
+            album: t.collectionName || 'Single',
+            language: languageLabel,
+            durationSec: t.trackTimeMillis ? Math.round(t.trackTimeMillis / 1000) : 30,
+            art: (t.artworkUrl100 || '').replace('100x100', '300x300') || AMBIENT_TRACKS[0].art,
+            previewUrl: t.previewUrl,
+            audioUrl: t.previewUrl,
+            streamUrl: t.previewUrl,
+            isFullTrack: false,
+            isAmbient: false,
+            source: 'iTunes'
+          }));
         return dedupeTracks(mapped);
       } catch (err) {
         clearTimeout(timeoutId);
-        console.warn('[Svara] JioSaavn failed:', err);
+        console.warn('[Svara] iTunes failed:', err);
         return [];
       }
     }
@@ -1377,8 +1536,8 @@
         }];
       }
 
-      const searchTerm = `${q} official song`;
-      const url = `https://svara-yt.grandhi-12103606.workers.dev/?q=${encodeURIComponent(searchTerm)}`;
+      // Use exact query (avoid forcing "official song", which hides indie/covers/lofi/live/OSTs)
+      const url = `${WORKER_BASE}/?q=${encodeURIComponent(q)}`;
       let data;
       try {
         const res = await fetch(url);
@@ -1394,16 +1553,20 @@
       const items = (data.items || []).filter(i => i.id && i.id.videoId);
       const ids = items.map(i => i.id.videoId).join(',');
       const durMap = {};
-      if (ids) {
+      if (ids && state.youtubeApiKey) {
+        const dCtrl = new AbortController();
+        const dTimer = setTimeout(() => dCtrl.abort(), 4000);
         try {
-          const dRes = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${ids}&key=${encodeURIComponent(state.youtubeApiKey)}`);
+          const dRes = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${ids}&key=${encodeURIComponent(state.youtubeApiKey)}`, { signal: dCtrl.signal });
           if (dRes.ok) {
             const dJson = await dRes.json();
             (dJson.items || []).forEach(v => {
               durMap[v.id] = parseIsoDuration(v.contentDetails && v.contentDetails.duration);
             });
           }
-        } catch (e) {}
+        } catch (e) {} finally {
+          clearTimeout(dTimer);
+        }
       }
 
       return items.map(i => {
@@ -1412,16 +1575,17 @@
         return {
           id: `yt-${vid}`,
           videoId: vid,
-          title: snip.title || 'Untitled',
-          artist: snip.channelTitle || 'YouTube',
+          title: decodeHtmlEntities(snip.title || 'Untitled'),
+          artist: decodeHtmlEntities(snip.channelTitle || 'YouTube'),
           album: 'YouTube Music',
           language: languageLabel,
-          durationSec: durMap[vid] || 210,
+          durationSec: durMap[vid] || 0,
           art: (snip.thumbnails && (snip.thumbnails.high || snip.thumbnails.medium || snip.thumbnails.default) || {}).url || AMBIENT_TRACKS[0].art,
           previewUrl: `https://www.youtube.com/watch?v=${vid}`,
           isYouTube: true,
           isFullTrack: true,
-          isAmbient: false
+          isAmbient: false,
+          source: 'YouTube'
         };
       });
     }
@@ -1457,27 +1621,47 @@
     
     async function fetchTracksFromAPI(query, languageLabel = 'Global') {
       const qSingle = Array.isArray(query) ? query[0] : query;
-      let tracks;
       if (extractYouTubeId(qSingle)) {
-        tracks = await fetchTracksFromYouTube(qSingle, languageLabel);
-      } else if (state.catalogMode === 'jiosaavn') {
-        tracks = await fetchPreviewsFromItunes(qSingle, languageLabel);
-      } else if (state.catalogMode === 'radio') {
-        tracks = await fetchRadioStations(qSingle, languageLabel);
-      } else if (state.catalogMode === 'youtube') {
-        tracks = await fetchTracksFromYouTube(query, languageLabel);
-      } else if (state.catalogMode === 'full') {
-        tracks = await fetchFullTracksFromAudius(query, languageLabel);
-      } else {
-        tracks = await fetchPreviewsFromItunes(qSingle, languageLabel);
+        const tracks = await fetchTracksFromYouTube(qSingle, languageLabel);
+        return { tracks: dedupeTracks(tracks), hasMore: false, page: 1, total: tracks.length };
       }
-      return dedupeTracks(tracks);
+      if (state.catalogMode === 'all') {
+        const [saavnRes, ytRes, audiusRes] = await Promise.allSettled([
+          fetchJioSaavnTracks(qSingle, languageLabel, 1, 40),
+          fetchTracksFromYouTube(qSingle, languageLabel),
+          queryAudiusSingle(qSingle, languageLabel)
+        ]);
+        const saavnData = saavnRes.status === 'fulfilled' ? saavnRes.value : { tracks: [], hasMore: false, total: 0 };
+        const ytTracks = ytRes.status === 'fulfilled' ? ytRes.value : [];
+        const audTracks = audiusRes.status === 'fulfilled' ? audiusRes.value : [];
+        const combined = dedupeTracks([...saavnData.tracks, ...ytTracks, ...audTracks]);
+        if (combined.length === 0 && ytRes.status === 'rejected') {
+          throw ytRes.reason;
+        }
+        return { tracks: combined, hasMore: saavnData.hasMore, page: 1, total: saavnData.total };
+      }
+      if (state.catalogMode === 'jiosaavn') {
+        return await fetchJioSaavnTracks(qSingle, languageLabel, 1, 40);
+      }
+      if (state.catalogMode === 'radio') {
+        const tracks = await fetchRadioStations(qSingle, languageLabel);
+        return { tracks: dedupeTracks(tracks), hasMore: false, page: 1, total: tracks.length };
+      }
+      if (state.catalogMode === 'youtube') {
+        const tracks = await fetchTracksFromYouTube(query, languageLabel);
+        return { tracks: dedupeTracks(tracks), hasMore: false, page: 1, total: tracks.length };
+      }
+      if (state.catalogMode === 'full') {
+        const tracks = await fetchFullTracksFromAudius(query, languageLabel);
+        return { tracks: dedupeTracks(tracks), hasMore: false, page: 1, total: tracks.length };
+      }
+      const tracks = await fetchPreviewsFromItunes(qSingle, languageLabel);
+      return { tracks: dedupeTracks(tracks), hasMore: false, page: 1, total: tracks.length };
     }
 
     window.setCatalogMode = function(mode) {
       if (state.catalogMode === mode) return;
       state.catalogMode = mode;
-      state.languageTracks = {};
       if (state.view === 'search' && state.searchQuery) {
         runSearch(state.searchQuery);
       } else {
@@ -1499,16 +1683,41 @@
 
       try {
         const qInput = state.catalogMode === 'full' ? [langObj.query, ...(langObj.fallbacks || [])] : langObj.query;
-        const tracks = await fetchTracksFromAPI(qInput, langObj.label);
-        state.languageTracks[cacheKey] = tracks;
+        const result = await fetchTracksFromAPI(qInput, langObj.label);
+        state.languageTracks[cacheKey] = result.tracks;
+        state.languageMeta[cacheKey] = { page: result.page || 1, hasMore: !!result.hasMore, total: result.total || result.tracks.length, loadingMore: false };
       } catch (e) {
         state.apiError = `Catalog error: ${e.message || 'Could not reach music service'}. You can still enjoy the built-in Calm Soundscapes below.`;
         state.languageTracks[cacheKey] = [];
+        state.languageMeta[cacheKey] = { page: 1, hasMore: false, total: 0, loadingMore: false };
       } finally {
         state.isLoading = false;
         renderCurrentView();
       }
     }
+
+    window.loadMoreLanguageTracks = async function(langId) {
+      const cacheKey = `${state.catalogMode}:${langId}`;
+      const meta = state.languageMeta[cacheKey];
+      if (!meta || !meta.hasMore || meta.loadingMore) return;
+      const langObj = LANGUAGES.find(l => l.id === langId) || LANGUAGES[0];
+      meta.loadingMore = true;
+      renderCurrentView();
+      try {
+        const nextPage = (meta.page || 1) + 1;
+        const res = await fetchJioSaavnTracks(langObj.query, langObj.label, nextPage, 40);
+        const existing = state.languageTracks[cacheKey] || [];
+        state.languageTracks[cacheKey] = dedupeTracks([...existing, ...res.tracks]);
+        meta.page = nextPage;
+        meta.hasMore = res.hasMore;
+        meta.total = res.total || meta.total;
+      } catch (e) {
+        showToast('Could not load more songs right now');
+      } finally {
+        meta.loadingMore = false;
+        renderCurrentView();
+      }
+    };
 
     let searchDebounce = null;
     async function runSearch(query) {
@@ -1516,6 +1725,8 @@
       state.searchQuery = q;
       if (!q) {
         state.searchResults = [];
+        state.searchPage = 1;
+        state.searchHasMore = false;
         renderCurrentView();
         return;
       }
@@ -1523,11 +1734,15 @@
       updateNavActive();
       state.isLoading = true;
       state.apiError = null;
+      state.searchPage = 1;
+      state.searchHasMore = false;
       renderCurrentView();
 
       try {
-        const tracks = await fetchTracksFromAPI(q, 'Search');
-        state.searchResults = tracks;
+        const result = await fetchTracksFromAPI(q, 'Search');
+        state.searchResults = result.tracks;
+        state.searchPage = result.page || 1;
+        state.searchHasMore = !!result.hasMore;
       } catch (e) {
         state.apiError = `Search error: ${e.message || 'Unable to load live search results'}. Built-in Calm Soundscapes remain available.`;
         state.searchResults = [];
@@ -1536,6 +1751,24 @@
         renderCurrentView();
       }
     }
+
+    window.loadMoreSearchResults = async function() {
+      if (!state.searchQuery || !state.searchHasMore || state.searchLoadingMore) return;
+      state.searchLoadingMore = true;
+      renderCurrentView();
+      try {
+        const nextPage = state.searchPage + 1;
+        const res = await fetchJioSaavnTracks(state.searchQuery, 'Search', nextPage, 40);
+        state.searchResults = dedupeTracks([...state.searchResults, ...res.tracks]);
+        state.searchPage = nextPage;
+        state.searchHasMore = res.hasMore;
+      } catch (e) {
+        showToast('Could not load more songs right now');
+      } finally {
+        state.searchLoadingMore = false;
+        renderCurrentView();
+      }
+    };
 
     // =========================================================================
     // 7. UI RENDERING
@@ -1680,8 +1913,9 @@
                   <div class="text-sm font-medium truncate ${active ? 'text-[var(--accent)] font-semibold' : ''}">${escapeHtml(formatDisplayTitle(t.title))}</div>
                   <div class="text-xs text-sec truncate">${escapeHtml(formatTrackSubtitle(t))}</div>
                 </div>
-                <span class="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full subtle-bg text-sec shrink-0">${escapeHtml(t.language || 'Music')}</span>
-                <span class="text-xs text-mut tabular-nums w-10 text-right shrink-0">${formatTime(t.durationSec)}</span>
+                <span class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full border border-soft text-mut shrink-0">${escapeHtml(t.isAmbient ? 'Synth' : (t.source || (t.isYouTube ? 'YouTube' : 'Music')))}</span>
+                <span class="hidden md:inline-block text-[11px] px-2 py-0.5 rounded-full subtle-bg text-sec shrink-0">${escapeHtml(t.language || 'Music')}</span>
+                <span class="text-xs text-mut tabular-nums w-10 text-right shrink-0">${t.durationSec ? formatTime(t.durationSec) : (t.source === 'Radio' ? 'LIVE' : '—')}</span>
                 <button onclick="toggleLikeByRendered('${listName}', ${idx})" title="Like" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors ${liked ? 'text-[var(--warm)]' : 'text-mut'}">
                   <i data-lucide="heart" class="w-4 h-4 ${liked ? 'fill-current' : ''}"></i>
                 </button>
@@ -1725,6 +1959,41 @@
       renderSidebarPlaylists();
       renderCurrentView();
     };
+
+    function renderCatalogTabs() {
+      const tabs = [
+        { id: 'all', label: 'All' },
+        { id: 'jiosaavn', label: 'JioSaavn' },
+        { id: 'youtube', label: 'YouTube' },
+        { id: 'radio', label: 'Radio' },
+        { id: 'full', label: 'Audius' },
+        { id: 'preview', label: '30s Hits' }
+      ];
+      return `
+        <div class="inline-flex flex-wrap p-0.5 rounded-full subtle-bg border border-soft text-xs">
+          ${tabs.map(tab => `<button onclick="setCatalogMode('${tab.id}')" class="px-2.5 py-1 rounded-full font-medium transition-colors ${state.catalogMode === tab.id ? 'accent-bg' : 'text-sec'}">${tab.label}</button>`).join('')}
+        </div>
+      `;
+    }
+
+    function getCatalogSubtitle() {
+      return state.catalogMode === 'all' ? 'Combined: JioSaavn + YouTube + Audius' :
+        state.catalogMode === 'jiosaavn' ? 'Streaming full-length, ad-free songs (JioSaavn)' :
+        state.catalogMode === 'radio' ? 'Streaming live, ad-free radio stations' :
+        state.catalogMode === 'youtube' ? 'Streaming via YouTube embed (requires YouTube access)' :
+        state.catalogMode === 'full' ? 'Streaming complete full-length tracks (Audius)' :
+        'Streaming 30s mainstream previews (iTunes)';
+    }
+
+    function renderLoadMoreButton(onClickJs, isLoadingMore) {
+      return `
+        <div class="flex justify-center pt-2">
+          <button onclick="${onClickJs}" ${isLoadingMore ? 'disabled' : ''} class="px-5 py-2 rounded-full surface border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec transition-colors">
+            ${isLoadingMore ? 'Loading more songs...' : 'Load more songs'}
+          </button>
+        </div>
+      `;
+    }
 
     function renderCurrentViewIfTrackListVisible() {
       renderCurrentView();
@@ -1786,26 +2055,15 @@
           <!-- Quick Language Switcher -->
           <section class="space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
+              <div>
                 <h2 class="text-lg font-semibold">Browse by Language</h2>
-                <p class="text-xs text-sec">${
-                  state.catalogMode === 'jiosaavn' ? 'Streaming full-length, ad-free songs (JioSaavn)' :
-                  state.catalogMode === 'radio' ? 'Streaming live, ad-free radio stations' :
-                  state.catalogMode === 'youtube' ? 'Streaming via YouTube' :
-                  state.catalogMode === 'full' ? 'Streaming complete full-length tracks (free catalog)' :
-                  'Streaming 30s mainstream previews'
-                }</p>
+                <p class="text-xs text-sec">${getCatalogSubtitle()}</p>
               </div>
               <div class="flex items-center gap-2">
-                <div class="inline-flex flex-wrap p-0.5 rounded-full subtle-bg border border-soft text-xs">
-                  <button onclick="setCatalogMode('jiosaavn')" class="px-2.5 py-1 rounded-full font-medium transition-colors ${state.catalogMode === 'jiosaavn' ? 'accent-bg' : 'text-sec'}">JioSaavn</button>
-                  <button onclick="setCatalogMode('radio')" class="px-2.5 py-1 rounded-full font-medium transition-colors ${state.catalogMode === 'radio' ? 'accent-bg' : 'text-sec'}">Radio</button>
-                  <button onclick="setCatalogMode('full')" class="px-2.5 py-1 rounded-full font-medium transition-colors ${state.catalogMode === 'full' ? 'accent-bg' : 'text-sec'}">Full (Free)</button>
-                  <button onclick="setCatalogMode('youtube')" class="px-2.5 py-1 rounded-full font-medium transition-colors ${state.catalogMode === 'youtube' ? 'accent-bg' : 'text-sec'}">YouTube</button>
-                  <button onclick="setCatalogMode('preview')" class="px-2.5 py-1 rounded-full font-medium transition-colors ${state.catalogMode === 'preview' ? 'accent-bg' : 'text-sec'}">30s Hits</button>
-                </div>
+                ${renderCatalogTabs()}
                 <button onclick="openLanguage(state.selectedLanguage)" class="text-xs font-medium text-[var(--accent)] hover:underline">All</button>
-              </div>            </div>
+              </div>
+            </div>
             <div class="flex flex-wrap gap-2">
               ${LANGUAGES.map(l => `
                 <button onclick="loadLanguageTracks('${l.id}')" class="px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors border ${state.selectedLanguage === l.id ? 'accent-bg border-transparent' : 'surface border-soft text-sec hover:bg-[var(--bg-hover)]'}">
@@ -1815,14 +2073,18 @@
             </div>
             ${state.apiError ? `<div class="p-3 rounded-xl bg-[var(--warm-soft)] text-[var(--warm)] text-xs">${escapeHtml(state.apiError)}</div>` : ''}
             ${renderTrackRows(homeTracks, 'homeLang')}
+            ${(state.languageMeta[`${state.catalogMode}:${state.selectedLanguage}`]?.hasMore) ? renderLoadMoreButton(`loadMoreLanguageTracks('${state.selectedLanguage}')`, state.languageMeta[`${state.catalogMode}:${state.selectedLanguage}`]?.loadingMore) : ''}
           </section>
         `;
       } else if (state.view === 'search') {
         container.innerHTML = `
           <div class="space-y-4">
-            <div>
-              <h1 class="text-2xl font-semibold">Search Music</h1>
-              <p class="text-sm text-sec">${state.searchQuery ? `Results for "${escapeHtml(state.searchQuery)}"` : 'Type in the search bar above to find songs in any language'}</p>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 class="text-2xl font-semibold">Search Music</h1>
+                <p class="text-sm text-sec">${state.searchQuery ? `${state.searchResults.length} results for "${escapeHtml(state.searchQuery)}" • ${getCatalogSubtitle()}` : 'Type in the search bar above or paste a YouTube link'}</p>
+              </div>
+              ${renderCatalogTabs()}
             </div>
             ${state.apiError ? `<div class="p-3 rounded-xl bg-[var(--warm-soft)] text-[var(--warm)] text-xs">${escapeHtml(state.apiError)}</div>` : ''}
             ${state.searchQuery ? renderTrackRows(state.searchResults, 'searchResults') : `
@@ -1836,16 +2098,19 @@
                 `).join('')}
               </div>
             `}
+            ${(state.searchQuery && state.searchHasMore) ? renderLoadMoreButton('loadMoreSearchResults()', state.searchLoadingMore) : ''}
           </div>
         `;
       } else if (state.view === 'languages') {
         const activeLang = LANGUAGES.find(l => l.id === state.selectedLanguage) || LANGUAGES[0];
-        const tracks = state.languageTracks[`${state.catalogMode}:${state.selectedLanguage}`] || [];
+        const langKey = `${state.catalogMode}:${state.selectedLanguage}`;
+        const tracks = state.languageTracks[langKey] || [];
+        const langMeta = state.languageMeta[langKey];
         container.innerHTML = `
           <div class="space-y-5">
             <div>
               <h1 class="text-2xl font-semibold">World Languages</h1>
-              <p class="text-sm text-sec">Discover melodies across Indian & global languages</p>
+              <p class="text-sm text-sec">Discover melodies across Indian & global languages • ${getCatalogSubtitle()}</p>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
               ${LANGUAGES.map(l => `
@@ -1856,19 +2121,16 @@
               `).join('')}
             </div>
             <div class="pt-2 space-y-3">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-3">
                   <h2 class="text-lg font-semibold">${escapeHtml(activeLang.label)} Selection</h2>
-                  <div class="inline-flex p-0.5 rounded-full subtle-bg border border-soft text-xs">
-                    <button onclick="setCatalogMode('full')" class="px-2.5 py-1 rounded-full font-medium transition-colors ${state.catalogMode === 'full' ? 'accent-bg' : 'text-sec'}">Full (Free)</button>
-                    <button onclick="setCatalogMode('youtube')" class="px-2.5 py-1 rounded-full font-medium transition-colors ${state.catalogMode === 'youtube' ? 'accent-bg' : 'text-sec'}">YouTube</button>
-                    <button onclick="setCatalogMode('preview')" class="px-2.5 py-1 rounded-full font-medium transition-colors ${state.catalogMode === 'preview' ? 'accent-bg' : 'text-sec'}">30s Hits</button>
-                  </div>
+                  ${renderCatalogTabs()}
                 </div>
-                ${tracks.length ? `<button onclick="playTrackList(state.languageTracks['${state.catalogMode}:${activeLang.id}'], 0)" class="px-3.5 py-1.5 rounded-full accent-bg text-xs font-medium">Play All</button>` : ''}
+                ${tracks.length ? `<button onclick="playTrackList(state.languageTracks['${langKey}'], 0)" class="px-3.5 py-1.5 rounded-full accent-bg text-xs font-medium">Play All</button>` : ''}
               </div>
               ${state.apiError ? `<div class="p-3 rounded-xl bg-[var(--warm-soft)] text-[var(--warm)] text-xs">${escapeHtml(state.apiError)}</div>` : ''}
               ${renderTrackRows(tracks, 'langView')}
+              ${(langMeta && langMeta.hasMore) ? renderLoadMoreButton(`loadMoreLanguageTracks('${activeLang.id}')`, langMeta.loadingMore) : ''}
             </div>
           </div>
         `;
