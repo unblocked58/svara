@@ -918,7 +918,7 @@
     const state = {
       view: 'home', // 'home' | 'search' | 'languages' | 'library' | 'playlist'
       activePlaylistId: null,
-      selectedLanguage: 'hindi',
+      selectedLanguage: 'all',
       catalogMode: 'all', // 'all' | 'jiosaavn' | 'youtube' | 'radio' | 'full' (Audius) | 'preview' (iTunes 30s)
       youtubeApiKey: DEFAULT_YT_KEY || '',
       siteUnlocked: (() => { try { return sessionStorage.getItem('svara_site_unlocked_v2') === '1'; } catch (e) { return false; } })(),
@@ -1958,15 +1958,6 @@
       return arr;
     }
 
-    function shuffleGroupedByPlayability(tracks) {
-      const saavn = shuffleArray(tracks.filter(t => t.source === 'JioSaavn'));
-      const audius = shuffleArray(tracks.filter(t => t.source === 'Audius'));
-      const itunes = shuffleArray(tracks.filter(t => t.source === 'iTunes'));
-      const yt = shuffleArray(tracks.filter(t => t.isYouTube || t.source === 'YouTube'));
-      const other = shuffleArray(tracks.filter(t => !['JioSaavn', 'Audius', 'iTunes', 'YouTube'].includes(t.source) && !t.isYouTube));
-      return [...saavn, ...audius, ...itunes, ...other, ...yt];
-    }
-
     function pickFreshLanguageSeed(langObj) {
       const pool = Array.from(new Set([langObj.query, ...(langObj.fallbacks || [])].filter(Boolean)));
       const lastSeed = loadStorage('svara_last_home_seed', '');
@@ -1982,6 +1973,60 @@
         }
       }
       return { query, page };
+    }
+
+    function pickRandomMixLanguages(count = 3) {
+      const pool = LANGUAGES.slice(1); // all real languages (excludes 'all')
+      const lastKey = loadStorage('svara_last_mix_langs', '');
+      let picked = shuffleArray(pool).slice(0, count);
+      for (let attempt = 0; attempt < 6; attempt++) {
+        picked = shuffleArray(pool).slice(0, count);
+        const key = picked.map(l => l.id).sort().join(',');
+        if (key !== lastKey) {
+          saveStorage('svara_last_mix_langs', key);
+          break;
+        }
+      }
+      return picked;
+    }
+
+    async function fetchJumbledWorldMix() {
+      const picked = pickRandomMixLanguages(3);
+      const jobs = [];
+      for (const lang of picked) {
+        const seed = pickFreshLanguageSeed(lang);
+        if (state.catalogMode === 'all') {
+          jobs.push(fetchJioSaavnTracks(seed.query, lang.label, seed.page, 20).then(r => r.tracks));
+        } else if (state.catalogMode === 'jiosaavn') {
+          jobs.push(fetchJioSaavnTracks(seed.query, lang.label, seed.page, 20).then(r => r.tracks));
+        } else if (state.catalogMode === 'radio') {
+          jobs.push(fetchRadioStations(seed.query, lang.label));
+        } else if (state.catalogMode === 'youtube') {
+          jobs.push(fetchTracksFromYouTube(seed.query, lang.label));
+        } else if (state.catalogMode === 'full') {
+          jobs.push(queryAudiusSingle(seed.query, lang.label));
+        } else {
+          jobs.push(fetchPreviewsFromItunes(seed.query, lang.label));
+        }
+      }
+      if (state.catalogMode === 'all') {
+        const lead = picked[0];
+        const leadSeed = pickFreshLanguageSeed(lead);
+        jobs.push(queryAudiusSingle(leadSeed.query, lead.label));
+        jobs.push(fetchPreviewsFromItunes(leadSeed.query, lead.label).then(r => r.slice(0, 8)));
+        jobs.push(fetchTracksFromYouTube(leadSeed.query, lead.label));
+      }
+      const settled = await Promise.allSettled(jobs);
+      const allTracks = settled.flatMap(r => r.status === 'fulfilled' && Array.isArray(r.value) ? r.value : []);
+      const jumbled = shuffleArray(dedupeTracks(allTracks));
+      const leadLang = picked[0];
+      return {
+        tracks: jumbled,
+        hasMore: state.catalogMode === 'all' || state.catalogMode === 'jiosaavn',
+        page: 1 + Math.floor(Math.random() * 4),
+        total: jumbled.length + 100,
+        query: leadLang ? leadLang.query : 'hindi'
+      };
     }
 
     async function fetchTracksFromAPI(query, languageLabel = 'Global', options = {}) {
@@ -2003,9 +2048,9 @@
         const audTracks = audiusRes.status === 'fulfilled' ? audiusRes.value : [];
         const itunesTracks = itunesRes.status === 'fulfilled' ? itunesRes.value.slice(0, 10) : [];
         const ytTracks = ytRes.status === 'fulfilled' ? ytRes.value : [];
-        // Playable audio first (JioSaavn -> Audius -> iTunes 30s backup), then YouTube video results
-        let combined = dedupeTracks([...saavnData.tracks, ...audTracks, ...itunesTracks, ...ytTracks]);
-        if (shouldShuffle) combined = shuffleGroupedByPlayability(combined);
+        let combined = shouldShuffle
+          ? shuffleArray(dedupeTracks([...saavnData.tracks, ...audTracks, ...itunesTracks, ...ytTracks]))
+          : dedupeTracks([...saavnData.tracks, ...audTracks, ...itunesTracks, ...ytTracks]);
         if (combined.length === 0 && ytRes.status === 'rejected') {
           throw ytRes.reason;
         }
@@ -2064,11 +2109,18 @@
       renderCurrentView();
 
       try {
-        const seed = fresh ? pickFreshLanguageSeed(langObj) : { query: langObj.query, page: 1 };
-        const qInput = state.catalogMode === 'full'
-          ? (fresh ? [seed.query, langObj.query, ...(langObj.fallbacks || [])] : [langObj.query, ...(langObj.fallbacks || [])])
-          : seed.query;
-        const result = await fetchTracksFromAPI(qInput, langObj.label, { page: seed.page, shuffle: fresh });
+        let result;
+        let seed;
+        if (langId === 'all' && fresh) {
+          seed = { query: langObj.query, page: 1 };
+          result = await fetchJumbledWorldMix();
+        } else {
+          seed = fresh ? pickFreshLanguageSeed(langObj) : { query: langObj.query, page: 1 };
+          const qInput = state.catalogMode === 'full'
+            ? (fresh ? [seed.query, langObj.query, ...(langObj.fallbacks || [])] : [langObj.query, ...(langObj.fallbacks || [])])
+            : seed.query;
+          result = await fetchTracksFromAPI(qInput, langObj.label, { page: seed.page, shuffle: fresh });
+        }
         state.languageTracks[cacheKey] = result.tracks;
         state.languageMeta[cacheKey] = {
           page: result.page || seed.page || 1,
@@ -3575,7 +3627,7 @@
       syncLyricsToTime(audioEl.currentTime);
     });
 
-    loadLanguageTracks('hindi', { fresh: true });
+    loadLanguageTracks('all', { fresh: true });
   </script>
   <script src="./svara-engine.js"></script>
 </body>
