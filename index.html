@@ -301,6 +301,166 @@
   }
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+  /* Smart AI Beta Button & Right-Side Drawer */
+  @keyframes betaBurst {
+    0% { transform: scale(0.92); opacity: 0.72; }
+    100% { transform: scale(1.62); opacity: 0; }
+  }
+  @keyframes betaSpin {
+    0% { transform: rotate(0deg) scale(1); }
+    45% { transform: rotate(195deg) scale(1.2); }
+    100% { transform: rotate(360deg) scale(1); }
+  }
+  @keyframes betaGlow {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 26%, transparent), 0 0 10px -2px color-mix(in srgb, var(--accent) 28%, transparent); }
+    50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent), 0 0 16px 0 color-mix(in srgb, var(--accent) 36%, transparent); }
+  }
+  @keyframes aiFadeUp {
+    0% { opacity: 0; transform: translateY(10px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+
+  #btn-toggle-ai-beta {
+    position: relative;
+    overflow: visible;
+    border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border-soft));
+    background-color: var(--accent-soft);
+    color: var(--accent);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+  #btn-toggle-ai-beta:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+  }
+  #btn-toggle-ai-beta:active {
+    transform: scale(0.96);
+  }
+  #btn-toggle-ai-beta::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 9999px;
+    border: 2px solid var(--accent);
+    opacity: 0;
+    pointer-events: none;
+  }
+  #btn-toggle-ai-beta.is-animating::after {
+    animation: betaBurst 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  #btn-toggle-ai-beta.is-animating .beta-sparkle {
+    animation: betaSpin 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  #btn-toggle-ai-beta.is-open {
+    background-color: var(--accent);
+    color: #fff;
+    border-color: transparent;
+    animation: betaGlow 2.8s ease-in-out infinite;
+  }
+
+  #ai-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 54;
+    background: rgba(15, 23, 42, 0.32);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #ai-drawer-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  #ai-drawer {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-shrink: 0;
+    width: 0;
+    opacity: 0;
+    border-left-width: 0;
+    border-left-style: solid;
+    border-left-color: var(--border-soft);
+    transform: translateX(22px);
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.34s,
+      border-left-width 0.26s ease;
+  }
+  #ai-drawer.is-open {
+    width: 22rem;
+    opacity: 1;
+    border-left-width: 1px;
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s,
+      border-left-width 0.2s ease;
+  }
+  #ai-drawer .ai-stagger {
+    opacity: 0;
+  }
+  #ai-drawer.is-open .ai-stagger {
+    animation: aiFadeUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation-delay: var(--ai-delay, 0ms);
+  }
+  .ai-card-enter {
+    animation: aiFadeUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @media (max-width: 767px) {
+    #ai-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 55;
+      width: min(92vw, 360px);
+      transform: translateX(104%);
+      box-shadow: -12px 0 36px rgba(15, 23, 42, 0.2);
+      border-left-width: 1px;
+      transition:
+        transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.24s ease,
+        visibility 0s linear 0.34s;
+    }
+    #ai-drawer.is-open {
+      width: min(92vw, 360px);
+      transform: translateX(0);
+      transition:
+        transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.24s ease,
+        visibility 0s linear 0s;
+    }
+  }
+  @media (min-width: 768px) {
+    #ai-drawer-backdrop {
+      display: none !important;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #btn-toggle-ai-beta,
+    #btn-toggle-ai-beta::after,
+    #btn-toggle-ai-beta .beta-sparkle,
+    #ai-drawer,
+    #ai-drawer-backdrop,
+    #ai-drawer .ai-stagger,
+    .ai-card-enter {
+      animation: none !important;
+      transition: none !important;
+    }
+    #ai-drawer .ai-stagger { opacity: 1 !important; }
+  }
 </style>
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
@@ -454,6 +614,12 @@
             <i data-lucide="list-music" class="w-4 h-4"></i>
             <span id="queue-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full accent-bg text-[10px] flex items-center justify-center font-semibold">0</span>
           </button>
+          <button id="btn-toggle-ai-beta" type="button" aria-expanded="false" aria-controls="ai-drawer" title="Smart AI Song Finder (Beta — local, zero cookies)" class="px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 shrink-0">
+            <span class="beta-sparkle inline-flex items-center justify-center" aria-hidden="true">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            </span>
+            <span>Beta</span>
+          </button>
         </div>
       </header>
 
@@ -493,6 +659,56 @@
             </div>
           </div>
           <div id="queue-list" class="flex-1 overflow-y-auto p-3 space-y-1.5"></div>
+        </aside>
+
+        <!-- Smart AI Right-Side Drawer (Beta) -->
+        <div id="ai-drawer-backdrop" onclick="toggleAiDrawer(false)" aria-hidden="true"></div>
+        <aside id="ai-drawer" aria-label="Smart AI Song Finder" class="surface">
+          <div class="p-4 border-b border-soft flex items-center justify-between gap-2 shrink-0 ai-stagger" style="--ai-delay: 40ms;">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-xl accent-soft-bg flex items-center justify-center shrink-0">
+                <i data-lucide="sparkles" class="w-4 h-4 text-[var(--accent)]"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h3 class="font-semibold text-sm truncate">Smart AI</h3>
+                  <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold tracking-wide uppercase accent-soft-bg">Beta</span>
+                </div>
+                <p class="text-[11px] text-mut truncate">Local • Zero cookies</p>
+              </div>
+            </div>
+            <button id="btn-close-ai" type="button" title="Close Smart AI" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec transition-colors shrink-0">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="p-3.5 border-b border-soft space-y-2.5 shrink-0 ai-stagger" style="--ai-delay: 90ms;">
+            <form id="ai-search-form" class="flex items-center gap-1.5">
+              <div class="relative flex-1 min-w-0">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-mut absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                  id="ai-search-input"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Paste a lyric line or fuzzy song name..."
+                  class="w-full pl-8 pr-7 py-2 rounded-xl subtle-bg text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition-all placeholder:text-[var(--text-muted)]"
+                />
+                <button id="btn-ai-clear" type="button" title="Clear" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-mut hover:text-[var(--text-primary)] p-0.5">
+                  <i data-lucide="x" class="w-3 h-3"></i>
+                </button>
+              </div>
+              <button type="submit" class="px-3 py-2 rounded-xl accent-bg text-xs font-medium shrink-0 hover:opacity-90 transition-opacity">Find</button>
+            </form>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="applyAiPrompt('tum hi ho ab tum hi ho')" class="px-2.5 py-1 rounded-full subtle-bg border border-soft hover:bg-[var(--bg-hover)] text-[11px] text-sec transition-colors">“tum hi ho ab tum hi ho”</button>
+              <button type="button" onclick="applyAiPrompt('samjavargmana')" class="px-2.5 py-1 rounded-full subtle-bg border border-soft hover:bg-[var(--bg-hover)] text-[11px] text-sec transition-colors">samjavargmana</button>
+              <button type="button" onclick="applyAiPrompt('buttabomma')" class="px-2.5 py-1 rounded-full subtle-bg border border-soft hover:bg-[var(--bg-hover)] text-[11px] text-sec transition-colors">buttabomma</button>
+            </div>
+          </div>
+
+          <div id="ai-results" class="flex-1 overflow-y-auto p-3.5 space-y-3 ai-stagger" style="--ai-delay: 140ms;"></div>
+
+          <div id="ai-taste-card" class="p-3.5 border-t border-soft shrink-0 ai-stagger" style="--ai-delay: 190ms; background-color: color-mix(in srgb, var(--bg-subtle) 60%, var(--bg-surface));"></div>
         </aside>
       </div>
     </div>
@@ -1026,6 +1242,7 @@
       ]),
       theme: loadStorage('svara_theme', 'light'),
       queueOpen: false,
+      aiOpen: false,
       autoQueue: loadStorage('svara_auto_queue', true),
       gentleFade: loadStorage('svara_gentle_fade', true),
       playbackRate: loadStorage('svara_playback_rate', 1),
@@ -1224,7 +1441,7 @@
       if (ytConsecutiveErrors < 3 && state.queue.length > 1) {
         showToast(`${reason} — trying next track`);
         setTimeout(() => {
-          if (myGen === playbackGen && state.isPlaying && getCurrentTrack()?.id === ytTrack.id) playNext();
+          if (myGen === playbackGen && state.isPlaying && getCurrentTrack()?.id === ytTrack.id) playNext({ isErrorSkip: true });
         }, 1200);
       } else {
         state.isPlaying = false;
@@ -1447,7 +1664,7 @@
         setTimeout(() => {
           if (myGen !== playbackGen || !state.isPlaying) return;
           const curr = getCurrentTrack();
-          if (curr && curr.id === track.id) playNext();
+          if (curr && curr.id === track.id) playNext({ isErrorSkip: true });
         }, 700);
       } else {
         state.isPlaying = false;
@@ -1547,6 +1764,10 @@
             audioRetryCount = 0;
           }
         }
+        if (cur >= 30 && sessionTaste.currentId === track.id && !sessionTaste.rewarded) {
+          rewardSessionTaste(track, 1);
+          sessionTaste.rewarded = true;
+        }
         updateProgressUI(cur, audioEl.duration || track.durationSec || 30);
       }
     });
@@ -1589,14 +1810,18 @@
       try {
         const artistFirst = String(curr.artist || '').split(/,|&/)[0].trim();
         const langObj = LANGUAGES.find(l => l.id === state.selectedLanguage) || LANGUAGES[1] || LANGUAGES[0];
+        const topTasteArtist = getTopSessionTasteArtist();
         const query = (curr.source !== 'Radio' && artistFirst && artistFirst !== 'Unknown Artist')
           ? artistFirst
-          : langObj.query;
+          : (topTasteArtist || langObj.query);
         const saavnRes = await fetchJioSaavnTracks(query, curr.language || langObj.label, 1 + Math.floor(Math.random() * 2), 20);
         const existingIds = new Set(state.queue.map(t => t.id));
         const additions = saavnRes.tracks.filter(t => t.id && !existingIds.has(t.id));
         if (additions.length === 0) return false;
-        state.queue = [...state.queue, ...shuffleArray(additions).slice(0, 12)];
+        const boosted = shuffleArray(additions)
+          .sort((a, b) => getTasteBoost(b) - getTasteBoost(a));
+        const nextBatch = shuffleArray(boosted.slice(0, 14)).slice(0, 12);
+        state.queue = [...state.queue, ...nextBatch];
         renderQueue();
         showToast(`Auto-Queue added ${Math.min(12, additions.length)} similar songs`);
         return true;
@@ -1635,7 +1860,7 @@
         }
       }
       if (state.currentIndex < state.queue.length - 1 || state.repeatMode === 'all' || state.isShuffle) {
-        playNext();
+        playNext({ naturalEnd: true });
       } else {
         playbackGen += 1;
         state.isPlaying = false;
@@ -1667,13 +1892,18 @@
       playTrackAt(mappedIdx >= 0 ? mappedIdx : 0);
     }
 
-    function playTrackAt(index) {
+    function playTrackAt(index, opts = {}) {
       if (index < 0 || index >= state.queue.length) return;
+      const prevTrack = getCurrentTrack();
+      if (prevTrack && state.queue[index] && state.queue[index].id !== prevTrack.id) {
+        handleSessionTasteBeforeSwitch(prevTrack, opts);
+      }
       playbackGen += 1;
       const myGen = playbackGen;
       state.currentIndex = index;
       const track = getCurrentTrack();
       if (!track) return;
+      startSessionTasteTrack(track);
       state.isPlaying = true;
       audioRetryCount = 0;
       lastRetryResumeAt = 0;
@@ -1810,15 +2040,15 @@
       renderCurrentViewIfTrackListVisible();
     }
 
-    function playNext() {
+    function playNext(opts = {}) {
       if (state.queue.length === 0) return;
       if (state.isShuffle && state.queue.length > 1) {
         let nextIdx = Math.floor(Math.random() * state.queue.length);
         if (nextIdx === state.currentIndex) nextIdx = (nextIdx + 1) % state.queue.length;
-        playTrackAt(nextIdx);
+        playTrackAt(nextIdx, opts);
       } else {
         const nextIdx = (state.currentIndex + 1) % state.queue.length;
-        playTrackAt(nextIdx);
+        playTrackAt(nextIdx, opts);
       }
     }
 
@@ -1866,6 +2096,7 @@
         showToast('Removed from Liked Songs');
       } else {
         state.likedTracks = [track, ...state.likedTracks];
+        rewardSessionTaste(track, 1);
         showToast(`Saved "${track.title}" to Liked Songs`);
       }
       saveStorage('svara_likes', state.likedTracks);
@@ -2678,6 +2909,16 @@
         const dur = Number(t.durationSec) || 0;
         if (dur >= 90 && dur <= 480) score += 6;
         else if (dur > 900 && !qRawNorm.includes('jukebox') && !qRawNorm.includes('nonstop')) score -= 18;
+
+        // Character trigram similarity catches swapped/mangled spellings
+        const triTitle = trigramSimilarity(titleCompact, qCompact);
+        const triArtist = trigramSimilarity(artistCompact, qCompact);
+        const triAlbum = albumCompact ? trigramSimilarity(albumCompact, qCompact) : 0;
+        const bestTri = Math.max(triTitle, triArtist * 0.92, triAlbum * 0.9);
+        if (bestTri >= 0.35) score += Math.round(bestTri * 22);
+
+        // Gentle in-memory Session Taste tie-breaker (0 to +8, never overrides exact matches)
+        score += getTasteBoost(t);
 
         // Prefer full direct playable audio over YouTube on company networks when relevance is close
         if (!t.isYouTube && t.previewUrl) score += 18;
@@ -4074,6 +4315,7 @@
               </div>
             ` : ''}
             ${state.apiError ? `<div class="p-3 rounded-xl bg-[var(--warm-soft)] text-[var(--warm)] text-xs flex items-center justify-between gap-3"><span>${escapeHtml(state.apiError)}</span><button onclick="runSearch(state.searchQuery, { immediate: true, force: true })" class="px-2.5 py-1 rounded-full surface text-xs font-medium text-[var(--text-primary)] shrink-0">Retry</button></div>` : ''}
+            ${state.searchQuery && !state.isLoading && visibleResults.length < 3 ? renderSearchSmartHint(state.searchQuery) : ''}
             ${state.searchQuery ? (
               state.searchQuery.length < 2 && !state.isLoading && !state.searchResults.length
                 ? `<div class="p-6 text-center rounded-2xl subtle-bg text-sm text-sec">Type at least 2 letters or press <kbd class="px-1.5 py-0.5 rounded surface border border-soft text-xs">Enter</kbd> to search.</div>`
@@ -4455,14 +4697,18 @@
       updatePlayerUI();
     });
 
-    function toggleQueueDrawer() {
-      state.queueOpen = !state.queueOpen;
+    function toggleQueueDrawer(forceState) {
+      const next = typeof forceState === 'boolean' ? forceState : !state.queueOpen;
+      state.queueOpen = next;
+      if (next && state.aiOpen) {
+        toggleAiDrawer(false, { skipBtnAnim: true });
+      }
       document.getElementById('queue-drawer').classList.toggle('hidden', !state.queueOpen);
       document.getElementById('queue-drawer').classList.toggle('flex', state.queueOpen);
     }
 
-    document.getElementById('btn-toggle-queue').addEventListener('click', toggleQueueDrawer);
-    document.getElementById('btn-close-queue').addEventListener('click', toggleQueueDrawer);
+    document.getElementById('btn-toggle-queue').addEventListener('click', () => toggleQueueDrawer());
+    document.getElementById('btn-close-queue').addEventListener('click', () => toggleQueueDrawer(false));
 
     function toggleShortcutsModal() {
       document.getElementById('shortcuts-modal').classList.toggle('hidden');
@@ -4495,6 +4741,7 @@
         document.getElementById('shortcuts-modal').classList.add('hidden');
         document.getElementById('mixer-modal').classList.add('hidden');
         document.getElementById('timer-modal').classList.add('hidden');
+        if (state.aiOpen) toggleAiDrawer(false, { skipBtnAnim: true });
         closeNowPlaying();
         closePlaylistModal();
       } else if (e.key.toLowerCase() === 'j' || e.key === 'ArrowLeft') {
@@ -5248,6 +5495,658 @@
         showToast('Could not read playlist JSON file');
       }
     });
+
+    // =========================================================================
+    // 11. SMART AI BETA (Zero-Key, Local Trigrams, Session Taste, Did You Mean, Lyric Finder)
+    // =========================================================================
+    function charTrigrams(raw = '') {
+      const clean = phoneticCompact(raw);
+      if (!clean) return new Set();
+      if (clean.length < 3) return new Set([clean]);
+      const padded = ` ${clean} `;
+      const grams = new Set();
+      for (let i = 0; i <= padded.length - 3; i++) {
+        grams.add(padded.slice(i, i + 3));
+      }
+      return grams;
+    }
+
+    function trigramSimilarity(a = '', b = '') {
+      const ca = phoneticCompact(a);
+      const cb = phoneticCompact(b);
+      if (!ca || !cb) return 0;
+      if (ca === cb) return 1;
+      const ga = charTrigrams(ca);
+      const gb = charTrigrams(cb);
+      if (!ga.size || !gb.size) return 0;
+      let shared = 0;
+      ga.forEach(g => { if (gb.has(g)) shared += 1; });
+      const dice = (2 * shared) / (ga.size + gb.size);
+      // Small guard for single-character overlap noise
+      return shared <= 1 && Math.max(ca.length, cb.length) >= 6 ? dice * 0.6 : dice;
+    }
+
+    // Strictly in-memory Session Taste (zero cookies, zero localStorage — wipes on tab close)
+    const sessionTaste = {
+      artists: {},
+      languages: {},
+      currentId: null,
+      currentArtist: '',
+      currentLang: '',
+      startedAt: 0,
+      rewarded: false
+    };
+
+    function getPrimaryArtist(track) {
+      if (!track || !track.artist) return '';
+      const raw = decodeHtmlEntities(String(track.artist)).split(/,|&|\bfeat\.?\b|\bft\.?\b/i)[0].trim();
+      if (!raw || raw.toLowerCase() === 'unknown artist' || raw.toLowerCase() === 'live stream') return '';
+      return raw;
+    }
+
+    function getTasteKey(label = '') {
+      return phoneticNormalize(label);
+    }
+
+    function startSessionTasteTrack(track) {
+      if (!track) return;
+      sessionTaste.currentId = track.id || null;
+      sessionTaste.currentArtist = getPrimaryArtist(track);
+      sessionTaste.currentLang = (track.language && track.language !== 'Search' && track.language !== 'Global' && track.language !== 'Music') ? String(track.language).trim() : '';
+      sessionTaste.startedAt = Date.now();
+      sessionTaste.rewarded = false;
+    }
+
+    function adjustTasteScore(map, rawLabel, delta) {
+      const label = String(rawLabel || '').trim();
+      const key = getTasteKey(label);
+      if (!key) return;
+      const existing = map[key] || { label, score: 0 };
+      const next = Math.max(-3, Math.min(12, Math.round((existing.score + delta) * 10) / 10));
+      if (next === 0) {
+        delete map[key];
+      } else {
+        map[key] = { label: existing.label || label, score: next };
+      }
+    }
+
+    function rewardSessionTaste(track, weight = 1) {
+      if (!track) return;
+      const artist = getPrimaryArtist(track);
+      if (artist) adjustTasteScore(sessionTaste.artists, artist, weight);
+      const lang = (track.language && track.language !== 'Search' && track.language !== 'Global' && track.language !== 'Music') ? String(track.language).trim() : '';
+      if (lang) adjustTasteScore(sessionTaste.languages, lang, weight);
+      renderSessionTasteCard();
+    }
+
+    function handleSessionTasteBeforeSwitch(prevTrack, opts = {}) {
+      if (!prevTrack || opts.isErrorSkip || opts.naturalEnd) return;
+      if (sessionTaste.currentId !== prevTrack.id || sessionTaste.rewarded || !sessionTaste.startedAt) return;
+      const elapsedSec = prevTrack.isYouTube
+        ? ((Date.now() - sessionTaste.startedAt) / 1000)
+        : Math.max(audioEl.currentTime || 0, (Date.now() - sessionTaste.startedAt) / 1000);
+      // Early skip (< 5s while actively switching tracks) gently lowers that artist
+      if (elapsedSec > 0.25 && elapsedSec < 5) {
+        const artist = getPrimaryArtist(prevTrack);
+        if (artist) {
+          adjustTasteScore(sessionTaste.artists, artist, -0.5);
+          renderSessionTasteCard();
+        }
+      }
+    }
+
+    function getTasteBoost(track) {
+      if (!track) return 0;
+      const artistKey = getTasteKey(getPrimaryArtist(track));
+      const langKey = getTasteKey(track.language || '');
+      const aScore = artistKey && sessionTaste.artists[artistKey] ? sessionTaste.artists[artistKey].score : 0;
+      const lScore = langKey && sessionTaste.languages[langKey] ? sessionTaste.languages[langKey].score : 0;
+      const raw = (aScore * 2) + (lScore * 1);
+      if (raw <= 0) return 0;
+      return Math.min(8, Math.round(raw * 10) / 10);
+    }
+
+    function getTopSessionTasteArtist() {
+      const top = Object.values(sessionTaste.artists)
+        .filter(x => x.score > 0)
+        .sort((a, b) => b.score - a.score)[0];
+      return top ? top.label : '';
+    }
+
+    window.resetSessionTaste = function() {
+      sessionTaste.artists = {};
+      sessionTaste.languages = {};
+      sessionTaste.rewarded = false;
+      renderSessionTasteCard();
+      showToast('Session taste cleared');
+    };
+
+    function renderSessionTasteCard() {
+      const card = document.getElementById('ai-taste-card');
+      if (!card) return;
+      const topArtists = Object.values(sessionTaste.artists)
+        .filter(x => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+      const topLangs = Object.values(sessionTaste.languages)
+        .filter(x => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 2);
+      const hasSignals = topArtists.length > 0 || topLangs.length > 0;
+      const safeArtistAttr = (label) => escapeHtml(label).replace(/'/g, '&#39;');
+
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="text-[11px] font-semibold">Session Taste</span>
+            <span class="text-[10px] text-mut truncate">RAM only</span>
+          </div>
+          ${hasSignals ? `<button type="button" onclick="resetSessionTaste()" class="text-[10px] font-medium text-mut hover:text-[var(--warm)] transition-colors shrink-0">Reset</button>` : ''}
+        </div>
+        ${hasSignals ? `
+          <div class="flex flex-wrap gap-1.5 mb-1.5">
+            ${topArtists.map(a => `<button type="button" onclick="applyAiPrompt('${safeArtistAttr(a.label)}')" class="px-2 py-0.5 rounded-full accent-soft-bg text-[10px] font-medium hover:opacity-85 transition-opacity">${escapeHtml(a.label)} <span class="opacity-70">+${a.score}</span></button>`).join('')}
+            ${topLangs.map(l => `<span class="px-2 py-0.5 rounded-full surface border border-soft text-[10px] text-sec">${escapeHtml(l.label)}</span>`).join('')}
+          </div>
+        ` : `
+          <p class="text-[11px] text-sec leading-snug mb-1">Listen past 30s or like a song to gently personalize search &amp; Auto-Queue for this tab.</p>
+        `}
+        <p class="text-[10px] text-mut">Wipes automatically when you close this tab • zero cookies</p>
+      `;
+    }
+
+    // "Did You Mean...?" fuzzy spelling correction against local artists, recents & loaded tracks
+    function findDidYouMean(rawQuery) {
+      const q = normalizeSearchInput(rawQuery);
+      const qNorm = phoneticNormalize(q);
+      const qComp = qNorm.replace(/\s+/g, '');
+      if (qComp.length < 3) return null;
+
+      const candidateMap = new Map();
+      const addCandidate = (label, kind = 'Artist') => {
+        const clean = String(label || '').trim();
+        if (!clean) return;
+        const cNorm = phoneticNormalize(clean);
+        const cComp = cNorm.replace(/\s+/g, '');
+        if (!cComp || cComp.length < 3) return;
+        if (!candidateMap.has(cComp)) candidateMap.set(cComp, { label: clean, norm: cNorm, comp: cComp, kind });
+      };
+
+      if (typeof getAllKnownArtists === 'function') {
+        getAllKnownArtists().forEach(p => addCandidate(p.label, 'Artist'));
+      }
+      (state.recentSearches || []).forEach(r => addCandidate(r, 'Recent'));
+      if (typeof getLocalTrackIndex === 'function') {
+        getLocalTrackIndex().forEach(t => {
+          addCandidate(formatDisplayTitle(t.title || ''), 'Song');
+          addCandidate(getPrimaryArtist(t), 'Artist');
+          const alb = formatDisplayTitle(t.album || '');
+          if (alb && !PLACEHOLDER_ALBUMS.has(stripDiacritics(normalizeBaseTitle(alb)))) {
+            addCandidate(alb, 'Album');
+          }
+        });
+      }
+
+      let best = null;
+      candidateMap.forEach(cand => {
+        if (cand.comp === qComp) return;
+        const tri = trigramSimilarity(cand.comp, qComp);
+        const maxD = Math.min(3, Math.max(1, Math.floor(Math.max(cand.comp.length, qComp.length) * 0.34)));
+        const dist = editDistance(cand.comp, qComp, maxD);
+        const lenRatio = Math.min(cand.comp.length, qComp.length) / Math.max(cand.comp.length, qComp.length);
+        const qualifies = (tri >= 0.45 && lenRatio >= 0.55) || (dist <= 2 && lenRatio >= 0.65);
+        if (!qualifies) return;
+        const score = tri + (dist <= 2 ? (0.35 - dist * 0.1) : 0) + (cand.kind === 'Artist' ? 0.04 : 0);
+        if (!best || score > best.score) {
+          best = { label: cand.label, kind: cand.kind, score, similarity: tri };
+        }
+      });
+
+      return best;
+    }
+
+    function renderSearchSmartHint(rawQuery) {
+      const q = normalizeSearchInput(rawQuery);
+      if (!q || q.length < 3) return '';
+      const suggestion = findDidYouMean(q);
+      const safeQ = escapeHtml(q).replace(/'/g, '&#39;');
+      const safeSug = suggestion ? escapeHtml(suggestion.label).replace(/'/g, '&#39;') : '';
+      return `
+        <div class="px-3.5 py-2.5 rounded-2xl surface border border-soft flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2 text-sec">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[var(--accent)] shrink-0"></i>
+            ${suggestion
+              ? `<span>Did you mean <button type="button" onclick="applySearchSuggestion('${safeSug}')" class="font-semibold text-[var(--accent)] hover:underline">${escapeHtml(suggestion.label)}</button>?</span>`
+              : `<span>Searching by lyrics or fuzzy spelling?</span>`
+            }
+          </div>
+          <button type="button" onclick="openAiWithQuery('${safeQ}')" class="px-2.5 py-1 rounded-full accent-soft-bg text-[11px] font-medium hover:opacity-85 transition-opacity">Try Smart AI</button>
+        </div>
+      `;
+    }
+
+    // Lyric-line search via existing lrclib.net host
+    function extractLyricSnippet(lyricsText, query) {
+      const raw = String(lyricsText || '').replace(/\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]/g, '').trim();
+      if (!raw) return '';
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l.length >= 4 && l.length <= 140);
+      if (!lines.length) return '';
+      const qComp = phoneticCompact(query);
+      const qTokens = phoneticNormalize(query).split(' ').filter(t => t.length >= 2);
+      let bestLine = lines[0];
+      let bestScore = -1;
+      for (const line of lines) {
+        const lPhon = phoneticNormalize(line);
+        const lComp = lPhon.replace(/\s+/g, '');
+        let s = 0;
+        if (qComp.length >= 5 && lComp.includes(qComp)) s += 100;
+        qTokens.forEach(tok => { if (lPhon.includes(tok)) s += 12; });
+        s += trigramSimilarity(lComp, qComp) * 10;
+        if (s > bestScore) {
+          bestScore = s;
+          bestLine = line;
+        }
+      }
+      return bestLine.length > 88 ? `${bestLine.slice(0, 85).trim()}…` : bestLine;
+    }
+
+    async function searchLyricsSmart(query, externalSignal = null) {
+      const q = normalizeSearchInput(query);
+      if (!q || q.length < 4) return [];
+      const linked = makeLinkedSignal(externalSignal, 5500);
+      try {
+        const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, { signal: linked.signal });
+        if (!res.ok) return [];
+        const rows = await res.json();
+        if (!Array.isArray(rows) || !rows.length) return [];
+        const qComp = phoneticCompact(q);
+        const qTokens = phoneticNormalize(q).split(' ').filter(t => t.length >= 2);
+        const seen = new Set();
+        const scored = [];
+        for (const r of rows) {
+          if (!r || !r.trackName) continue;
+          const artist = String(r.artistName || '').trim();
+          const key = `${phoneticCompact(r.trackName)}:${phoneticCompact(artist.split(/,|&/)[0])}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const body = `${r.plainLyrics || ''} ${r.syncedLyrics || ''}`;
+          const bodyComp = phoneticCompact(body);
+          const bodyPhon = phoneticNormalize(body);
+          const titleTri = trigramSimilarity(r.trackName, q);
+          let matchScore = titleTri * 25;
+          if (qComp.length >= 5 && bodyComp.includes(qComp)) matchScore += 60;
+          const tokenHits = qTokens.filter(tok => bodyPhon.includes(tok)).length;
+          if (qTokens.length) matchScore += (tokenHits / qTokens.length) * 35;
+          scored.push({
+            trackName: r.trackName,
+            artistName: artist,
+            albumName: r.albumName || '',
+            snippet: extractLyricSnippet(body, q),
+            score: matchScore
+          });
+        }
+        return scored.sort((a, b) => b.score - a.score).slice(0, 3);
+      } catch (e) {
+        return [];
+      } finally {
+        linked.cleanup();
+      }
+    }
+
+    let aiAbortCtrl = null;
+    let aiLastTracks = [];
+    let aiLastQuery = '';
+    let betaAnimTimer = null;
+
+    function triggerBetaButtonAnim() {
+      const btn = document.getElementById('btn-toggle-ai-beta');
+      if (!btn) return;
+      btn.classList.remove('is-animating');
+      void btn.offsetWidth;
+      btn.classList.add('is-animating');
+      if (betaAnimTimer) clearTimeout(betaAnimTimer);
+      betaAnimTimer = setTimeout(() => {
+        btn.classList.remove('is-animating');
+        betaAnimTimer = null;
+      }, 600);
+    }
+
+    function toggleAiDrawer(forceState, opts = {}) {
+      const next = typeof forceState === 'boolean' ? forceState : !state.aiOpen;
+      state.aiOpen = next;
+      if (next && state.queueOpen) {
+        toggleQueueDrawer(false);
+      }
+      if (!opts.skipBtnAnim) triggerBetaButtonAnim();
+
+      const drawer = document.getElementById('ai-drawer');
+      const backdrop = document.getElementById('ai-drawer-backdrop');
+      const btn = document.getElementById('btn-toggle-ai-beta');
+      if (drawer) drawer.classList.toggle('is-open', next);
+      if (backdrop) backdrop.classList.toggle('is-open', next);
+      if (btn) {
+        btn.classList.toggle('is-open', next);
+        btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+      }
+
+      if (next) {
+        renderSessionTasteCard();
+        if (!aiLastQuery) renderAiEmptyState();
+        setTimeout(() => {
+          const inp = document.getElementById('ai-search-input');
+          if (inp && state.aiOpen) inp.focus();
+        }, 160);
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    window.toggleAiDrawer = toggleAiDrawer;
+
+    window.openAiWithQuery = function(query) {
+      const q = normalizeSearchInput(query);
+      if (!state.aiOpen) toggleAiDrawer(true);
+      const inp = document.getElementById('ai-search-input');
+      const clr = document.getElementById('btn-ai-clear');
+      if (inp) inp.value = q;
+      if (clr) clr.classList.toggle('hidden', !q);
+      if (q) runSmartAiSearch(q);
+    };
+
+    window.applyAiPrompt = function(query) {
+      openAiWithQuery(query);
+    };
+
+    window.playAiTrack = function(idx) {
+      const list = aiLastTracks.map(item => item.track).filter(Boolean);
+      if (!list.length || !aiLastTracks[idx]) return;
+      const targetId = aiLastTracks[idx].track.id;
+      const mapped = list.findIndex(t => t.id === targetId);
+      playTrackList(list, mapped >= 0 ? mapped : 0);
+    };
+
+    window.playNextAiTrack = function(idx) {
+      const item = aiLastTracks[idx];
+      if (item && item.track) playNextInQueue(item.track);
+    };
+
+    window.addAiTrackToQueue = function(idx) {
+      const item = aiLastTracks[idx];
+      if (!item || !item.track) return;
+      const track = item.track;
+      if (state.queue.length === 0) {
+        playTrackList([track], 0);
+        return;
+      }
+      if (state.queue.some(t => t.id === track.id)) {
+        showToast('Already in queue');
+        return;
+      }
+      state.queue.push(track);
+      renderQueue();
+      showToast(`Added "${formatDisplayTitle(track.title)}" to queue`);
+    };
+
+    function renderAiEmptyState() {
+      const box = document.getElementById('ai-results');
+      if (!box) return;
+      box.innerHTML = `
+        <div class="space-y-2.5 ai-card-enter">
+          <div class="p-3 rounded-2xl subtle-bg space-y-1.5">
+            <div class="text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="music-2" class="w-3.5 h-3.5 text-[var(--accent)]"></i>
+              <span>Lyric-line Finder</span>
+            </div>
+            <p class="text-[11px] text-sec leading-relaxed">Type any remembered lyric phrase — matched via lrclib.net and resolved to a playable full song.</p>
+          </div>
+          <div class="p-3 rounded-2xl subtle-bg space-y-1.5">
+            <div class="text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="spell-check" class="w-3.5 h-3.5 text-[var(--accent)]"></i>
+              <span>Trigram Fuzzy &amp; Did You Mean</span>
+            </div>
+            <p class="text-[11px] text-sec leading-relaxed">Finds mangled spellings like <em>samjavargmana</em> or <em>kesryia</em> using 3-letter overlap scoring.</p>
+          </div>
+          <div class="p-3 rounded-2xl subtle-bg space-y-1.5">
+            <div class="text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 text-[var(--accent)]"></i>
+              <span>Private &amp; Local</span>
+            </div>
+            <p class="text-[11px] text-sec leading-relaxed">Runs right in your browser with no API keys, no cookies, and zero saved taste history.</p>
+          </div>
+        </div>
+      `;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderAiResultsHtml(query, { loading = false, lyricLoading = false, didYouMean = null, entries = [], lyricsNote = '' } = {}) {
+      const box = document.getElementById('ai-results');
+      if (!box) return;
+      aiLastTracks = entries;
+      const parts = [];
+
+      if (didYouMean) {
+        const safeSug = escapeHtml(didYouMean.label).replace(/'/g, '&#39;');
+        parts.push(`
+          <div class="p-2.5 rounded-xl border border-soft subtle-bg flex items-center justify-between gap-2 text-xs ai-card-enter">
+            <span class="text-sec truncate">Did you mean <button type="button" onclick="applyAiPrompt('${safeSug}')" class="font-semibold text-[var(--accent)] hover:underline">${escapeHtml(didYouMean.label)}</button>?</span>
+            <span class="text-[10px] text-mut shrink-0">${escapeHtml(didYouMean.kind)}</span>
+          </div>
+        `);
+      }
+
+      if (loading && !entries.length) {
+        parts.push(`
+          <div class="py-10 text-center space-y-2 text-xs text-sec ai-card-enter">
+            <div class="w-5 h-5 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p>Matching lyrics &amp; fuzzy spellings…</p>
+          </div>
+        `);
+      } else if (!entries.length) {
+        parts.push(`
+          <div class="p-5 rounded-2xl subtle-bg text-center space-y-1.5 ai-card-enter">
+            <p class="text-xs font-semibold">No close matches yet</p>
+            <p class="text-[11px] text-sec">Try a shorter lyric phrase, movie name, or one artist word.</p>
+          </div>
+        `);
+      } else {
+        if (lyricLoading) {
+          parts.push(`<div class="text-[11px] text-mut flex items-center gap-1.5 px-0.5"><span class="w-2.5 h-2.5 border-[1.5px] border-[var(--accent)] border-t-transparent rounded-full animate-spin inline-block"></span>Checking lyric lines on lrclib.net…</div>`);
+        } else if (lyricsNote) {
+          parts.push(`<div class="text-[11px] text-mut px-0.5">${escapeHtml(lyricsNote)}</div>`);
+        }
+        parts.push(`<div class="space-y-2">`);
+        entries.forEach((item, idx) => {
+          const t = item.track;
+          const badgeClass = item.isLyric
+            ? 'accent-soft-bg'
+            : 'border border-soft text-sec';
+          const delay = Math.min(idx * 35, 210);
+          parts.push(`
+            <div class="group p-2.5 rounded-2xl border border-soft hover:bg-[var(--bg-hover)] transition-colors space-y-2 ai-card-enter" style="animation-delay:${delay}ms;">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <img onclick="playAiTrack(${idx})" src="${t.art || DEFAULT_ART}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 cursor-pointer subtle-bg" />
+                <div class="min-w-0 flex-1">
+                  <button type="button" onclick="playAiTrack(${idx})" class="block w-full text-left text-xs font-semibold truncate hover:text-[var(--accent)] transition-colors">${escapeHtml(formatDisplayTitle(t.title))}</button>
+                  <div class="text-[11px] text-sec truncate">${escapeHtml(t.artist || 'Unknown Artist')}</div>
+                  <div class="flex items-center gap-1.5 mt-0.5">
+                    <span class="px-1.5 py-0.5 rounded-full text-[9px] font-semibold ${badgeClass}">${escapeHtml(item.badge)}</span>
+                    <span class="text-[10px] text-mut">${escapeHtml(t.source === 'JioSaavn' ? 'Full' : (t.source || 'Audio'))}</span>
+                  </div>
+                </div>
+              </div>
+              ${item.snippet ? `<p class="text-[11px] text-sec italic pl-2 border-l-2 border-[var(--accent)] leading-snug">“${escapeHtml(item.snippet)}”</p>` : ''}
+              <div class="flex items-center gap-1.5 pt-0.5">
+                <button type="button" onclick="playAiTrack(${idx})" class="flex-1 py-1.5 rounded-lg accent-bg text-[11px] font-medium flex items-center justify-center gap-1 hover:opacity-90 transition-opacity">
+                  <i data-lucide="play" class="w-3 h-3 fill-current"></i> Play
+                </button>
+                <button type="button" onclick="playNextAiTrack(${idx})" title="Play Next" class="px-2.5 py-1.5 rounded-lg subtle-bg border border-soft hover:bg-[var(--bg-surface)] text-[11px] font-medium text-sec transition-colors">Next</button>
+                <button type="button" onclick="addAiTrackToQueue(${idx})" title="Add to Queue" class="px-2.5 py-1.5 rounded-lg subtle-bg border border-soft hover:bg-[var(--bg-surface)] text-[11px] font-medium text-sec transition-colors">+ Queue</button>
+              </div>
+            </div>
+          `);
+        });
+        parts.push(`</div>`);
+      }
+
+      box.innerHTML = parts.join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function runSmartAiSearch(rawQuery) {
+      const q = normalizeSearchInput(rawQuery);
+      aiLastQuery = q;
+      if (!q) {
+        if (aiAbortCtrl) { aiAbortCtrl.abort(); aiAbortCtrl = null; }
+        aiLastTracks = [];
+        renderAiEmptyState();
+        return;
+      }
+
+      if (aiAbortCtrl) aiAbortCtrl.abort();
+      const myCtrl = new AbortController();
+      aiAbortCtrl = myCtrl;
+
+      const didYouMean = findDidYouMean(q);
+      const qComp = phoneticCompact(q);
+
+      const scoreAiTrack = (track) => {
+        const titleTri = trigramSimilarity(track.title || '', q);
+        const artistTri = trigramSimilarity(track.artist || '', q);
+        const albumTri = (!PLACEHOLDER_ALBUMS.has(stripDiacritics(normalizeBaseTitle(track.album || ''))))
+          ? trigramSimilarity(track.album || '', q)
+          : 0;
+        const exactSub = phoneticCompact(track.title || '').includes(qComp) && qComp.length >= 3;
+        const sim = Math.max(titleTri, artistTri * 0.9, albumTri * 0.88, exactSub ? 0.92 : 0);
+        const taste = getTasteBoost(track);
+        return { sim, total: sim * 100 + taste + (track.source === 'JioSaavn' ? 6 : 0) };
+      };
+
+      const localMatches = getLocalTrackIndex()
+        .map(t => ({ track: t, ...scoreAiTrack(t) }))
+        .filter(x => x.sim >= 0.34)
+        .sort((a, b) => b.total - a.total)
+        .slice(0, 6)
+        .map(x => ({
+          track: x.track,
+          isLyric: false,
+          badge: `${Math.min(99, Math.round(x.sim * 100))}% match`,
+          snippet: '',
+          total: x.total
+        }));
+
+      const wordCount = q.split(' ').filter(Boolean).length;
+      const shouldCheckLyrics = wordCount >= 2 || q.length >= 6;
+      renderAiResultsHtml(q, {
+        loading: true,
+        lyricLoading: shouldCheckLyrics && localMatches.length > 0,
+        didYouMean,
+        entries: localMatches
+      });
+
+      const resolvedById = new Map();
+      localMatches.forEach(item => { if (item.track?.id) resolvedById.set(item.track.id, item); });
+
+      const saavnPromise = fetchJioSaavnTracks(q, 'Smart AI', 1, 18, myCtrl.signal)
+        .then(res => (res && Array.isArray(res.tracks) ? res.tracks : []))
+        .catch(() => []);
+
+      const lyricsPromise = shouldCheckLyrics
+        ? searchLyricsSmart(q, myCtrl.signal).then(async hits => {
+            if (myCtrl.signal.aborted || !hits.length) return [];
+            const resolved = await Promise.all(hits.map(async h => {
+              const lookup = `${h.trackName} ${h.artistName}`.trim();
+              try {
+                const res = await fetchJioSaavnTracks(lookup, 'Smart AI', 1, 4, myCtrl.signal);
+                const tracks = (res && Array.isArray(res.tracks)) ? res.tracks : [];
+                const best = tracks.sort((a, b) => {
+                  const sa = trigramSimilarity(a.title || '', h.trackName) + trigramSimilarity(a.artist || '', h.artistName);
+                  const sb = trigramSimilarity(b.title || '', h.trackName) + trigramSimilarity(b.artist || '', h.artistName);
+                  return sb - sa;
+                })[0];
+                if (!best) return null;
+                return {
+                  track: best,
+                  isLyric: true,
+                  badge: 'Lyric match',
+                  snippet: h.snippet || '',
+                  total: 120 + (h.score || 0) + getTasteBoost(best)
+                };
+              } catch (e) {
+                return null;
+              }
+            }));
+            return resolved.filter(Boolean);
+          }).catch(() => [])
+        : Promise.resolve([]);
+
+      const [saavnTracks, lyricItems] = await Promise.all([saavnPromise, lyricsPromise]);
+      if (aiAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
+
+      lyricItems.forEach(item => {
+        if (!item.track?.id) return;
+        resolvedById.set(item.track.id, item);
+      });
+
+      saavnTracks.forEach(t => {
+        if (!t || !t.id || resolvedById.has(t.id)) return;
+        const sc = scoreAiTrack(t);
+        resolvedById.set(t.id, {
+          track: t,
+          isLyric: false,
+          badge: sc.sim >= 0.62 ? `${Math.min(99, Math.round(sc.sim * 100))}% match` : 'Fuzzy match',
+          snippet: '',
+          total: sc.total
+        });
+      });
+
+      // Deduplicate cross-variants while preserving Lyric Match badge
+      const sorted = Array.from(resolvedById.values()).sort((a, b) => b.total - a.total);
+      const seenKeys = new Set();
+      const finalEntries = [];
+      for (const item of sorted) {
+        const key = `${phoneticCompact(item.track.title || '')}:${phoneticCompact(getPrimaryArtist(item.track))}`;
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        finalEntries.push(item);
+        if (finalEntries.length >= 10) break;
+      }
+
+      const lyricsNote = lyricItems.length
+        ? `${lyricItems.length} lyric match${lyricItems.length === 1 ? '' : 'es'} resolved to playable audio`
+        : (shouldCheckLyrics ? 'Showing closest phonetic & trigram matches' : '');
+
+      renderAiResultsHtml(q, {
+        loading: false,
+        lyricLoading: false,
+        didYouMean,
+        entries: finalEntries,
+        lyricsNote
+      });
+    }
+
+    document.getElementById('btn-toggle-ai-beta').addEventListener('click', () => toggleAiDrawer());
+    document.getElementById('btn-close-ai').addEventListener('click', () => toggleAiDrawer(false));
+
+    const aiSearchInput = document.getElementById('ai-search-input');
+    const aiClearBtn = document.getElementById('btn-ai-clear');
+    document.getElementById('ai-search-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      runSmartAiSearch(aiSearchInput.value);
+    });
+    aiSearchInput.addEventListener('input', () => {
+      aiClearBtn.classList.toggle('hidden', !aiSearchInput.value);
+    });
+    aiClearBtn.addEventListener('click', () => {
+      aiSearchInput.value = '';
+      aiClearBtn.classList.add('hidden');
+      aiLastQuery = '';
+      aiLastTracks = [];
+      if (aiAbortCtrl) { aiAbortCtrl.abort(); aiAbortCtrl = null; }
+      renderAiEmptyState();
+      aiSearchInput.focus();
+    });
+
+    renderSessionTasteCard();
+    renderAiEmptyState();
 
     renderEqPresetButtons();
     renderSpeedButtons();
