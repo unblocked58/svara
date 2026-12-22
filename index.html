@@ -882,19 +882,19 @@
     // 2. LANGUAGE CATALOG DEFINITIONS (Live iTunes Search Queries)
     // =========================================================================
     const LANGUAGES = [
-      { id: 'all', label: 'World Mix', query: 'chill acoustic', fallbacks: ['lofi chill', 'world music'], color: '#4A7C59' },
-      { id: 'hindi', label: 'Hindi', query: 'hindi', fallbacks: ['bollywood lofi', 'arijit'], color: '#C87A5B' },
-      { id: 'telugu', label: 'Telugu', query: 'telugu', fallbacks: ['tollywood', 'telugu remix'], color: '#5B7C99' },
-      { id: 'tamil', label: 'Tamil', query: 'tamil', fallbacks: ['kollywood', 'ar rahman'], color: '#8C6D53' },
-      { id: 'kannada', label: 'Kannada', query: 'kannada', fallbacks: ['sandalwood', 'bengaluru'], color: '#6E7F5E' },
-      { id: 'malayalam', label: 'Malayalam', query: 'malayalam', fallbacks: ['mollywood', 'kerala'], color: '#5E7C7A' },
-      { id: 'punjabi', label: 'Punjabi', query: 'punjabi', fallbacks: ['diljit', 'ap dhillon'], color: '#B37856' },
-      { id: 'english', label: 'English', query: 'acoustic chill', fallbacks: ['indie folk', 'ambient pop'], color: '#5A6D7E' },
-      { id: 'korean', label: 'Korean (K-Pop)', query: 'kpop', fallbacks: ['korean lofi', 'bts'], color: '#7D6B8E' },
-      { id: 'japanese', label: 'Japanese', query: 'japanese lofi', fallbacks: ['anime piano', 'joe hisaishi'], color: '#8B6F6F' },
-      { id: 'spanish', label: 'Spanish', query: 'spanish acoustic', fallbacks: ['latin chill', 'bachata'], color: '#A37A55' },
-      { id: 'arabic', label: 'Arabic', query: 'arabic', fallbacks: ['oud', 'arabic chill'], color: '#557A73' },
-      { id: 'french', label: 'French', query: 'french acoustic', fallbacks: ['chanson', 'french lofi'], color: '#6A758C' }
+      { id: 'all', label: 'World Mix', query: 'chill acoustic', fallbacks: ['lofi chill', 'world music', 'global hits', 'indie vibes'], color: '#4A7C59' },
+      { id: 'hindi', label: 'Hindi', query: 'hindi', fallbacks: ['bollywood hits', 'bollywood lofi', 'arijit singh', 'shreya ghoshal', 'hindi romantic', 'hindi indie'], color: '#C87A5B' },
+      { id: 'telugu', label: 'Telugu', query: 'telugu', fallbacks: ['tollywood hits', 'telugu melody', 'telugu love songs', 'anirudh telugu', 'devi sri prasad'], color: '#5B7C99' },
+      { id: 'tamil', label: 'Tamil', query: 'tamil', fallbacks: ['kollywood hits', 'ar rahman', 'anirudh tamil', 'tamil melody', 'ilayaraja'], color: '#8C6D53' },
+      { id: 'kannada', label: 'Kannada', query: 'kannada', fallbacks: ['sandalwood hits', 'kannada melody', 'bengaluru', 'sonu nigam kannada', 'kannada romantic'], color: '#6E7F5E' },
+      { id: 'malayalam', label: 'Malayalam', query: 'malayalam', fallbacks: ['mollywood hits', 'malayalam melody', 'kerala', 'malayalam romantic', 'sushin shyam'], color: '#5E7C7A' },
+      { id: 'punjabi', label: 'Punjabi', query: 'punjabi', fallbacks: ['punjabi hits', 'diljit dosanjh', 'ap dhillon', 'punjabi chill', 'punjabi romantic'], color: '#B37856' },
+      { id: 'english', label: 'English', query: 'acoustic chill', fallbacks: ['indie folk', 'ambient pop', 'english pop hits', 'soft rock', 'singer songwriter'], color: '#5A6D7E' },
+      { id: 'korean', label: 'Korean (K-Pop)', query: 'kpop', fallbacks: ['korean lofi', 'bts', 'k drama ost', 'korean indie'], color: '#7D6B8E' },
+      { id: 'japanese', label: 'Japanese', query: 'japanese lofi', fallbacks: ['anime piano', 'joe hisaishi', 'jpop', 'city pop'], color: '#8B6F6F' },
+      { id: 'spanish', label: 'Spanish', query: 'spanish acoustic', fallbacks: ['latin chill', 'bachata', 'spanish hits', 'latin pop'], color: '#A37A55' },
+      { id: 'arabic', label: 'Arabic', query: 'arabic', fallbacks: ['oud', 'arabic chill', 'arabic pop', 'levantine'], color: '#557A73' },
+      { id: 'french', label: 'French', query: 'french acoustic', fallbacks: ['chanson', 'french lofi', 'french pop', 'paris cafe'], color: '#6A758C' }
     ];
 
     // =========================================================================
@@ -1782,6 +1782,9 @@
 
     async function fetchJioSaavnTracks(query, languageLabel = 'Global', page = 1, limit = 40) {
       const primary = await fetchJioSaavnSinglePage(query, languageLabel, page, limit);
+      if (page > 1 && primary.tracks.length === 0) {
+        return fetchJioSaavnSinglePage(query, languageLabel, 1, limit);
+      }
       if (page === 1 && primary.tracks.length < 5) {
         const cleaned = cleanMusicQuery(query);
         if (cleaned && cleaned.toLowerCase() !== String(query).trim().toLowerCase()) {
@@ -1958,20 +1961,44 @@
       return arr;
     }
 
+    const AMBIENT_SHUFFLED = shuffleArray(AMBIENT_TRACKS);
+
+    function getRecentShownMap() {
+      const data = loadStorage('svara_recent_shown_by_lang', {});
+      return (data && typeof data === 'object' && !Array.isArray(data)) ? data : {};
+    }
+
+    function shuffleFreshTracks(tracks, langId = '') {
+      const unique = dedupeTracks(tracks);
+      if (!langId || unique.length === 0) return shuffleArray(unique);
+      const recentMap = getRecentShownMap();
+      const recentIds = new Set(Array.isArray(recentMap[langId]) ? recentMap[langId] : []);
+      const unseen = unique.filter(t => t && t.id && !recentIds.has(t.id));
+      const seen = unique.filter(t => !t || !t.id || recentIds.has(t.id));
+      const ordered = [...shuffleArray(unseen), ...shuffleArray(seen)];
+      const newRecent = ordered.slice(0, 30).map(t => t.id).filter(Boolean);
+      const merged = Array.from(new Set([...newRecent, ...(Array.isArray(recentMap[langId]) ? recentMap[langId] : [])])).slice(0, 60);
+      recentMap[langId] = merged;
+      saveStorage('svara_recent_shown_by_lang', recentMap);
+      return ordered;
+    }
+
     function pickFreshLanguageSeed(langObj) {
       const pool = Array.from(new Set([langObj.query, ...(langObj.fallbacks || [])].filter(Boolean)));
-      const lastSeed = loadStorage('svara_last_home_seed', '');
+      const seedMap = loadStorage('svara_last_seeds_by_lang', {});
+      const safeMap = (seedMap && typeof seedMap === 'object' && !Array.isArray(seedMap)) ? seedMap : {};
+      const recentSeeds = Array.isArray(safeMap[langObj.id]) ? safeMap[langObj.id] : [];
       let query = pool[0] || 'hindi';
       let page = 1;
-      for (let attempt = 0; attempt < 6; attempt++) {
+      let pickedSeed = `${langObj.id}:${query}:${page}`;
+      for (let attempt = 0; attempt < 12; attempt++) {
         query = pool[Math.floor(Math.random() * pool.length)] || langObj.query;
-        page = 1 + Math.floor(Math.random() * 4);
-        const seed = `${langObj.id}:${query}:${page}`;
-        if (seed !== lastSeed) {
-          saveStorage('svara_last_home_seed', seed);
-          break;
-        }
+        page = 1 + Math.floor(Math.random() * 5);
+        pickedSeed = `${langObj.id}:${query}:${page}`;
+        if (!recentSeeds.includes(pickedSeed)) break;
       }
+      safeMap[langObj.id] = [pickedSeed, ...recentSeeds.filter(s => s !== pickedSeed)].slice(0, 6);
+      saveStorage('svara_last_seeds_by_lang', safeMap);
       return { query, page };
     }
 
@@ -1979,7 +2006,7 @@
       const pool = LANGUAGES.slice(1); // all real languages (excludes 'all')
       const lastKey = loadStorage('svara_last_mix_langs', '');
       let picked = shuffleArray(pool).slice(0, count);
-      for (let attempt = 0; attempt < 6; attempt++) {
+      for (let attempt = 0; attempt < 8; attempt++) {
         picked = shuffleArray(pool).slice(0, count);
         const key = picked.map(l => l.id).sort().join(',');
         if (key !== lastKey) {
@@ -2018,7 +2045,7 @@
       }
       const settled = await Promise.allSettled(jobs);
       const allTracks = settled.flatMap(r => r.status === 'fulfilled' && Array.isArray(r.value) ? r.value : []);
-      const jumbled = shuffleArray(dedupeTracks(allTracks));
+      const jumbled = shuffleFreshTracks(allTracks, 'all');
       const leadLang = picked[0];
       return {
         tracks: jumbled,
@@ -2033,6 +2060,8 @@
       const qSingle = Array.isArray(query) ? query[0] : query;
       const saavnPage = options.page || 1;
       const shouldShuffle = !!options.shuffle;
+      const langId = options.langId || '';
+      const finalize = (list) => shouldShuffle ? shuffleFreshTracks(list, langId) : dedupeTracks(list);
       if (extractYouTubeId(qSingle)) {
         const tracks = await fetchTracksFromYouTube(qSingle, languageLabel);
         return { tracks: dedupeTracks(tracks), hasMore: false, page: 1, total: tracks.length };
@@ -2044,40 +2073,33 @@
           fetchPreviewsFromItunes(qSingle, languageLabel),
           fetchTracksFromYouTube(qSingle, languageLabel)
         ]);
-        const saavnData = saavnRes.status === 'fulfilled' ? saavnRes.value : { tracks: [], hasMore: false, total: 0 };
+        const saavnData = saavnRes.status === 'fulfilled' ? saavnRes.value : { tracks: [], hasMore: false, page: saavnPage, total: 0 };
         const audTracks = audiusRes.status === 'fulfilled' ? audiusRes.value : [];
         const itunesTracks = itunesRes.status === 'fulfilled' ? itunesRes.value.slice(0, 10) : [];
         const ytTracks = ytRes.status === 'fulfilled' ? ytRes.value : [];
-        let combined = shouldShuffle
-          ? shuffleArray(dedupeTracks([...saavnData.tracks, ...audTracks, ...itunesTracks, ...ytTracks]))
-          : dedupeTracks([...saavnData.tracks, ...audTracks, ...itunesTracks, ...ytTracks]);
+        const combined = finalize([...saavnData.tracks, ...audTracks, ...itunesTracks, ...ytTracks]);
         if (combined.length === 0 && ytRes.status === 'rejected') {
           throw ytRes.reason;
         }
-        return { tracks: combined, hasMore: saavnData.hasMore, page: saavnPage, total: saavnData.total, query: qSingle };
+        return { tracks: combined, hasMore: saavnData.hasMore, page: saavnData.page || saavnPage, total: saavnData.total, query: qSingle };
       }
       if (state.catalogMode === 'jiosaavn') {
         const res = await fetchJioSaavnTracks(qSingle, languageLabel, saavnPage, 40);
-        if (shouldShuffle) res.tracks = shuffleArray(res.tracks);
-        return { ...res, query: qSingle };
+        return { ...res, tracks: finalize(res.tracks), query: qSingle };
       }
       if (state.catalogMode === 'radio') {
-        let tracks = dedupeTracks(await fetchRadioStations(qSingle, languageLabel));
-        if (shouldShuffle) tracks = shuffleArray(tracks);
+        const tracks = finalize(await fetchRadioStations(qSingle, languageLabel));
         return { tracks, hasMore: false, page: 1, total: tracks.length, query: qSingle };
       }
       if (state.catalogMode === 'youtube') {
-        let tracks = dedupeTracks(await fetchTracksFromYouTube(query, languageLabel));
-        if (shouldShuffle) tracks = shuffleArray(tracks);
+        const tracks = finalize(await fetchTracksFromYouTube(query, languageLabel));
         return { tracks, hasMore: false, page: 1, total: tracks.length, query: qSingle };
       }
       if (state.catalogMode === 'full') {
-        let tracks = dedupeTracks(await fetchFullTracksFromAudius(query, languageLabel));
-        if (shouldShuffle) tracks = shuffleArray(tracks);
+        const tracks = finalize(await fetchFullTracksFromAudius(query, languageLabel));
         return { tracks, hasMore: false, page: 1, total: tracks.length, query: qSingle };
       }
-      let tracks = dedupeTracks(await fetchPreviewsFromItunes(qSingle, languageLabel));
-      if (shouldShuffle) tracks = shuffleArray(tracks);
+      const tracks = finalize(await fetchPreviewsFromItunes(qSingle, languageLabel));
       return { tracks, hasMore: false, page: 1, total: tracks.length, query: qSingle };
     }
 
@@ -2087,7 +2109,7 @@
       if (state.view === 'search' && state.searchQuery) {
         runSearch(state.searchQuery);
       } else {
-        loadLanguageTracks(state.selectedLanguage, { fresh: state.view === 'home' });
+        loadLanguageTracks(state.selectedLanguage, { fresh: state.view === 'home' || state.view === 'languages' });
       }
     };
 
@@ -2096,13 +2118,14 @@
     };
 
     async function loadLanguageTracks(langId, options = {}) {
-      const fresh = !!options.fresh;
       state.selectedLanguage = langId;
       const cacheKey = `${state.catalogMode}:${langId}`;
-      if (!fresh && state.languageTracks[cacheKey]) {
+      const forceFresh = !!options.fresh;
+      if (!forceFresh && state.languageTracks[cacheKey]) {
         renderCurrentView();
         return;
       }
+      // Every uncached load (first open in a session) and every manual Refresh fetches fresh shuffled songs
       const langObj = LANGUAGES.find(l => l.id === langId) || LANGUAGES[0];
       state.isLoading = true;
       state.apiError = null;
@@ -2111,15 +2134,15 @@
       try {
         let result;
         let seed;
-        if (langId === 'all' && fresh) {
+        if (langId === 'all') {
           seed = { query: langObj.query, page: 1 };
           result = await fetchJumbledWorldMix();
         } else {
-          seed = fresh ? pickFreshLanguageSeed(langObj) : { query: langObj.query, page: 1 };
+          seed = pickFreshLanguageSeed(langObj);
           const qInput = state.catalogMode === 'full'
-            ? (fresh ? [seed.query, langObj.query, ...(langObj.fallbacks || [])] : [langObj.query, ...(langObj.fallbacks || [])])
+            ? shuffleArray([seed.query, langObj.query, ...(langObj.fallbacks || [])])
             : seed.query;
-          result = await fetchTracksFromAPI(qInput, langObj.label, { page: seed.page, shuffle: fresh });
+          result = await fetchTracksFromAPI(qInput, langObj.label, { page: seed.page, shuffle: true, langId });
         }
         state.languageTracks[cacheKey] = result.tracks;
         state.languageMeta[cacheKey] = {
@@ -2491,7 +2514,7 @@
               <h1 class="text-2xl md:text-3xl font-semibold tracking-tight">${greeting}. Take a breath and listen.</h1>
               <p class="text-sm opacity-90 mt-1 max-w-xl">Explore music across every language or drift into endless built-in ambient soundscapes.</p>
               <div class="flex flex-wrap gap-2.5 mt-4">
-                <button onclick="playTrackList(AMBIENT_TRACKS, 0)" class="px-4 py-2 rounded-full accent-bg text-sm font-medium flex items-center gap-2 shadow-sm">
+                <button onclick="playTrackList(AMBIENT_SHUFFLED, 0)" class="px-4 py-2 rounded-full accent-bg text-sm font-medium flex items-center gap-2 shadow-sm">
                   <i data-lucide="play" class="w-4 h-4"></i> Play Calm Soundscapes
                 </button>
                 <button onclick="openLanguage('hindi')" class="px-4 py-2 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md text-sm font-medium transition-colors">
@@ -2510,8 +2533,8 @@
               </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              ${AMBIENT_TRACKS.map((t, i) => `
-                <div onclick="playTrackList(AMBIENT_TRACKS, ${i})" class="group surface border border-soft rounded-2xl p-3.5 hover:shadow-md transition-all cursor-pointer space-y-3">
+              ${AMBIENT_SHUFFLED.map((t, i) => `
+                <div onclick="playTrackList(AMBIENT_SHUFFLED, ${i})" class="group surface border border-soft rounded-2xl p-3.5 hover:shadow-md transition-all cursor-pointer space-y-3">
                   <div class="relative aspect-square rounded-xl overflow-hidden subtle-bg">
                     <img src="${t.art}" alt="${escapeHtml(t.title)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                     <div class="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full accent-bg flex items-center justify-center shadow-md opacity-95 group-hover:scale-105 transition-transform">
@@ -2597,7 +2620,7 @@
             ${state.searchQuery ? renderTrackRows(state.searchResults, 'searchResults') : `
               <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 pt-2">
                 ${LANGUAGES.slice(1, 9).map(l => `
-                  <button onclick="document.getElementById('global-search-input').value='${escapeHtml(l.label)}'; runSearch('${escapeHtml(l.query)}')" class="p-4 rounded-2xl surface border border-soft hover:bg-[var(--bg-hover)] text-left transition-colors">
+                  <button onclick="openLanguage('${l.id}')" class="p-4 rounded-2xl surface border border-soft hover:bg-[var(--bg-hover)] text-left transition-colors">
                     <span class="inline-block w-2.5 h-2.5 rounded-full mb-2" style="background:${l.color}"></span>
                     <div class="font-semibold text-sm">${escapeHtml(l.label)}</div>
                     <div class="text-xs text-mut mt-0.5">Tap to explore</div>
@@ -2633,7 +2656,12 @@
                   <h2 class="text-lg font-semibold">${escapeHtml(activeLang.label)} Selection</h2>
                   ${renderCatalogTabs()}
                 </div>
-                ${tracks.length ? `<button onclick="playTrackList(state.languageTracks['${langKey}'], 0)" class="px-3.5 py-1.5 rounded-full accent-bg text-xs font-medium">Play All</button>` : ''}
+                <div class="flex items-center gap-2">
+                  <button onclick="refreshHomeTracks()" title="Load fresh shuffled songs" class="px-3 py-1.5 rounded-full surface border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec flex items-center gap-1 transition-colors">
+                    <i data-lucide="refresh-cw" class="w-3 h-3"></i> Shuffle Fresh
+                  </button>
+                  ${tracks.length ? `<button onclick="playTrackList(state.languageTracks['${langKey}'], 0)" class="px-3.5 py-1.5 rounded-full accent-bg text-xs font-medium">Play All</button>` : ''}
+                </div>
               </div>
               ${state.apiError ? `<div class="p-3 rounded-xl bg-[var(--warm-soft)] text-[var(--warm)] text-xs">${escapeHtml(state.apiError)}</div>` : ''}
               ${renderTrackRows(tracks, 'langView')}
@@ -3023,6 +3051,7 @@
     applyTheme();
     updateNavActive();
     renderSidebarPlaylists();
+    state.queue = [...AMBIENT_SHUFFLED];
     updatePlayerUI();
     renderQueue();
 
