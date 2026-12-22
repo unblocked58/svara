@@ -559,7 +559,7 @@
         <button id="btn-mute" title="Mute (M)" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec transition-colors">
           <i id="volume-icon" data-lucide="volume-2" class="w-4 h-4"></i>
         </button>
-        <input id="volume-slider" type="range" min="0" max="100" value="75" class="calm-range w-20 lg:w-24" aria-label="Volume" />
+        <input id="volume-slider" type="range" min="0" max="100" value="65" class="calm-range w-20 lg:w-24" aria-label="Volume" />
       </div>
 
     </div>
@@ -584,11 +584,11 @@
         </div>
         <div class="flex items-center justify-between py-1.5 border-b border-soft">
           <span class="text-sec">Previous / Next Track</span>
-          <div class="flex gap-1"><kbd class="px-2 py-0.5 rounded subtle-bg border border-soft text-xs font-mono">J</kbd><kbd class="px-2 py-0.5 rounded subtle-bg border border-soft text-xs font-mono">K</kbd></div>
+          <div class="flex gap-1"><kbd class="px-2 py-0.5 rounded subtle-bg border border-soft text-xs font-mono">J</kbd><kbd class="px-2 py-0.5 rounded subtle-bg border border-soft text-xs font-mono">Shift+N</kbd></div>
         </div>
         <div class="flex items-center justify-between py-1.5 border-b border-soft">
           <span class="text-sec">Focus Global Search</span>
-          <kbd class="px-2 py-0.5 rounded subtle-bg border border-soft text-xs font-mono">/</kbd>
+          <div class="flex gap-1"><kbd class="px-2 py-0.5 rounded subtle-bg border border-soft text-xs font-mono">/</kbd><kbd class="px-2 py-0.5 rounded subtle-bg border border-soft text-xs font-mono">Ctrl+K</kbd></div>
         </div>
         <div class="flex items-center justify-between py-1.5 border-b border-soft">
           <span class="text-sec">Like Current Song</span>
@@ -991,6 +991,7 @@
       view: 'home', // 'home' | 'search' | 'languages' | 'library' | 'playlist'
       activePlaylistId: null,
       selectedLanguage: 'all',
+      myMixLangs: (() => { const saved = loadStorage('svara_my_mix_langs', []); return Array.isArray(saved) ? saved.filter(id => id && id !== 'all').slice(0, 4) : []; })(),
       activeQuickPick: null,
       catalogMode: 'all', // 'all' | 'jiosaavn' | 'radio' | 'full' (Audius) | 'youtube'
       youtubeApiKey: DEFAULT_YT_KEY || '',
@@ -1015,7 +1016,7 @@
       isPlaying: false,
       isShuffle: false,
       repeatMode: 'all', // 'none' | 'all' | 'one'
-      volume: loadStorage('svara_volume', 75),
+      volume: loadStorage('svara_volume', 65),
       isMuted: false,
       likedTracks: loadStorage('svara_likes', []),
       recentTracks: loadStorage('svara_recent', []),
@@ -1045,6 +1046,9 @@
     let ytApiRequested = false;
     let ytTimerInterval = null;
     let ytFallbackTimer = null;
+    let ytStallTimer = null;
+    let ytFallbackInProgress = false;
+    let ytFallbackAttemptedIds = new Set();
     let pendingYtVideoId = null;
     let ytConsecutiveErrors = 0;
 
@@ -1115,6 +1119,7 @@
                 ytConsecutiveErrors = 0;
                 handleTrackEnded();
               } else if (ev.data === YT.PlayerState.PLAYING) {
+                if (ytStallTimer) { clearTimeout(ytStallTimer); ytStallTimer = null; }
                 ytConsecutiveErrors = 0;
                 setYtMiniStatus('', null);
                 state.isPlaying = true;
@@ -1130,20 +1135,11 @@
             onError: (ev) => {
               const curr = getCurrentTrack();
               if (!curr || !curr.isYouTube) return;
-              ytConsecutiveErrors += 1;
               const code = ev && ev.data;
               const reason = (code === 101 || code === 150)
                 ? 'Uploader disabled embedding for this video.'
-                : 'YouTube video unavailable or blocked in this browser.';
-              setYtMiniStatus(reason, curr);
-              if (ytConsecutiveErrors < 2 && state.queue.length > 1) {
-                showToast(`${reason} Trying next track...`);
-                setTimeout(playNext, 1400);
-              } else {
-                state.isPlaying = false;
-                updatePlayerUI();
-                showToast('YouTube playback blocked — use "Try JioSaavn" or open on YouTube');
-              }
+                : 'YouTube unavailable or blocked on this network.';
+              fallbackYouTubeToPlayable(curr, reason);
             }
           }
         });
@@ -1186,9 +1182,61 @@
       }
     }
 
+    async function fallbackYouTubeToPlayable(ytTrack, reason = 'YouTube blocked on this network') {
+      if (ytStallTimer) { clearTimeout(ytStallTimer); ytStallTimer = null; }
+      if (!ytTrack || !ytTrack.isYouTube || !state.isPlaying) return;
+      if (ytFallbackInProgress || ytFallbackAttemptedIds.has(ytTrack.id)) return;
+      ytFallbackInProgress = true;
+      ytFallbackAttemptedIds.add(ytTrack.id);
+      const myGen = playbackGen;
+      const cleanQ = cleanMusicQuery(ytTrack.title) || formatDisplayTitle(ytTrack.title);
+      try {
+        let match = null;
+        if (cleanQ && cleanQ.length >= 2) {
+          const saavnRes = await fetchJioSaavnTracks(cleanQ, ytTrack.language || 'Global', 1, 10);
+          if (myGen !== playbackGen || !state.isPlaying) return;
+          const rankedSaavn = rankSearchResults(saavnRes.tracks.filter(t => !t.isYouTube && t.previewUrl), cleanQ);
+          match = rankedSaavn[0] || null;
+          if (!match) {
+            const audList = await queryAudiusSingle(cleanQ, ytTrack.language || 'Global');
+            if (myGen !== playbackGen || !state.isPlaying) return;
+            const rankedAud = rankSearchResults(audList.filter(t => !t.isYouTube && t.previewUrl), cleanQ);
+            match = rankedAud[0] || null;
+          }
+        }
+        if (myGen !== playbackGen || !state.isPlaying) return;
+        const curr = getCurrentTrack();
+        if (!curr || curr.id !== ytTrack.id) return;
+        if (match) {
+          state.queue[state.currentIndex] = match;
+          ytConsecutiveErrors = 0;
+          showToast(`Playing direct audio: ${formatDisplayTitle(match.title)}`);
+          playTrackAt(state.currentIndex);
+          return;
+        }
+      } catch (e) {} finally {
+        ytFallbackInProgress = false;
+      }
+
+      if (myGen !== playbackGen || !state.isPlaying) return;
+      ytConsecutiveErrors += 1;
+      setYtMiniStatus(reason, ytTrack);
+      if (ytConsecutiveErrors < 3 && state.queue.length > 1) {
+        showToast(`${reason} — trying next track`);
+        setTimeout(() => {
+          if (myGen === playbackGen && state.isPlaying && getCurrentTrack()?.id === ytTrack.id) playNext();
+        }, 1200);
+      } else {
+        state.isPlaying = false;
+        updatePlayerUI();
+        showToast('YouTube blocked — try Full Songs or Live Radio');
+      }
+    }
+
     function stopYouTube() {
       pendingYtVideoId = null;
       if (ytFallbackTimer) { clearTimeout(ytFallbackTimer); ytFallbackTimer = null; }
+      if (ytStallTimer) { clearTimeout(ytStallTimer); ytStallTimer = null; }
       if (ytTimerInterval) { clearInterval(ytTimerInterval); ytTimerInterval = null; }
       if (ytReady && ytPlayer && typeof ytPlayer.stopVideo === 'function') {
         try { ytPlayer.stopVideo(); } catch (e) {}
@@ -1203,7 +1251,22 @@
     function startYouTube(videoId) {
       document.getElementById('yt-mini-container').classList.remove('hidden');
       document.getElementById('yt-player-wrap').classList.remove('hidden');
+      const ytTrack = getCurrentTrack();
+      const myGen = playbackGen;
       ensureYouTubeApiLoaded(videoId);
+      if (ytStallTimer) clearTimeout(ytStallTimer);
+      ytStallTimer = setTimeout(() => {
+        ytStallTimer = null;
+        if (myGen !== playbackGen || !state.isPlaying) return;
+        const curr = getCurrentTrack();
+        if (!curr || !curr.isYouTube || (ytTrack && curr.id !== ytTrack.id)) return;
+        // If YT API never became ready OR player never entered PLAYING/BUFFERING state, fall back silently
+        let ytState = -1;
+        try { if (ytReady && ytPlayer && typeof ytPlayer.getPlayerState === 'function') ytState = ytPlayer.getPlayerState(); } catch (e) {}
+        if (!ytReady || (ytState !== YT.PlayerState.PLAYING && ytState !== YT.PlayerState.BUFFERING)) {
+          fallbackYouTubeToPlayable(curr, 'YouTube stalled or blocked');
+        }
+      }, 10000);
       if (ytTimerInterval) clearInterval(ytTimerInterval);
       ytTimerInterval = setInterval(() => {
         if (!ytReady || !ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return;
@@ -1972,6 +2035,68 @@
       return parts.reduce((acc, n) => acc * 60 + n, 0);
     }
 
+    function phoneticNormalize(str = '') {
+      const base = String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      return normalizeBaseTitle(base)
+        .replace(/ph/g, 'f')
+        .replace(/sh/g, 's')
+        .replace(/bh/g, 'b')
+        .replace(/dh/g, 'd')
+        .replace(/kh/g, 'k')
+        .replace(/gh/g, 'g')
+        .replace(/th/g, 't')
+        .replace(/w/g, 'v')
+        .replace(/(.)\1+/g, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function phoneticCompact(str = '') {
+      return phoneticNormalize(str).replace(/\s+/g, '');
+    }
+
+    function editDistance(a, b, maxDist = 2) {
+      if (a === b) return 0;
+      const la = a.length, lb = b.length;
+      if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+      let prev = new Array(lb + 1);
+      let curr = new Array(lb + 1);
+      for (let j = 0; j <= lb; j++) prev[j] = j;
+      for (let i = 1; i <= la; i++) {
+        curr[0] = i;
+        let rowMin = curr[0];
+        const ca = a.charCodeAt(i - 1);
+        for (let j = 1; j <= lb; j++) {
+          const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+          const v = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+          curr[j] = v;
+          if (v < rowMin) rowMin = v;
+        }
+        if (rowMin > maxDist) return maxDist + 1;
+        const tmp = prev; prev = curr; curr = tmp;
+      }
+      return prev[lb];
+    }
+
+    function tokenMatchesFuzzy(hayWord, tok) {
+      if (!hayWord || !tok) return false;
+      if (hayWord === tok) return true;
+      if (tok.length >= 3 && hayWord.startsWith(tok)) return true;
+      const maxDist = tok.length >= 7 ? 2 : (tok.length >= 4 ? 1 : 0);
+      if (maxDist === 0) return false;
+      if (tok.length >= 7 && hayWord.length < 5) return false;
+      if (tok.length >= 4 && hayWord.length < 3) return false;
+      return editDistance(hayWord, tok, maxDist) <= maxDist;
+    }
+
+    function getTrackSourcePriority(track) {
+      if (!track) return 0;
+      if (track.source === 'JioSaavn') return 3;
+      if (track.source === 'Audius' || track.source === 'Radio') return 2;
+      if (!track.isYouTube && track.previewUrl) return 2;
+      return 1;
+    }
+
     function dedupeTracks(tracks) {
       if (!Array.isArray(tracks)) return [];
       const result = [];
@@ -1983,7 +2108,7 @@
         if (track.id && seenIds.has(track.id)) continue;
 
         const rawTitle = decodeHtmlEntities(track.title || track.name || '');
-        const key = normalizeBaseTitle(rawTitle);
+        const key = phoneticCompact(rawTitle);
         const dur = toSeconds(
           track.durationSec !== undefined ? track.durationSec : track.duration
         );
@@ -1991,25 +2116,39 @@
         const isSingleTag =
           /[\(\[]\s*from\s+/i.test(rawTitle) || /\s*-\s*from\s+/i.test(rawTitle);
         const src = track.source || (track.isYouTube ? 'YouTube' : 'Other');
-        const primaryArtist = normalizeBaseTitle(String(track.artist || '').split(/,|&/)[0] || '');
+        const prio = getTrackSourcePriority(track);
+        const primaryArtistRaw = String(track.artist || '').split(/,|&/)[0] || '';
+        const primaryArtist = phoneticCompact(primaryArtistRaw);
 
         const bucket = byTitle.get(key) || [];
         const matchIdx = key
           ? bucket.findIndex(item => {
               if (isRadio || item.isRadio) return isRadio && item.isRadio;
-              // Never collapse tracks from different sources (e.g. JioSaavn vs YouTube)
-              if (item.src !== src) return false;
-              // Keep different artists' covers/versions even with matching title & length
+              const artistSame = primaryArtist && item.primaryArtist && primaryArtist === item.primaryArtist;
+              // Cross-source dedupe: collapse matching phonetic title + primary artist (keeping direct playable audio on top)
+              if (item.src !== src) {
+                if (artistSame) return true;
+                // Also handle generic YouTube channel names when duration closely matches
+                const oneIsYt = src === 'YouTube' || item.src === 'YouTube';
+                if (oneIsYt && key.length >= 4 && dur > 0 && item.dur > 0 && Math.abs(dur - item.dur) <= 4) {
+                  return true;
+                }
+                return false;
+              }
+              // Same source: keep distinct artists' covers/versions separate
               if (primaryArtist && item.primaryArtist && primaryArtist !== item.primaryArtist) return false;
-              return dur > 0 && item.dur > 0 && Math.abs(item.dur - dur) <= 2;
+              return dur > 0 && item.dur > 0 && Math.abs(dur - item.dur) <= 3;
             })
           : -1;
 
         if (matchIdx !== -1) {
           const existing = bucket[matchIdx];
-          if (existing.isSingleTag && !isSingleTag) {
+          const shouldReplace =
+            (prio > existing.prio) ||
+            (prio === existing.prio && existing.isSingleTag && !isSingleTag);
+          if (shouldReplace) {
             result[existing.index] = track;
-            bucket[matchIdx] = { index: existing.index, dur, isSingleTag, isRadio, src, primaryArtist };
+            bucket[matchIdx] = { index: existing.index, dur, isSingleTag, isRadio, src, prio, primaryArtist };
           }
           if (track.id) seenIds.add(track.id);
           continue;
@@ -2019,7 +2158,7 @@
         const index = result.length;
         result.push(track);
         if (key) {
-          bucket.push({ index, dur, isSingleTag, isRadio, src, primaryArtist });
+          bucket.push({ index, dur, isSingleTag, isRadio, src, prio, primaryArtist });
           byTitle.set(key, bucket);
         }
       }
@@ -2027,6 +2166,9 @@
       return result;
     }
 
+    window.phoneticNormalize = phoneticNormalize;
+    window.phoneticCompact = phoneticCompact;
+    window.editDistance = editDistance;
     window.normalizeBaseTitle = normalizeBaseTitle;
     window.toSeconds = toSeconds;
     window.dedupeTracks = dedupeTracks;
@@ -2340,6 +2482,107 @@
       return picked;
     }
 
+    async function fetchJumbledCustomMix(langIds) {
+      const chosen = (Array.isArray(langIds) ? langIds : [])
+        .map(id => LANGUAGES.find(l => l.id === id))
+        .filter(l => l && l.id !== 'all')
+        .slice(0, 4);
+      if (!chosen.length) return fetchJumbledWorldMix();
+      const jobs = [];
+      for (const lang of chosen) {
+        const seed = pickFreshLanguageSeed(lang);
+        if (state.catalogMode === 'radio') {
+          jobs.push(fetchRadioStations(seed.query, lang.label));
+        } else if (state.catalogMode === 'youtube') {
+          jobs.push(fetchTracksFromYouTube(seed.query, lang.label));
+        } else if (state.catalogMode === 'full') {
+          jobs.push(queryAudiusSingle(seed.query, lang.label));
+        } else {
+          jobs.push(fetchJioSaavnTracks(seed.query, lang.label, seed.page, 18).then(r => r.tracks));
+        }
+      }
+      if (state.catalogMode === 'all' && chosen[0]) {
+        const leadSeed = pickFreshLanguageSeed(chosen[0]);
+        jobs.push(queryAudiusSingle(leadSeed.query, chosen[0].label));
+      }
+      const settled = await Promise.allSettled(jobs);
+      const allTracks = settled.flatMap(r => r.status === 'fulfilled' && Array.isArray(r.value) ? r.value : []);
+      const mixKey = `mymix:${chosen.map(l => l.id).sort().join(',')}`;
+      const jumbled = shuffleFreshTracks(allTracks, mixKey);
+      return {
+        tracks: jumbled,
+        hasMore: false,
+        page: 1,
+        total: jumbled.length,
+        query: chosen[0].query
+      };
+    }
+
+    function getMyMixLabel() {
+      const names = (state.myMixLangs || [])
+        .map(id => (LANGUAGES.find(l => l.id === id) || {}).label)
+        .filter(Boolean);
+      if (!names.length) return 'My Mix';
+      return names.map(n => n.split(' ')[0]).join(' + ');
+    }
+
+    window.openMyMixModal = function() {
+      const modal = document.getElementById('playlist-modal');
+      document.getElementById('pl-modal-title').textContent = 'Build My Mix (2–4 languages)';
+      window._draftMyMix = new Set((state.myMixLangs || []).filter(id => id !== 'all').slice(0, 4));
+      renderMyMixModalBody();
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    function renderMyMixModalBody() {
+      const body = document.getElementById('pl-modal-body');
+      const count = window._draftMyMix.size;
+      const options = LANGUAGES.slice(1);
+      body.innerHTML = `
+        <p class="text-xs text-sec">Pick 2 to 4 languages to blend into one freshly shuffled feed.</p>
+        <div class="flex flex-wrap gap-2 py-1">
+          ${options.map(l => {
+            const active = window._draftMyMix.has(l.id);
+            return `<button type="button" onclick="toggleMyMixDraft('${l.id}')" class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${active ? 'accent-bg border-transparent' : 'subtle-bg border-soft text-sec hover:bg-[var(--bg-hover)]'}">${escapeHtml(l.label)}</button>`;
+          }).join('')}
+        </div>
+        <div class="flex items-center justify-between pt-2">
+          <span class="text-[11px] text-mut">${count}/4 selected${count < 2 ? ' (pick at least 2)' : ''}</span>
+          <div class="flex gap-2">
+            <button type="button" onclick="closePlaylistModal()" class="px-3.5 py-2 rounded-xl subtle-bg text-xs font-medium text-sec">Cancel</button>
+            <button type="button" onclick="saveAndLoadMyMix()" ${count < 2 ? 'disabled' : ''} class="px-4 py-2 rounded-xl accent-bg text-xs font-medium disabled:opacity-40">Blend Mix</button>
+          </div>
+        </div>
+      `;
+    }
+
+    window.toggleMyMixDraft = function(langId) {
+      if (!window._draftMyMix) window._draftMyMix = new Set();
+      if (window._draftMyMix.has(langId)) {
+        window._draftMyMix.delete(langId);
+      } else if (window._draftMyMix.size < 4) {
+        window._draftMyMix.add(langId);
+      } else {
+        showToast('Pick up to 4 languages for My Mix');
+        return;
+      }
+      renderMyMixModalBody();
+    };
+
+    window.saveAndLoadMyMix = function() {
+      const picked = Array.from(window._draftMyMix || []).slice(0, 4);
+      if (picked.length < 2) {
+        showToast('Pick at least 2 languages');
+        return;
+      }
+      state.myMixLangs = picked;
+      saveStorage('svara_my_mix_langs', picked);
+      closePlaylistModal();
+      loadLanguageTracks('mymix', { fresh: true });
+      showToast(`Blended ${getMyMixLabel()}`);
+    };
+
     async function fetchJumbledWorldMix() {
       const picked = pickRandomMixLanguages(3);
       const jobs = [];
@@ -2378,43 +2621,63 @@
 
     const SEARCH_VARIANT_TERMS = ['remix', 'slowed', 'reverb', '8d', 'ringtone', 'status', 'mashup', 'cover', 'karaoke', 'sped up', 'nightcore', 'jukebox', 'nonstop', 'instrumental', 'lo fi flip'];
 
+    const PLACEHOLDER_ALBUMS = new Set(['single', 'untitled', 'youtube music', 'live radio', 'full track']);
+
     function rankSearchResults(tracks, query) {
       const unique = dedupeTracks(tracks);
-      const qNorm = stripDiacritics(normalizeBaseTitle(query));
+      const qRawNorm = stripDiacritics(normalizeBaseTitle(query));
+      const qNorm = phoneticNormalize(query);
+      const qCompact = qNorm.replace(/\s+/g, '');
       if (!qNorm) return unique;
       const tokens = qNorm.split(' ').filter(Boolean);
-      const activeVariantTerms = SEARCH_VARIANT_TERMS.filter(term => !qNorm.includes(term));
+      const activeVariantTerms = SEARCH_VARIANT_TERMS.filter(term => !qRawNorm.includes(term));
 
-      const wordMatches = (hayWords, tok) => hayWords.some(w => w === tok || (tok.length >= 3 && w.startsWith(tok)));
+      const wordMatches = (hayWords, tok) => hayWords.some(w => tokenMatchesFuzzy(w, tok));
 
       const scoreTrack = (t) => {
-        const title = stripDiacritics(normalizeBaseTitle(t.title || ''));
-        const artist = stripDiacritics(normalizeBaseTitle(t.artist || ''));
-        const album = stripDiacritics(normalizeBaseTitle(t.album || ''));
+        const titleRaw = stripDiacritics(normalizeBaseTitle(t.title || ''));
+        const title = phoneticNormalize(t.title || '');
+        const titleCompact = title.replace(/\s+/g, '');
+        const artist = phoneticNormalize(t.artist || '');
+        const artistCompact = artist.replace(/\s+/g, '');
+        const albumRaw = stripDiacritics(normalizeBaseTitle(t.album || ''));
+        const album = (!albumRaw || PLACEHOLDER_ALBUMS.has(albumRaw)) ? '' : phoneticNormalize(t.album || '');
+        const albumCompact = album.replace(/\s+/g, '');
+
         const titleWords = title.split(' ').filter(Boolean);
-        const combinedWords = `${title} ${artist}`.split(' ').filter(Boolean);
+        const artistWords = artist.split(' ').filter(Boolean);
+        const albumWords = album ? album.split(' ').filter(Boolean) : [];
+        const combinedWords = [...titleWords, ...artistWords, ...albumWords];
         let score = 0;
 
-        if (title === qNorm) score += 110;
-        else if (title.startsWith(qNorm)) score += 68;
-        else if (title.includes(qNorm)) score += 48;
+        if (title === qNorm || (qCompact.length >= 3 && titleCompact === qCompact)) score += 110;
+        else if (title.startsWith(qNorm) || (qCompact.length >= 3 && titleCompact.startsWith(qCompact))) score += 68;
+        else if (title.includes(qNorm) || (qCompact.length >= 4 && titleCompact.includes(qCompact))) score += 48;
 
         if (tokens.length > 0 && tokens.every(tok => wordMatches(titleWords, tok))) score += 38;
         else if (tokens.length > 1 && tokens.every(tok => wordMatches(combinedWords, tok))) score += 24;
         else score += tokens.filter(tok => wordMatches(combinedWords, tok)).length * 8;
 
-        if (artist === qNorm) score += 58;
-        else if (artist.startsWith(qNorm)) score += 42;
-        else if (artist.includes(qNorm)) score += 34;
-        if (album && album.includes(qNorm)) score += 12;
+        if (artist === qNorm || (qCompact.length >= 3 && artistCompact === qCompact)) score += 58;
+        else if (artist.startsWith(qNorm) || (qCompact.length >= 3 && artistCompact.startsWith(qCompact))) score += 42;
+        else if (artist.includes(qNorm) || (qCompact.length >= 4 && artistCompact.includes(qCompact))) score += 34;
+
+        // Boost exact/prefix movie/album soundtrack matches (+50)
+        if (album) {
+          if (album === qNorm || (qCompact.length >= 3 && albumCompact === qCompact) || album.startsWith(qNorm) || (qCompact.length >= 3 && albumCompact.startsWith(qCompact))) {
+            score += 50;
+          } else if (album.includes(qNorm) || (qCompact.length >= 4 && albumCompact.includes(qCompact))) {
+            score += 20;
+          }
+        }
 
         // Deprioritize remixes/ringtones/jukeboxes/slowed versions unless the user searched for them
-        if (activeVariantTerms.some(term => title.includes(term))) score -= 22;
+        if (activeVariantTerms.some(term => titleRaw.includes(term))) score -= 22;
 
         // Slight preference for standard full-song duration (90s-480s) over snippets or 1-hr jukeboxes
         const dur = Number(t.durationSec) || 0;
         if (dur >= 90 && dur <= 480) score += 6;
-        else if (dur > 900 && !qNorm.includes('jukebox') && !qNorm.includes('nonstop')) score -= 18;
+        else if (dur > 900 && !qRawNorm.includes('jukebox') && !qRawNorm.includes('nonstop')) score -= 18;
 
         // Prefer full direct playable audio over YouTube on company networks when relevance is close
         if (!t.isYouTube && t.previewUrl) score += 18;
@@ -2498,7 +2761,10 @@
     }
 
     window.playLiveRadioNow = async function() {
-      const langId = state.selectedLanguage || 'all';
+      const rawLang = state.selectedLanguage || 'all';
+      const langId = rawLang === 'mymix'
+        ? ((state.myMixLangs && state.myMixLangs.length) ? state.myMixLangs[Math.floor(Math.random() * state.myMixLangs.length)] : 'all')
+        : rawLang;
       const langObj = LANGUAGES.find(l => l.id === langId) || LANGUAGES[0];
       const radioQuery = langId === 'all' ? 'lofi' : langObj.label.toLowerCase().split(' ')[0];
       state.isLoading = true;
@@ -2508,8 +2774,8 @@
       try {
         const stations = shuffleArray(await fetchRadioStations(radioQuery, langObj.label));
         if (stations.length) {
-          state.languageTracks[`${state.catalogMode}:${langId}`] = stations;
-          state.languageMeta[`${state.catalogMode}:${langId}`] = { page: 1, hasMore: false, total: stations.length, query: radioQuery, loadingMore: false };
+          state.languageTracks[`${state.catalogMode}:${rawLang}`] = stations;
+          state.languageMeta[`${state.catalogMode}:${rawLang}`] = { page: 1, hasMore: false, total: stations.length, query: radioQuery, loadingMore: false };
           playTrackList(stations, 0);
           showToast(`Live Radio • ${langObj.label}`);
         } else {
@@ -2524,7 +2790,32 @@
     };
 
     window.playSomethingGood = async function() {
-      const langId = state.selectedLanguage === 'all'
+      if (state.selectedLanguage === 'mymix' && Array.isArray(state.myMixLangs) && state.myMixLangs.length >= 2) {
+        state.isLoading = true;
+        state.apiError = null;
+        state.activeQuickPick = null;
+        if (state.view === 'search') { state.view = 'home'; updateNavActive(); }
+        renderCurrentView();
+        try {
+          const result = await fetchJumbledCustomMix(state.myMixLangs);
+          const ordered = prioritizePlayableFirst(result.tracks);
+          state.languageTracks[`${state.catalogMode}:mymix`] = ordered;
+          state.languageMeta[`${state.catalogMode}:mymix`] = { page: 1, hasMore: false, total: ordered.length, query: state.myMixLangs.join(','), loadingMore: false };
+          if (ordered.length) {
+            playTrackList(ordered, 0);
+            showToast(`Playing ${getMyMixLabel()}`);
+          } else {
+            showToast('No songs returned — try again or Live Radio');
+          }
+        } catch (e) {
+          state.apiError = 'Could not load My Mix right now. Tap Shuffle Fresh or try Live Radio.';
+        } finally {
+          state.isLoading = false;
+          renderCurrentView();
+        }
+        return;
+      }
+      const langId = (state.selectedLanguage === 'all' || state.selectedLanguage === 'mymix')
         ? LANGUAGES[1 + Math.floor(Math.random() * 6)].id
         : state.selectedLanguage;
       const langObj = LANGUAGES.find(l => l.id === langId) || LANGUAGES[0];
@@ -2662,7 +2953,16 @@
       try {
         let result;
         let seed;
-        if (langId === 'all') {
+        if (langId === 'mymix') {
+          const mixLangs = (state.myMixLangs || []).filter(id => LANGUAGES.some(l => l.id === id && l.id !== 'all'));
+          if (mixLangs.length < 2) {
+            state.isLoading = false;
+            window.openMyMixModal();
+            return;
+          }
+          seed = { query: mixLangs.join(','), page: 1 };
+          result = await fetchJumbledCustomMix(mixLangs);
+        } else if (langId === 'all') {
           seed = { query: langObj.query, page: 1 };
           result = await fetchJumbledWorldMix();
         } else {
@@ -2779,82 +3079,128 @@
       return dedupeTracks(pool);
     }
 
-    function buildSearchSuggestions(rawVal) {
+    let sugDebounceTimer = null;
+    let sugAbortCtrl = null;
+    let liveSugItems = [];
+    let liveSugQuery = '';
+
+    function textMatchesQueryFuzzy(haystack, query) {
+      if (!query) return true;
+      const qPhon = phoneticNormalize(query);
+      const qComp = qPhon.replace(/\s+/g, '');
+      const hPhon = phoneticNormalize(haystack);
+      const hComp = hPhon.replace(/\s+/g, '');
+      if (!qPhon) return true;
+      if (hPhon.includes(qPhon) || (qComp.length >= 3 && hComp.includes(qComp))) return true;
+      const qTokens = qPhon.split(' ').filter(Boolean);
+      const hWords = hPhon.split(' ').filter(Boolean);
+      return qTokens.length > 0 && qTokens.every(tok => hWords.some(w => tokenMatchesFuzzy(w, tok)));
+    }
+
+    function buildSearchSuggestions(rawVal, extraLive = []) {
       const q = normalizeSearchInput(rawVal);
-      const qLow = stripDiacritics(q).toLowerCase();
+      const qPhon = phoneticNormalize(q);
       const items = [];
       const seenQueries = new Set();
+      const seenTrackKeys = new Set();
 
       const pushQuery = (type, label, query, sub = '') => {
-        const key = `${type}:${query.toLowerCase()}`;
+        const key = `${type}:${phoneticCompact(query)}`;
         if (seenQueries.has(key)) return;
         seenQueries.add(key);
         items.push({ type, label, query, sub });
       };
 
-      // 1. Recent searches
+      // 1. Recent searches (phonetic + typo-tolerant)
       (state.recentSearches || [])
-        .filter(r => !qLow || stripDiacritics(r).toLowerCase().includes(qLow))
-        .slice(0, qLow ? 3 : 5)
+        .filter(r => textMatchesQueryFuzzy(r, q))
+        .slice(0, qPhon ? 3 : 5)
         .forEach(r => pushQuery('recent', r, r, 'Recent'));
 
       // 2. Cached queries matching input (instant!)
-      if (qLow) {
+      if (qPhon) {
         for (const [k, v] of Array.from(searchCache.entries()).reverse()) {
           if (Date.now() - v.at >= SEARCH_CACHE_TTL_MS) continue;
           const qPart = k.split(':').slice(1).join(':');
-          if (qPart && qPart.includes(qLow) && qPart !== qLow) {
+          if (qPart && textMatchesQueryFuzzy(qPart, q) && phoneticCompact(qPart) !== phoneticCompact(q)) {
             pushQuery('cache', qPart, qPart, `${v.tracks.length} cached`);
           }
-          if (items.length >= 6) break;
+          if (items.length >= 5) break;
         }
       }
 
-      // 3. Instant local track matches (zero latency play!)
-      if (qLow.length >= 2) {
+      // 3. Instant local track matches (phonetic + typo-tolerant)
+      if (qPhon.length >= 2) {
         const localHits = getLocalTrackIndex()
-          .filter(t => {
-            const title = stripDiacritics(t.title || '').toLowerCase();
-            const artist = stripDiacritics(t.artist || '').toLowerCase();
-            return title.includes(qLow) || artist.includes(qLow);
-          })
+          .filter(t => textMatchesQueryFuzzy(`${t.title || ''} ${t.artist || ''} ${t.album || ''}`, q))
           .slice(0, 3);
-        localHits.forEach(t => items.push({
-          type: 'track',
-          label: formatDisplayTitle(t.title),
-          sub: `${t.artist} • ${t.source === 'JioSaavn' ? 'Full' : (t.source || 'Play')}`,
-          query: t.title,
-          track: t
-        }));
+        localHits.forEach(t => {
+          const tk = `${phoneticCompact(t.title)}:${phoneticCompact(String(t.artist || '').split(/,|&/)[0])}`;
+          seenTrackKeys.add(tk);
+          items.push({
+            type: 'track',
+            label: formatDisplayTitle(t.title),
+            sub: `${t.artist} • ${t.source === 'JioSaavn' ? 'Full' : (t.source || 'Play')}`,
+            query: t.title,
+            track: t
+          });
+        });
       }
 
-      // 4. Known artists / Quick Picks
+      // 4. Known artists / Quick Picks (phonetic + typo-tolerant)
       getAllKnownArtists()
-        .filter(a => !qLow || stripDiacritics(a.label).toLowerCase().includes(qLow) || stripDiacritics(a.query).toLowerCase().includes(qLow))
-        .slice(0, qLow ? 4 : 5)
+        .filter(a => textMatchesQueryFuzzy(`${a.label} ${a.query}`, q))
+        .slice(0, qPhon ? 3 : 5)
         .forEach(a => pushQuery('artist', a.label, a.query, 'Quick search'));
 
-      return items.slice(0, 8);
+      // Keep up to 8 local items, then append up to 5 live JioSaavn autocomplete suggestions below
+      const localItems = items.slice(0, 8);
+      const liveItems = [];
+      for (const t of (extraLive || [])) {
+        if (!t || !t.title) continue;
+        const tk = `${phoneticCompact(t.title)}:${phoneticCompact(String(t.artist || '').split(/,|&/)[0])}`;
+        if (seenTrackKeys.has(tk)) continue;
+        seenTrackKeys.add(tk);
+        liveItems.push({
+          type: 'track',
+          isLive: true,
+          label: formatDisplayTitle(t.title),
+          sub: `${t.artist}${t.album && !PLACEHOLDER_ALBUMS.has(stripDiacritics(normalizeBaseTitle(t.album))) ? ` • ${formatDisplayTitle(t.album)}` : ''}`,
+          query: t.title,
+          track: t
+        });
+        if (liveItems.length >= 5) break;
+      }
+
+      return [...localItems, ...liveItems];
     }
 
     function hideSearchSuggestions() {
+      if (sugDebounceTimer) { clearTimeout(sugDebounceTimer); sugDebounceTimer = null; }
+      if (sugAbortCtrl) { sugAbortCtrl.abort(); sugAbortCtrl = null; }
       const box = document.getElementById('search-suggestions');
       if (box) box.classList.add('hidden');
       activeSuggestionIdx = -1;
     }
 
-    function renderSearchSuggestions(rawVal) {
+    function paintSuggestionBox(items) {
       const box = document.getElementById('search-suggestions');
       if (!box) return;
-      searchSuggestions = buildSearchSuggestions(rawVal);
+      searchSuggestions = items;
       activeSuggestionIdx = -1;
       if (!searchSuggestions.length) {
         box.classList.add('hidden');
         return;
       }
+      let dividerShown = false;
       box.innerHTML = searchSuggestions.map((s, idx) => {
         const icon = s.type === 'recent' ? 'history' : (s.type === 'cache' ? 'zap' : (s.type === 'track' ? 'play' : 'search'));
-        return `
+        let divider = '';
+        if (s.isLive && !dividerShown && idx > 0) {
+          dividerShown = true;
+          divider = `<div class="px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-mut subtle-bg border-b border-soft">Live suggestions</div>`;
+        }
+        return `${divider}
           <button type="button" data-sug-idx="${idx}" onmousedown="selectSearchSuggestion(${idx}, event)" class="w-full flex items-center gap-3 px-3.5 py-2.5 text-left text-xs hover:bg-[var(--bg-hover)] transition-colors border-b last:border-b-0 border-soft">
             <span class="w-7 h-7 rounded-lg subtle-bg flex items-center justify-center shrink-0 text-sec">
               ${s.type === 'track' && s.track && s.track.art
@@ -2872,6 +3218,40 @@
       }).join('');
       box.classList.remove('hidden');
       lucide.createIcons();
+    }
+
+    function renderSearchSuggestions(rawVal) {
+      const q = normalizeSearchInput(rawVal);
+      const qKey = phoneticCompact(q);
+      // 1. Immediately paint 0ms local suggestions
+      const matchingLive = (q.length >= 2 && qKey === liveSugQuery) ? liveSugItems : [];
+      paintSuggestionBox(buildSearchSuggestions(q, matchingLive));
+
+      // 2. Fetch up to 5 live JioSaavn autocomplete suggestions (debounced 180ms + AbortController)
+      if (sugDebounceTimer) { clearTimeout(sugDebounceTimer); sugDebounceTimer = null; }
+      if (sugAbortCtrl) { sugAbortCtrl.abort(); sugAbortCtrl = null; }
+      if (q.length < 2 || extractYouTubeId(q)) {
+        liveSugItems = [];
+        liveSugQuery = '';
+        return;
+      }
+      sugDebounceTimer = setTimeout(async () => {
+        const myCtrl = new AbortController();
+        sugAbortCtrl = myCtrl;
+        try {
+          const res = await fetchJioSaavnSinglePage(q, 'Search', 1, 6, myCtrl.signal);
+          if (sugAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
+          const inp = document.getElementById('global-search-input');
+          const box = document.getElementById('search-suggestions');
+          if (!inp || !box || box.classList.contains('hidden')) return;
+          if (phoneticCompact(inp.value) !== qKey) return;
+          liveSugQuery = qKey;
+          liveSugItems = rankSearchResults(res.tracks || [], q).slice(0, 5);
+          paintSuggestionBox(buildSearchSuggestions(inp.value, liveSugItems));
+        } catch (e) {} finally {
+          if (sugAbortCtrl === myCtrl) sugAbortCtrl = null;
+        }
+      }, 180);
     }
 
     function highlightSuggestion(idx) {
@@ -3336,9 +3716,9 @@
                   }
                 </button>
                 <img onclick="playFromRendered('${listName}', ${idx})" src="${t.art || DEFAULT_ART}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 cursor-pointer bg-[var(--bg-subtle)]" />
-                <div onclick="playFromRendered('${listName}', ${idx})" class="min-w-0 flex-1 cursor-pointer">
-                  <div class="text-sm font-medium truncate ${active ? 'text-[var(--accent)] font-semibold' : ''}">${escapeHtml(formatDisplayTitle(t.title))}</div>
-                  <div class="text-xs text-sec truncate">${escapeHtml(formatTrackSubtitle(t))}</div>
+                <div class="min-w-0 flex-1">
+                  <div onclick="playFromRendered('${listName}', ${idx})" class="text-sm font-medium truncate cursor-pointer ${active ? 'text-[var(--accent)] font-semibold' : ''}">${escapeHtml(formatDisplayTitle(t.title))}</div>
+                  <div class="text-xs text-sec truncate">${renderClickableSubtitle(t)}</div>
                 </div>
                 ${t.isYouTube ? `<button onclick="findPlayableAudioByRendered('${listName}', ${idx})" title="Find direct playable audio" class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full accent-soft-bg font-medium shrink-0 hover:opacity-80">Find Audio</button>` : ''}
                 <span class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full shrink-0 font-medium ${t.source === 'JioSaavn' ? 'accent-soft-bg' : 'border border-soft text-mut'}">${escapeHtml(t.source === 'JioSaavn' ? 'Full' : (t.source === 'Audius' ? 'Indie' : (t.source === 'Radio' ? 'Live' : 'YT')))}</span>
@@ -3359,6 +3739,45 @@
         </div>
       `;
     }
+
+    function renderClickableSubtitle(track) {
+      if (!track) return '';
+      const rawArtists = decodeHtmlEntities(track.artist || 'Unknown Artist')
+        .split(/,|&/)
+        .map(a => a.trim())
+        .filter(Boolean);
+      const uniqueArtists = Array.from(new Set(rawArtists));
+      const artistHtml = uniqueArtists.map(a => {
+        const safeA = escapeHtml(a).replace(/'/g, '&#39;');
+        return `<button type="button" onclick="searchEntity('${safeA}', event)" class="hover:underline hover:text-[var(--accent)] transition-colors">${escapeHtml(a)}</button>`;
+      }).join(', ');
+      const albumClean = formatDisplayTitle(track.album || '');
+      const albumNorm = normalizeBaseTitle(albumClean);
+      const titleNorm = normalizeBaseTitle(track.title || '');
+      if (
+        albumClean &&
+        albumNorm &&
+        !PLACEHOLDER_ALBUMS.has(albumNorm) &&
+        albumNorm !== titleNorm
+      ) {
+        const safeAlb = escapeHtml(albumClean).replace(/'/g, '&#39;');
+        return `${artistHtml} <span class="text-mut">•</span> <button type="button" onclick="searchEntity('${safeAlb}', event)" class="hover:underline hover:text-[var(--accent)] transition-colors">${escapeHtml(albumClean)}</button>`;
+      }
+      return artistHtml;
+    }
+
+    window.searchEntity = function(query, ev) {
+      if (ev) ev.stopPropagation();
+      const q = String(query || '').trim();
+      if (!q) return;
+      hideSearchSuggestions();
+      const inp = document.getElementById('global-search-input');
+      const clr = document.getElementById('btn-clear-search');
+      if (inp) inp.value = q;
+      if (clr) clr.classList.toggle('hidden', !q);
+      clearTimeout(searchDebounce);
+      runSearch(q, { immediate: true, force: true });
+    };
 
     window.playFromRendered = function(listName, idx) {
       const list = (window._renderedLists && window._renderedLists[listName]) || [];
@@ -3475,7 +3894,9 @@
       if (state.view === 'home') {
         const hour = new Date().getHours();
         const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-        const activeLangObj = LANGUAGES.find(l => l.id === state.selectedLanguage) || LANGUAGES[0];
+        const activeLangObj = state.selectedLanguage === 'mymix'
+          ? { id: 'mymix', label: getMyMixLabel() }
+          : (LANGUAGES.find(l => l.id === state.selectedLanguage) || LANGUAGES[0]);
         const homeTracks = state.languageTracks[`${state.catalogMode}:${state.selectedLanguage}`] || [];
         const lastTrack = state.recentTracks[0] || null;
 
@@ -3558,6 +3979,9 @@
                   ${escapeHtml(l.label)}
                 </button>
               `).join('')}
+              <button onclick="${state.selectedLanguage === 'mymix' || (state.myMixLangs || []).length < 2 ? 'openMyMixModal()' : "loadLanguageTracks('mymix', { fresh: true })"}" title="Blend 2–4 languages into My Mix" class="px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors border ${state.selectedLanguage === 'mymix' ? 'accent-bg border-transparent' : 'surface border-dashed border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent-soft)]'}">
+                ${(state.myMixLangs || []).length >= 2 ? escapeHtml(state.selectedLanguage === 'mymix' ? `${getMyMixLabel()} ✎` : `My Mix (${state.myMixLangs.length})`) : '+ Mix'}
+              </button>
             </div>
             ${renderQuickPicksRow(state.selectedLanguage)}
             ${state.apiError ? `<div class="p-3 rounded-xl bg-[var(--warm-soft)] text-[var(--warm)] text-xs flex items-center justify-between gap-3"><span>${escapeHtml(state.apiError)}</span><button onclick="refreshHomeTracks()" class="px-2.5 py-1 rounded-full surface text-xs font-medium text-[var(--text-primary)] shrink-0">Retry</button></div>` : ''}
@@ -3718,7 +4142,9 @@
           </div>
         `;
       } else if (state.view === 'languages') {
-        const activeLang = LANGUAGES.find(l => l.id === state.selectedLanguage) || LANGUAGES[0];
+        const activeLang = state.selectedLanguage === 'mymix'
+          ? { id: 'mymix', label: getMyMixLabel() }
+          : (LANGUAGES.find(l => l.id === state.selectedLanguage) || LANGUAGES[0]);
         const langKey = `${state.catalogMode}:${state.selectedLanguage}`;
         const tracks = state.languageTracks[langKey] || [];
         const langMeta = state.languageMeta[langKey];
@@ -3735,6 +4161,10 @@
                   <div class="text-[11px] ${state.selectedLanguage === l.id ? 'text-white/80' : 'text-mut'} mt-0.5">Live catalog</div>
                 </button>
               `).join('')}
+              <button onclick="${state.selectedLanguage === 'mymix' || (state.myMixLangs || []).length < 2 ? 'openMyMixModal()' : "loadLanguageTracks('mymix', { fresh: true })"}" class="p-3 rounded-2xl border text-left transition-all ${state.selectedLanguage === 'mymix' ? 'accent-bg border-transparent shadow-sm' : 'surface border-dashed border-[var(--accent)] hover:bg-[var(--accent-soft)]'}">
+                <div class="font-semibold text-sm ${state.selectedLanguage === 'mymix' ? '' : 'text-[var(--accent)]'}">${(state.myMixLangs || []).length >= 2 ? 'My Mix' : '+ Mix'}</div>
+                <div class="text-[11px] ${state.selectedLanguage === 'mymix' ? 'text-white/80' : 'text-mut'} mt-0.5 truncate">${(state.myMixLangs || []).length >= 2 ? escapeHtml(getMyMixLabel()) : 'Blend 2–4 langs'}</div>
+              </button>
             </div>
             <div class="pt-2 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -4045,7 +4475,7 @@
     document.addEventListener('keydown', (e) => {
       if (!state.siteUnlocked) return;
       const tag = (e.target.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea') {
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) {
         if (e.key === 'Escape') e.target.blur();
         return;
       }
@@ -4056,6 +4486,9 @@
       } else if (e.key === '/' || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
         e.preventDefault();
         searchInput.focus();
+      } else if (e.shiftKey && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        playNext();
       } else if (e.key === '?') {
         toggleShortcutsModal();
       } else if (e.key === 'Escape') {
