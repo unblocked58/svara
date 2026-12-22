@@ -561,9 +561,9 @@
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
 
       <!-- Top Header -->
-      <header class="h-16 border-b border-soft surface px-4 md:px-6 flex items-center justify-between gap-3 shrink-0">
+      <header class="h-16 border-b border-soft surface px-2.5 sm:px-4 md:px-6 flex items-center justify-between gap-1.5 sm:gap-3 shrink-0">
         <!-- Mobile Brand -->
-        <div class="flex md:hidden items-center gap-2 shrink-0">
+        <div class="flex md:hidden items-center gap-1.5 shrink-0">
           <div class="w-8 h-8 rounded-lg accent-bg flex items-center justify-center">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="white" stroke-width="2" stroke-linecap="round"/>
@@ -571,7 +571,7 @@
               <circle cx="12" cy="17" r="2" fill="white"/>
             </svg>
           </div>
-          <span class="font-semibold text-base">Svara</span>
+          <span class="hidden sm:inline font-semibold text-base">Svara</span>
         </div>
 
         <!-- Global Search Bar -->
@@ -591,30 +591,30 @@
         </div>
 
         <!-- Right Controls -->
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button id="btn-open-mixer" title="Ambient Mixer & Equalizer" class="p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors relative">
+        <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+          <button id="btn-open-mixer" title="Ambient Mixer & Equalizer" class="p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors relative">
             <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
             <span id="mixer-active-dot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[var(--accent)]"></span>
           </button>
-          <button id="btn-open-timer" title="Focus / Sleep Timer" class="p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors flex items-center gap-1">
+          <button id="btn-open-timer" title="Focus / Sleep Timer" class="p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors flex items-center gap-1">
             <i data-lucide="timer" class="w-4 h-4"></i>
             <span id="timer-header-pill" class="hidden text-[11px] font-medium tabular-nums text-[var(--accent)]"></span>
           </button>
-          <button id="btn-theme-toggle" title="Switch Theme" class="p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors">
+          <button id="btn-theme-toggle" title="Switch Theme" class="p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors">
             <i id="theme-icon" data-lucide="moon" class="w-4 h-4"></i>
           </button>
-          <button id="btn-open-lyrics" title="Lyrics" class="p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors">
+          <button id="btn-open-lyrics" title="Lyrics" class="p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors">
             <i data-lucide="mic-2" class="w-4 h-4"></i>
           </button>
           <button id="btn-open-shortcuts" title="Keyboard Shortcuts (?)" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-xs font-medium text-sec transition-colors">
             <i data-lucide="command" class="w-3.5 h-3.5"></i>
             <span>Shortcuts</span>
           </button>
-          <button id="btn-toggle-queue" title="Up Next Queue (Q)" class="p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors relative">
+          <button id="btn-toggle-queue" title="Up Next Queue (Q)" class="p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors relative">
             <i data-lucide="list-music" class="w-4 h-4"></i>
             <span id="queue-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full accent-bg text-[10px] flex items-center justify-center font-semibold">0</span>
           </button>
-          <button id="btn-toggle-ai-beta" type="button" aria-expanded="false" aria-controls="ai-drawer" title="Smart AI Song Finder (Beta — local, zero cookies)" class="px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 shrink-0">
+          <button id="btn-toggle-ai-beta" type="button" aria-expanded="false" aria-controls="ai-drawer" title="Smart AI Song Finder (Beta — local, zero cookies)" class="px-2 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold flex items-center gap-1 sm:gap-1.5 shrink-0">
             <span class="beta-sparkle inline-flex items-center justify-center" aria-hidden="true">
               <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
             </span>
@@ -1491,6 +1491,10 @@
         if (curr && curr.isYouTube) {
           const curT = ytPlayer.getCurrentTime() || 0;
           const dur = ytPlayer.getDuration() || curr.durationSec || 180;
+          if (curT >= 30 && sessionTaste.currentId === curr.id && !sessionTaste.rewarded) {
+            rewardSessionTaste(curr, 1);
+            sessionTaste.rewarded = true;
+          }
           updateProgressUI(curT, dur);
           if (typeof syncLyricsToTime === 'function') syncLyricsToTime(curT);
         }
@@ -1855,7 +1859,7 @@
         const added = await tryAutoQueueMore();
         if (myGen !== playbackGen || !state.isPlaying || getCurrentTrack()?.id !== endedTrackId) return;
         if (added) {
-          playTrackAt(state.currentIndex + 1);
+          playTrackAt(state.currentIndex + 1, { naturalEnd: true });
           return;
         }
       }
@@ -1886,15 +1890,16 @@
       const target = tracks[startIndex] || tracks[0];
       const clean = dedupeTracks(tracks);
       if (!clean.length) return;
+      const prevTrack = getCurrentTrack();
       const mappedIdx = target ? clean.findIndex(t => t.id === target.id) : 0;
       state.queue = clean;
       ytConsecutiveErrors = 0;
-      playTrackAt(mappedIdx >= 0 ? mappedIdx : 0);
+      playTrackAt(mappedIdx >= 0 ? mappedIdx : 0, { prevTrack });
     }
 
     function playTrackAt(index, opts = {}) {
       if (index < 0 || index >= state.queue.length) return;
-      const prevTrack = getCurrentTrack();
+      const prevTrack = opts.prevTrack || getCurrentTrack();
       if (prevTrack && state.queue[index] && state.queue[index].id !== prevTrack.id) {
         handleSessionTasteBeforeSwitch(prevTrack, opts);
       }
@@ -5633,7 +5638,6 @@
         .sort((a, b) => b.score - a.score)
         .slice(0, 2);
       const hasSignals = topArtists.length > 0 || topLangs.length > 0;
-      const safeArtistAttr = (label) => escapeHtml(label).replace(/'/g, '&#39;');
 
       card.innerHTML = `
         <div class="flex items-center justify-between gap-2 mb-1.5">
@@ -5645,7 +5649,7 @@
         </div>
         ${hasSignals ? `
           <div class="flex flex-wrap gap-1.5 mb-1.5">
-            ${topArtists.map(a => `<button type="button" onclick="applyAiPrompt('${safeArtistAttr(a.label)}')" class="px-2 py-0.5 rounded-full accent-soft-bg text-[10px] font-medium hover:opacity-85 transition-opacity">${escapeHtml(a.label)} <span class="opacity-70">+${a.score}</span></button>`).join('')}
+            ${topArtists.map(a => `<button type="button" data-ai-query="${escapeHtml(a.label)}" onclick="applyAiPrompt(this.dataset.aiQuery)" class="px-2 py-0.5 rounded-full accent-soft-bg text-[10px] font-medium hover:opacity-85 transition-opacity">${escapeHtml(a.label)} <span class="opacity-70">+${a.score}</span></button>`).join('')}
             ${topLangs.map(l => `<span class="px-2 py-0.5 rounded-full surface border border-soft text-[10px] text-sec">${escapeHtml(l.label)}</span>`).join('')}
           </div>
         ` : `
@@ -5709,18 +5713,16 @@
       const q = normalizeSearchInput(rawQuery);
       if (!q || q.length < 3) return '';
       const suggestion = findDidYouMean(q);
-      const safeQ = escapeHtml(q).replace(/'/g, '&#39;');
-      const safeSug = suggestion ? escapeHtml(suggestion.label).replace(/'/g, '&#39;') : '';
       return `
         <div class="px-3.5 py-2.5 rounded-2xl surface border border-soft flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-2 text-sec">
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[var(--accent)] shrink-0"></i>
             ${suggestion
-              ? `<span>Did you mean <button type="button" onclick="applySearchSuggestion('${safeSug}')" class="font-semibold text-[var(--accent)] hover:underline">${escapeHtml(suggestion.label)}</button>?</span>`
+              ? `<span>Did you mean <button type="button" data-sug-query="${escapeHtml(suggestion.label)}" onclick="applySearchSuggestion(this.dataset.sugQuery)" class="font-semibold text-[var(--accent)] hover:underline">${escapeHtml(suggestion.label)}</button>?</span>`
               : `<span>Searching by lyrics or fuzzy spelling?</span>`
             }
           </div>
-          <button type="button" onclick="openAiWithQuery('${safeQ}')" class="px-2.5 py-1 rounded-full accent-soft-bg text-[11px] font-medium hover:opacity-85 transition-opacity">Try Smart AI</button>
+          <button type="button" data-ai-query="${escapeHtml(q)}" onclick="openAiWithQuery(this.dataset.aiQuery)" class="px-2.5 py-1 rounded-full accent-soft-bg text-[11px] font-medium hover:opacity-85 transition-opacity">Try Smart AI</button>
         </div>
       `;
     }
@@ -5924,10 +5926,9 @@
       const parts = [];
 
       if (didYouMean) {
-        const safeSug = escapeHtml(didYouMean.label).replace(/'/g, '&#39;');
         parts.push(`
           <div class="p-2.5 rounded-xl border border-soft subtle-bg flex items-center justify-between gap-2 text-xs ai-card-enter">
-            <span class="text-sec truncate">Did you mean <button type="button" onclick="applyAiPrompt('${safeSug}')" class="font-semibold text-[var(--accent)] hover:underline">${escapeHtml(didYouMean.label)}</button>?</span>
+            <span class="text-sec truncate">Did you mean <button type="button" data-ai-query="${escapeHtml(didYouMean.label)}" onclick="applyAiPrompt(this.dataset.aiQuery)" class="font-semibold text-[var(--accent)] hover:underline">${escapeHtml(didYouMean.label)}</button>?</span>
             <span class="text-[10px] text-mut shrink-0">${escapeHtml(didYouMean.kind)}</span>
           </div>
         `);
