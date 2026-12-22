@@ -1321,6 +1321,7 @@
           sessionTaste.rewarded = true;
         }
         updateProgressUI(cur, audioEl.duration || track.durationSec || 30);
+        if (typeof syncLyricsToTime === 'function') syncLyricsToTime(cur);
       }
     });
 
@@ -3542,8 +3543,7 @@
         .filter(Boolean);
       const uniqueArtists = Array.from(new Set(rawArtists));
       const artistHtml = uniqueArtists.map(a => {
-        const safeA = escapeHtml(a).replace(/'/g, '&#39;');
-        return `<button type="button" onclick="searchEntity('${safeA}', event)" class="hover:underline hover:text-[var(--accent)] transition-colors">${escapeHtml(a)}</button>`;
+        return `<button type="button" data-entity="${escapeHtml(a)}" onclick="searchEntity(this.dataset.entity, event)" class="hover:underline hover:text-[var(--accent)] transition-colors">${escapeHtml(a)}</button>`;
       }).join(', ');
       const albumClean = formatDisplayTitle(track.album || '');
       const albumNorm = normalizeBaseTitle(albumClean);
@@ -3554,8 +3554,7 @@
         !PLACEHOLDER_ALBUMS.has(albumNorm) &&
         albumNorm !== titleNorm
       ) {
-        const safeAlb = escapeHtml(albumClean).replace(/'/g, '&#39;');
-        return `${artistHtml} <span class="text-mut">•</span> <button type="button" onclick="searchEntity('${safeAlb}', event)" class="hover:underline hover:text-[var(--accent)] transition-colors">${escapeHtml(albumClean)}</button>`;
+        return `${artistHtml} <span class="text-mut">•</span> <button type="button" data-entity="${escapeHtml(albumClean)}" onclick="searchEntity(this.dataset.entity, event)" class="hover:underline hover:text-[var(--accent)] transition-colors">${escapeHtml(albumClean)}</button>`;
       }
       return artistHtml;
     }
@@ -3648,10 +3647,8 @@
           <span class="text-[11px] font-medium text-mut shrink-0">Quick picks:</span>
           ${picks.map(p => {
             const isActive = state.activeQuickPick && state.activeQuickPick.label === p.label;
-            const safeLabel = escapeHtml(p.label).replace(/'/g, '&#39;');
-            const safeQuery = escapeHtml(p.query).replace(/'/g, '&#39;');
             return `
-              <button onclick="selectQuickPick('${safeLabel}', '${safeQuery}')" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${isActive ? 'accent-soft-bg border-[var(--accent)]' : 'subtle-bg border-soft text-sec hover:bg-[var(--bg-hover)]'}">
+              <button data-qp-label="${escapeHtml(p.label)}" data-qp-query="${escapeHtml(p.query)}" onclick="selectQuickPick(this.dataset.qpLabel, this.dataset.qpQuery)" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${isActive ? 'accent-soft-bg border-[var(--accent)]' : 'subtle-bg border-soft text-sec hover:bg-[var(--bg-hover)]'}">
                 ${escapeHtml(p.label)}
               </button>
             `;
@@ -3861,9 +3858,8 @@
               <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
                 <button onclick="setSearchLangFilter('all')" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${state.searchLangFilter === 'all' ? 'accent-soft-bg border-[var(--accent)]' : 'subtle-bg border-soft text-sec hover:bg-[var(--bg-hover)]'}">All (${state.searchResults.length})</button>
                 ${langEntries.slice(0, 8).map(([lang, count]) => {
-                  const safeLang = escapeHtml(lang).replace(/'/g, '&#39;');
                   const active = state.searchLangFilter.toLowerCase() === lang.toLowerCase();
-                  return `<button onclick="setSearchLangFilter('${safeLang}')" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${active ? 'accent-soft-bg border-[var(--accent)]' : 'subtle-bg border-soft text-sec hover:bg-[var(--bg-hover)]'}">${escapeHtml(lang)} (${count})</button>`;
+                  return `<button data-lang-filter="${escapeHtml(lang)}" onclick="setSearchLangFilter(this.dataset.langFilter)" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${active ? 'accent-soft-bg border-[var(--accent)]' : 'subtle-bg border-soft text-sec hover:bg-[var(--bg-hover)]'}">${escapeHtml(lang)} (${count})</button>`;
                 }).join('')}
               </div>
             ` : ''}
@@ -3883,12 +3879,11 @@
                   </div>
                   <div class="flex flex-wrap gap-2">
                     ${recentSearchList.map(q => {
-                      const safeQ = escapeHtml(q).replace(/'/g, '&#39;');
                       return `
-                        <button onclick="applySearchSuggestion('${safeQ}')" class="group flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-full subtle-bg border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec transition-colors">
+                        <button data-sug-query="${escapeHtml(q)}" onclick="applySearchSuggestion(this.dataset.sugQuery)" class="group flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-full subtle-bg border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec transition-colors">
                           <i data-lucide="history" class="w-3 h-3 text-mut"></i>
                           <span>${escapeHtml(q)}</span>
-                          <span onclick="removeRecentSearch('${safeQ}', event)" title="Remove" class="p-0.5 rounded-full hover:bg-[var(--bg-surface)] text-mut hover:text-[var(--warm)]">×</span>
+                          <span data-sug-query="${escapeHtml(q)}" onclick="removeRecentSearch(this.dataset.sugQuery, event)" title="Remove" class="p-0.5 rounded-full hover:bg-[var(--bg-surface)] text-mut hover:text-[var(--warm)]">×</span>
                         </button>
                       `;
                     }).join('')}
@@ -3914,8 +3909,7 @@
                       { label: 'Coldplay', query: 'coldplay' },
                       { label: 'K-Drama OST', query: 'k drama ost' }
                     ].map(p => {
-                      const safeQ = escapeHtml(p.query).replace(/'/g, '&#39;');
-                      return `<button onclick="applySearchSuggestion('${safeQ}')" class="px-3.5 py-1.5 rounded-full surface border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec transition-colors">${escapeHtml(p.label)}</button>`;
+                      return `<button data-sug-query="${escapeHtml(p.query)}" onclick="applySearchSuggestion(this.dataset.sugQuery)" class="px-3.5 py-1.5 rounded-full surface border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec transition-colors">${escapeHtml(p.label)}</button>`;
                     }).join('')}
                   </div>
                 </section>
@@ -5052,16 +5046,27 @@
     // =========================================================================
     // 11. SMART AI BETA (Zero-Key, Local Trigrams, Session Taste, Did You Mean, Lyric Finder)
     // =========================================================================
-    function charTrigrams(raw = '') {
+    function charNgrams(raw = '', n = 3) {
       const clean = phoneticCompact(raw);
       if (!clean) return new Set();
-      if (clean.length < 3) return new Set([clean]);
+      if (clean.length < n) return new Set([clean]);
       const padded = ` ${clean} `;
       const grams = new Set();
-      for (let i = 0; i <= padded.length - 3; i++) {
-        grams.add(padded.slice(i, i + 3));
+      for (let i = 0; i <= padded.length - n; i++) {
+        grams.add(padded.slice(i, i + n));
       }
       return grams;
+    }
+
+    function charTrigrams(raw = '') {
+      return charNgrams(raw, 3);
+    }
+
+    function diceOverlap(ga, gb) {
+      if (!ga.size || !gb.size) return { shared: 0, score: 0 };
+      let shared = 0;
+      ga.forEach(g => { if (gb.has(g)) shared += 1; });
+      return { shared, score: (2 * shared) / (ga.size + gb.size) };
     }
 
     function trigramSimilarity(a = '', b = '') {
@@ -5069,14 +5074,15 @@
       const cb = phoneticCompact(b);
       if (!ca || !cb) return 0;
       if (ca === cb) return 1;
-      const ga = charTrigrams(ca);
-      const gb = charTrigrams(cb);
-      if (!ga.size || !gb.size) return 0;
-      let shared = 0;
-      ga.forEach(g => { if (gb.has(g)) shared += 1; });
-      const dice = (2 * shared) / (ga.size + gb.size);
-      // Small guard for single-character overlap noise
-      return shared <= 1 && Math.max(ca.length, cb.length) >= 6 ? dice * 0.6 : dice;
+      const tri = diceOverlap(charNgrams(ca, 3), charNgrams(cb, 3));
+      const triScore = (tri.shared <= 1 && Math.max(ca.length, cb.length) >= 6) ? tri.score * 0.6 : tri.score;
+      // Gently blend bigrams for short words (<= 10 chars) to catch double-typos like "kesryia"
+      if (Math.max(ca.length, cb.length) <= 10) {
+        const bi = diceOverlap(charNgrams(ca, 2), charNgrams(cb, 2));
+        const biScore = bi.shared <= 2 ? bi.score * 0.6 : bi.score;
+        return Math.max(triScore, biScore * 0.85);
+      }
+      return triScore;
     }
 
     // Strictly in-memory Session Taste (zero cookies, zero localStorage — wipes on tab close)
@@ -5701,12 +5707,7 @@
     renderSpeedButtons();
     updateTimerUI();
 
-    audioEl.addEventListener('timeupdate', () => {
-      syncLyricsToTime(audioEl.currentTime);
-    });
-
     loadLanguageTracks('all', { fresh: true });
   </script>
-  <script src="./svara-engine.js"></script>
 </body>
 </html>
