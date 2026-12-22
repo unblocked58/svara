@@ -1173,6 +1173,7 @@
     let ytReady = false;
     let ytApiRequested = false;
     let ytTimerInterval = null;
+    let ytFallbackTimer = null;
     let pendingYtVideoId = null;
     let ytConsecutiveErrors = 0;
 
@@ -1290,6 +1291,7 @@
       }
       pendingYtVideoId = videoId;
       window.onYouTubeIframeAPIReady = function() {
+        if (ytFallbackTimer) { clearTimeout(ytFallbackTimer); ytFallbackTimer = null; }
         if (pendingYtVideoId) {
           createOrLoadYtPlayer(pendingYtVideoId);
         }
@@ -1298,10 +1300,14 @@
         ytApiRequested = true;
         const tag = document.createElement('script');
         tag.src = 'https://www.youtube.com/iframe_api';
-        tag.onerror = () => createOrLoadYtPlayer(pendingYtVideoId || videoId);
+        tag.onerror = () => {
+          if (pendingYtVideoId) createOrLoadYtPlayer(pendingYtVideoId);
+        };
         document.head.appendChild(tag);
         // If YT API doesn't become ready in 2.5s, fall back to direct embed
-        setTimeout(() => {
+        if (ytFallbackTimer) clearTimeout(ytFallbackTimer);
+        ytFallbackTimer = setTimeout(() => {
+          ytFallbackTimer = null;
           if (!ytReady && pendingYtVideoId) {
             createOrLoadYtPlayer(pendingYtVideoId);
           }
@@ -1310,6 +1316,8 @@
     }
 
     function stopYouTube() {
+      pendingYtVideoId = null;
+      if (ytFallbackTimer) { clearTimeout(ytFallbackTimer); ytFallbackTimer = null; }
       if (ytTimerInterval) { clearInterval(ytTimerInterval); ytTimerInterval = null; }
       if (ytReady && ytPlayer && typeof ytPlayer.stopVideo === 'function') {
         try { ytPlayer.stopVideo(); } catch (e) {}
@@ -1421,32 +1429,47 @@
       }
     }
 
-    // Gentle volume fade helper (used for Play/Pause/Skip and Sleep Timer)
-    let activeFadeRaf = null;
+    // Gentle volume fade helper (uses setInterval + Date.now so hidden/background tabs never stall at volume 0)
+    let activeFadeTimer = null;
+    let activeFadeResolve = null;
+    let activeFadeTarget = null;
     function cancelFade() {
-      if (activeFadeRaf) { cancelAnimationFrame(activeFadeRaf); activeFadeRaf = null; }
+      if (activeFadeTimer) {
+        clearInterval(activeFadeTimer);
+        activeFadeTimer = null;
+      }
+      activeFadeTarget = null;
+      if (activeFadeResolve) {
+        const res = activeFadeResolve;
+        activeFadeResolve = null;
+        res(false);
+      }
     }
     function fadeAudioVolume(fromVol, toVol, durationMs = 420) {
       cancelFade();
       const target = Math.max(0, Math.min(1, toVol));
       const startVol = Math.max(0, Math.min(1, fromVol));
-      if (!state.gentleFade || durationMs <= 0) {
+      if (!state.gentleFade || durationMs <= 0 || document.hidden) {
         audioEl.volume = target;
-        return Promise.resolve();
+        return Promise.resolve(true);
       }
-      const startTime = performance.now();
+      const startTime = Date.now();
+      audioEl.volume = startVol;
+      activeFadeTarget = target;
       return new Promise(resolve => {
-        function step(now) {
-          const t = Math.min(1, (now - startTime) / durationMs);
+        activeFadeResolve = resolve;
+        activeFadeTimer = setInterval(() => {
+          const t = Math.min(1, (Date.now() - startTime) / durationMs);
           audioEl.volume = startVol + (target - startVol) * t;
-          if (t < 1) {
-            activeFadeRaf = requestAnimationFrame(step);
-          } else {
-            activeFadeRaf = null;
-            resolve();
+          if (t >= 1) {
+            clearInterval(activeFadeTimer);
+            activeFadeTimer = null;
+            activeFadeTarget = null;
+            const res = activeFadeResolve;
+            activeFadeResolve = null;
+            if (res) res(true);
           }
-        }
-        activeFadeRaf = requestAnimationFrame(step);
+        }, 25);
       });
     }
 
@@ -1473,14 +1496,58 @@
       }
     }
 
+    let playbackGen = 0;
     let audioConsecutiveErrors = 0;
     let audioStallTimer = null;
+    let audioRetryCount = 0;
+    let lastRetryResumeAt = 0;
+    let lastAudioProgressTime = 0;
+    let lastInternalAudioOpAt = 0;
+    let isRecoveringAudio = false;
+    let pendingMetadataHandler = null;
+    let audioCtxStateListenerAdded = false;
+
+    function clearPendingMetadataHandler() {
+      if (pendingMetadataHandler) {
+        audioEl.removeEventListener('loadedmetadata', pendingMetadataHandler);
+        pendingMetadataHandler = null;
+      }
+    }
 
     function clearAudioStallTimer() {
       if (audioStallTimer) {
         clearTimeout(audioStallTimer);
         audioStallTimer = null;
       }
+    }
+
+    function internalPauseAudio() {
+      lastInternalAudioOpAt = Date.now();
+      audioEl.pause();
+    }
+
+    function resumeAudioCtxIfNeeded() {
+      if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function scheduleAudioStallTimer(track, myGen, delayMs = 12000) {
+      clearAudioStallTimer();
+      const baselineTime = audioEl.currentTime || 0;
+      audioStallTimer = setTimeout(() => {
+        audioStallTimer = null;
+        if (myGen !== playbackGen || !state.isPlaying) return;
+        const curr = getCurrentTrack();
+        if (!curr || curr.id !== track.id || curr.isAmbient || curr.isYouTube) return;
+        if (audioEl.paused || audioEl.ended) return;
+        const cur = audioEl.currentTime || 0;
+        const stalledAtStart = cur === 0 && audioEl.readyState < 3;
+        const stalledMidSong = baselineTime > 0 && cur > 0 && Math.abs(cur - baselineTime) < 0.25 && audioEl.readyState < 3;
+        if (stalledAtStart || stalledMidSong) {
+          attemptAudioRecovery(curr, stalledMidSong ? 'Stream stalled' : 'Slow or blocked stream');
+        }
+      }, delayMs);
     }
 
     function applyPlaybackRate() {
@@ -1509,13 +1576,17 @@
 
     function handleBrokenAudioStream(track, reason = 'Stream unavailable on this network') {
       clearAudioStallTimer();
+      clearPendingMetadataHandler();
+      isRecoveringAudio = false;
       if (!state.isPlaying || !track || track.isAmbient || track.isYouTube) return;
+      const myGen = playbackGen;
       audioConsecutiveErrors += 1;
       if (audioConsecutiveErrors <= 3 && state.queue.length > 1) {
         showToast(`${reason} — trying next song`);
         setTimeout(() => {
+          if (myGen !== playbackGen || !state.isPlaying) return;
           const curr = getCurrentTrack();
-          if (curr && curr.id === track.id && state.isPlaying) playNext();
+          if (curr && curr.id === track.id) playNext();
         }, 700);
       } else {
         state.isPlaying = false;
@@ -1524,27 +1595,128 @@
       }
     }
 
+    function attemptAudioRecovery(track, reason = 'Connection interrupted') {
+      clearAudioStallTimer();
+      clearPendingMetadataHandler();
+      if (!state.isPlaying || !track || track.isAmbient || track.isYouTube) return;
+      const myGen = playbackGen;
+      const isLiveRadio = track.source === 'Radio';
+      const resumeAt = (!isLiveRadio && Number.isFinite(audioEl.currentTime) && audioEl.currentTime > 2)
+        ? audioEl.currentTime
+        : 0;
+
+      if ((resumeAt > 0 || isLiveRadio) && audioRetryCount < 2) {
+        audioRetryCount += 1;
+        lastRetryResumeAt = resumeAt;
+        isRecoveringAudio = true;
+        lastInternalAudioOpAt = Date.now();
+        const targetVol = state.isMuted ? 0 : state.volume / 100;
+        showToast(isLiveRadio ? 'Reconnecting radio stream...' : 'Reconnecting stream...');
+        pendingMetadataHandler = () => {
+          pendingMetadataHandler = null;
+          if (myGen !== playbackGen || !state.isPlaying) return;
+          const curr = getCurrentTrack();
+          if (!curr || curr.id !== track.id) return;
+          if (resumeAt > 0 && Number.isFinite(audioEl.duration) && resumeAt < audioEl.duration - 1) {
+            try {
+              audioEl.currentTime = resumeAt;
+              lastAudioProgressTime = resumeAt;
+            } catch (e) {}
+          }
+        };
+        audioEl.addEventListener('loadedmetadata', pendingMetadataHandler, { once: true });
+        audioEl.src = track.previewUrl;
+        applyPlaybackRate();
+        audioEl.volume = targetVol;
+        scheduleAudioStallTimer(track, myGen, 12000);
+        audioEl.play().catch((err) => {
+          if (myGen !== playbackGen || (err && err.name === 'AbortError')) return;
+          handleBrokenAudioStream(track, reason);
+        });
+        return;
+      }
+      handleBrokenAudioStream(track, reason);
+    }
+
     audioEl.addEventListener('playing', () => {
       audioConsecutiveErrors = 0;
+      isRecoveringAudio = false;
       clearAudioStallTimer();
+      if (mediaSourceNode) resumeAudioCtxIfNeeded();
+    });
+
+    ['waiting', 'stalled'].forEach(evtName => {
+      audioEl.addEventListener(evtName, () => {
+        const track = getCurrentTrack();
+        if (!state.isPlaying || !track || track.isAmbient || track.isYouTube || audioEl.paused || audioEl.ended) return;
+        if (!audioStallTimer) {
+          scheduleAudioStallTimer(track, playbackGen, 12000);
+        }
+      });
+    });
+
+    audioEl.addEventListener('pause', () => {
+      if (isRecoveringAudio || audioEl.ended || (Date.now() - lastInternalAudioOpAt < 500)) return;
+      const track = getCurrentTrack();
+      if (!track || track.isAmbient || track.isYouTube) return;
+      if (state.isPlaying) {
+        playbackGen += 1;
+        state.isPlaying = false;
+        clearAudioStallTimer();
+        cancelFade();
+        updatePlayerUI();
+        renderCurrentViewIfTrackListVisible();
+      }
     });
 
     audioEl.addEventListener('error', () => {
       const track = getCurrentTrack();
       if (!track || track.isAmbient || track.isYouTube || !audioEl.getAttribute('src')) return;
-      handleBrokenAudioStream(track, 'Stream blocked or failed');
+      attemptAudioRecovery(track, 'Stream blocked or failed');
     });
 
     audioEl.addEventListener('timeupdate', () => {
       const track = getCurrentTrack();
       if (track && !track.isAmbient) {
-        if (audioEl.currentTime > 0) clearAudioStallTimer();
-        updateProgressUI(audioEl.currentTime, audioEl.duration || track.durationSec || 30);
+        const cur = audioEl.currentTime || 0;
+        if (cur > lastAudioProgressTime + 0.1) {
+          lastAudioProgressTime = cur;
+          clearAudioStallTimer();
+          if (audioRetryCount > 0 && cur >= lastRetryResumeAt + 15) {
+            audioRetryCount = 0;
+          }
+        }
+        updateProgressUI(cur, audioEl.duration || track.durationSec || 30);
       }
     });
 
     audioEl.addEventListener('ended', () => {
+      const track = getCurrentTrack();
+      if (track && !track.isAmbient && !track.isYouTube && track.source !== 'Radio') {
+        const dur = audioEl.duration;
+        if (Number.isFinite(dur) && dur >= 30 && audioEl.currentTime > 2 && audioEl.currentTime < dur - 8 && audioRetryCount < 1) {
+          attemptAudioRecovery(track, 'Stream ended early');
+          return;
+        }
+      }
       handleTrackEnded();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && activeFadeTimer && activeFadeTarget !== null) {
+        audioEl.volume = activeFadeTarget;
+        const res = activeFadeResolve;
+        clearInterval(activeFadeTimer);
+        activeFadeTimer = null;
+        activeFadeTarget = null;
+        activeFadeResolve = null;
+        if (res) res(true);
+      } else if (!document.hidden && state.isPlaying) {
+        const track = getCurrentTrack();
+        if (track && !track.isYouTube && mediaSourceNode) {
+          resumeAudioCtxIfNeeded();
+        }
+      }
     });
 
     let autoQueueLoading = false;
@@ -1578,10 +1750,12 @@
       // End-of-track Sleep Timer check
       if (state.sleepTimerMode === 'track') {
         cancelSleepTimer(true);
+        playbackGen += 1;
         state.isPlaying = false;
+        clearAudioStallTimer();
         stopAmbientSynth();
         stopYouTube();
-        audioEl.pause();
+        internalPauseAudio();
         updatePlayerUI();
         showToast('Sleep timer finished — paused after track');
         return;
@@ -1591,7 +1765,10 @@
         return;
       }
       if (state.currentIndex >= state.queue.length - 1 && state.autoQueue) {
+        const myGen = playbackGen;
+        const endedTrackId = getCurrentTrack()?.id;
         const added = await tryAutoQueueMore();
+        if (myGen !== playbackGen || !state.isPlaying || getCurrentTrack()?.id !== endedTrackId) return;
         if (added) {
           playTrackAt(state.currentIndex + 1);
           return;
@@ -1600,6 +1777,7 @@
       if (state.currentIndex < state.queue.length - 1 || state.repeatMode === 'all' || state.isShuffle) {
         playNext();
       } else {
+        playbackGen += 1;
         state.isPlaying = false;
         stopAmbientSynth();
         updatePlayerUI();
@@ -1632,14 +1810,21 @@
 
     function playTrackAt(index) {
       if (index < 0 || index >= state.queue.length) return;
+      playbackGen += 1;
+      const myGen = playbackGen;
       state.currentIndex = index;
       const track = getCurrentTrack();
       state.isPlaying = true;
       synthElapsed = 0;
+      audioRetryCount = 0;
+      lastRetryResumeAt = 0;
+      lastAudioProgressTime = 0;
+      isRecoveringAudio = false;
 
       cancelFade();
       clearAudioStallTimer();
-      audioEl.pause();
+      clearPendingMetadataHandler();
+      internalPauseAudio();
       stopAmbientSynth();
       stopYouTube();
       applyVolume();
@@ -1652,24 +1837,23 @@
         updateProgressUI(0, track.durationSec || 180);
         startAmbientSynth(track);
       } else {
-        ensureAudioGraph();
-        if (audioCtx && audioCtx.state === 'suspended') {
-          audioCtx.resume().catch(() => {});
+        // Keep audioEl on native playback unless user enabled non-flat EQ or visualizer
+        if (state.eqPreset && state.eqPreset !== 'flat') {
+          ensureAudioGraph();
         }
+        if (mediaSourceNode) resumeAudioCtxIfNeeded();
         const targetVol = state.isMuted ? 0 : state.volume / 100;
+        lastInternalAudioOpAt = Date.now();
         audioEl.src = track.previewUrl;
         applyPlaybackRate();
-        audioEl.volume = state.gentleFade ? 0 : targetVol;
+        audioEl.volume = (state.gentleFade && !document.hidden) ? 0 : targetVol;
         updateProgressUI(0, track.durationSec || 30);
-        audioStallTimer = setTimeout(() => {
-          const curr = getCurrentTrack();
-          if (curr && curr.id === track.id && state.isPlaying && audioEl.currentTime === 0 && audioEl.readyState < 3) {
-            handleBrokenAudioStream(curr, 'Slow or blocked stream');
-          }
-        }, 9000);
+        scheduleAudioStallTimer(track, myGen, 12000);
         audioEl.play().then(() => {
+          if (myGen !== playbackGen || !state.isPlaying) return;
           fadeAudioVolume(audioEl.volume, targetVol, 420);
-        }).catch(() => {
+        }).catch((err) => {
+          if (myGen !== playbackGen || (err && err.name === 'AbortError')) return;
           clearAudioStallTimer();
           applyVolume();
           showToast('Tap Play again to start audio preview');
@@ -1698,22 +1882,30 @@
       if (!track) return;
 
       if (state.isPlaying) {
+        playbackGen += 1;
+        const myGen = playbackGen;
         state.isPlaying = false;
+        isRecoveringAudio = false;
         clearAudioStallTimer();
+        clearPendingMetadataHandler();
         stopAmbientSynth();
         if (track.isYouTube && ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
           try { ytPlayer.pauseVideo(); } catch (e) {}
-        } else if (!track.isAmbient && track.previewUrl && state.gentleFade && !audioEl.paused) {
-          fadeAudioVolume(audioEl.volume, 0, 260).then(() => {
-            if (!state.isPlaying) {
-              audioEl.pause();
+        } else if (!track.isAmbient && track.previewUrl && state.gentleFade && !audioEl.paused && !document.hidden) {
+          fadeAudioVolume(audioEl.volume, 0, 260).then((completed) => {
+            if (completed && myGen === playbackGen && !state.isPlaying) {
+              internalPauseAudio();
               applyVolume();
             }
           });
         } else {
-          audioEl.pause();
+          cancelFade();
+          internalPauseAudio();
+          applyVolume();
         }
       } else {
+        playbackGen += 1;
+        const myGen = playbackGen;
         state.isPlaying = true;
         if (track.isYouTube && track.videoId) {
           if (ytReady && ytPlayer && typeof ytPlayer.playVideo === 'function') {
@@ -1724,16 +1916,29 @@
         } else if (track.isAmbient || !track.previewUrl) {
           startAmbientSynth(track);
         } else {
-          ensureAudioGraph();
-          if (audioCtx && audioCtx.state === 'suspended') {
-            audioCtx.resume().catch(() => {});
+          if (state.eqPreset && state.eqPreset !== 'flat') {
+            ensureAudioGraph();
           }
-          if (!audioEl.src || audioEl.src !== track.previewUrl) {
+          if (mediaSourceNode) resumeAudioCtxIfNeeded();
+          if (!audioEl.getAttribute('src') || audioEl.src !== track.previewUrl || audioEl.error) {
+            lastInternalAudioOpAt = Date.now();
             audioEl.src = track.previewUrl;
+            applyPlaybackRate();
           }
           const targetVol = state.isMuted ? 0 : state.volume / 100;
-          audioEl.volume = state.gentleFade ? 0 : targetVol;
-          audioEl.play().then(() => fadeAudioVolume(audioEl.volume, targetVol, 320)).catch(() => { applyVolume(); });
+          audioEl.volume = (state.gentleFade && !document.hidden) ? 0 : targetVol;
+          scheduleAudioStallTimer(track, myGen, 12000);
+          audioEl.play().then(() => {
+            if (myGen !== playbackGen || !state.isPlaying) return;
+            fadeAudioVolume(audioEl.volume, targetVol, 320);
+          }).catch((err) => {
+            if (myGen !== playbackGen || (err && err.name === 'AbortError')) return;
+            clearAudioStallTimer();
+            applyVolume();
+            state.isPlaying = false;
+            updatePlayerUI();
+            showToast('Tap Play again to resume audio');
+          });
         }
       }
       updatePlayerUI();
@@ -1756,6 +1961,7 @@
       if (state.queue.length === 0) return;
       const track = getCurrentTrack();
       if (!track.isAmbient && audioEl.currentTime > 3) {
+        lastAudioProgressTime = 0;
         audioEl.currentTime = 0;
         return;
       }
@@ -2750,6 +2956,10 @@
         aqBtn.classList.toggle('text-sec', !state.autoQueue);
       }
 
+      if ('mediaSession' in navigator && navigator.mediaSession.metadata) {
+        try { navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused'; } catch (e) {}
+      }
+
       lucide.createIcons();
     }
 
@@ -2779,10 +2989,14 @@
       const removingCurrent = idx === state.currentIndex;
       state.queue.splice(idx, 1);
       if (state.queue.length === 0) {
+        playbackGen += 1;
         state.currentIndex = 0;
         state.isPlaying = false;
+        isRecoveringAudio = false;
+        cancelFade();
         clearAudioStallTimer();
-        audioEl.pause();
+        clearPendingMetadataHandler();
+        internalPauseAudio();
         stopAmbientSynth();
         stopYouTube();
       } else if (idx < state.currentIndex) {
@@ -3430,7 +3644,9 @@
         const dur = ytPlayer.getDuration() || track.durationSec || 180;
         ytPlayer.seekTo(pct * dur, true);
       } else if (track && !track.isAmbient && audioEl.duration) {
-        audioEl.currentTime = pct * audioEl.duration;
+        const nextTime = pct * audioEl.duration;
+        lastAudioProgressTime = nextTime;
+        audioEl.currentTime = nextTime;
       } else if (track) {
         synthElapsed = Math.floor(pct * (track.durationSec || 180));
         updateProgressUI(synthElapsed, track.durationSec || 180);
@@ -3691,6 +3907,7 @@
       if (track && track.isYouTube && ytReady && ytPlayer && typeof ytPlayer.seekTo === 'function') {
         ytPlayer.seekTo(target, true);
       } else if (track && !track.isAmbient) {
+        lastAudioProgressTime = target;
         audioEl.currentTime = target;
       }
     };
@@ -3847,6 +4064,15 @@
         eqHigh.connect(analyserNode);
         analyserNode.connect(ctx.destination);
         applyEqPreset(state.eqPreset);
+        if (!audioCtxStateListenerAdded) {
+          ctx.addEventListener('statechange', () => {
+            if (state.isPlaying) {
+              const curr = getCurrentTrack();
+              if (curr && !curr.isYouTube) resumeAudioCtxIfNeeded();
+            }
+          });
+          audioCtxStateListenerAdded = true;
+        }
       } catch (e) {
         console.warn('[Svara] Web Audio EQ/Analyser unavailable:', e);
       }
@@ -4035,9 +4261,13 @@
           const remaining = state.sleepTimerEnd - Date.now();
           if (remaining <= 0) {
             cancelSleepTimer(true);
-            fadeAudioVolume(audioEl.volume, 0, 1500).then(() => {
+            const myGen = playbackGen;
+            fadeAudioVolume(audioEl.volume, 0, 1500).then((completed) => {
+              if (!completed || myGen !== playbackGen) return;
+              playbackGen += 1;
               state.isPlaying = false;
-              audioEl.pause();
+              clearAudioStallTimer();
+              internalPauseAudio();
               stopAmbientSynth();
               stopYouTube();
               applyVolume();
@@ -4136,8 +4366,13 @@
     function openNowPlaying() {
       const modal = document.getElementById('now-playing-modal');
       modal.classList.remove('hidden');
+      const curr = getCurrentTrack();
+      if (curr && !curr.isAmbient && !curr.isYouTube) {
+        ensureAudioGraph();
+        if (mediaSourceNode) resumeAudioCtxIfNeeded();
+      }
       updatePlayerUI();
-      fetchLyricsForTrack(getCurrentTrack());
+      fetchLyricsForTrack(curr);
       startVisualizer();
       lucide.createIcons();
     }
