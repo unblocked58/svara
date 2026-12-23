@@ -437,6 +437,9 @@
     <div id="yt-player-wrap" class="w-full aspect-video bg-black">
       <div id="yt-player-frame"></div>
     </div>
+    <div id="yt-ios-pip-hint" class="hidden px-3 py-1.5 border-t border-soft text-[10px] text-mut leading-snug">
+      iPhone PiP: tap fullscreen (&#x26F6;) inside the video, then swipe Home.
+    </div>
   </div>
 
 
@@ -993,12 +996,12 @@
       setYtMiniStatus('', null);
       if (!window.YT || !window.YT.Player) {
         // Fallback privacy-enhanced direct embed if YT IFrame API hasn't loaded or was blocked
-        wrap.innerHTML = `<iframe id="yt-direct-iframe" class="w-full h-full border-0" src="https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+        wrap.innerHTML = `<iframe id="yt-direct-iframe" class="w-full h-full border-0" src="https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&fs=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share" allowfullscreen webkitallowfullscreen></iframe>`;
         return;
       }
       if (!ytPlayer) {
         wrap.innerHTML = '<div id="yt-player-frame" class="w-full h-full"></div>';
-        const pVars = { autoplay: 1, controls: 1, modestbranding: 1, rel: 0, playsinline: 1 };
+        const pVars = { autoplay: 1, controls: 1, fs: 1, modestbranding: 1, rel: 0, playsinline: 1 };
         if (window.location && window.location.protocol && window.location.protocol.startsWith('http')) {
           pVars.origin = window.location.origin;
         }
@@ -1099,7 +1102,7 @@
         if (wrap) {
           ytPlayer = null;
           ytReady = false;
-          wrap.innerHTML = `<iframe id="yt-direct-iframe" class="w-full h-full border-0" src="https://www.youtube-nocookie.com/embed/${ytTrack.videoId}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+          wrap.innerHTML = `<iframe id="yt-direct-iframe" class="w-full h-full border-0" src="https://www.youtube-nocookie.com/embed/${ytTrack.videoId}?autoplay=1&playsinline=1&fs=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share" allowfullscreen webkitallowfullscreen></iframe>`;
         }
         setYtMiniStatus(`${reason} — trying direct YouTube player`, ytTrack);
         syncYouTubePip();
@@ -1110,6 +1113,17 @@
       updatePlayerUI();
       syncYouTubePip();
       showToast(reason);
+    }
+
+    function isIosDevice() {
+      const ua = navigator.userAgent || '';
+      return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    function updateYtIosPipHint(show) {
+      const el = document.getElementById('yt-ios-pip-hint');
+      if (!el) return;
+      el.classList.toggle('hidden', !(show && isIosDevice()));
     }
 
     function stopYouTube() {
@@ -1125,6 +1139,7 @@
       if (direct) direct.src = 'about:blank';
       setYtMiniStatus('', null);
       updateYtExternalLink(null);
+      updateYtIosPipHint(false);
       document.getElementById('yt-mini-container').classList.add('hidden');
       syncYouTubePip();
     }
@@ -1132,6 +1147,7 @@
     function startYouTube(videoId) {
       document.getElementById('yt-mini-container').classList.remove('hidden');
       document.getElementById('yt-player-wrap').classList.remove('hidden');
+      updateYtIosPipHint(true);
       const ytTrack = getCurrentTrack();
       const myGen = playbackGen;
       ensureYouTubeApiLoaded(videoId);
@@ -1468,8 +1484,10 @@
           if (res) res(true);
         }
         const track = getCurrentTrack();
-        if (track && track.isYouTube && state.isPlaying) {
-          // Give Android PiP auto-enter a brief window before treating hidden as screen-off pause.
+        const isNativeAndroid = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+        // Only auto-pause on hidden inside native Android (when not entering Android PiP).
+        // On iPhone Safari / web, calling pauseVideo() on visibilitychange kills native iOS PiP!
+        if (isNativeAndroid && track && track.isYouTube && state.isPlaying) {
           setTimeout(() => {
             const curr = getCurrentTrack();
             if (document.hidden && !document.body.classList.contains('svara-pip-mode') && curr && curr.isYouTube && state.isPlaying) {
