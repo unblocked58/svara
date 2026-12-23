@@ -2,8 +2,28 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#F7F5F0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Svara" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="./favicon.png" />
   <title>Svara — Calm Multi-Language Music</title>
+  <script>
+    (function () {
+      try {
+        var cap = window.Capacitor;
+        if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) {
+          if (typeof cap.getPlatform !== 'function' || cap.getPlatform() === 'android') {
+            document.documentElement.classList.add('cap-android');
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noai, noimageai" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -15,49 +35,28 @@
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
 
-  <!-- Site Password Gate -->
-  <div id="site-lock-screen" class="fixed inset-0 z-[100] flex items-center justify-center p-4" style="background-color: var(--bg-app);">
-    <div class="surface border border-soft rounded-3xl max-w-sm w-full p-7 shadow-xl space-y-5 text-center">
-      <div class="w-12 h-12 rounded-2xl accent-bg flex items-center justify-center mx-auto shadow-sm">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="white" stroke-width="2" stroke-linecap="round"/>
-          <path d="M7.5 15.5C7.5 12.46 9.51 10 12 10C14.49 10 16.5 12.46 16.5 15.5" stroke="white" stroke-width="2" stroke-linecap="round"/>
-          <circle cx="12" cy="17" r="2" fill="white"/>
-        </svg>
-      </div>
-      <div>
-        <h1 class="text-xl font-semibold tracking-tight">Svara</h1>
-        <p class="text-xs text-sec mt-1">Enter password to open Svara</p>
-      </div>
-      <div class="space-y-2.5 text-left">
-        <input id="site-pass-input" type="password" autocomplete="off" placeholder="Password" class="w-full px-4 py-2.5 rounded-xl subtle-bg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
-        <div id="site-pass-error" class="hidden text-xs text-[var(--warm)] px-1"></div>
-        <button id="btn-site-unlock" class="w-full py-2.5 rounded-xl accent-bg text-sm font-medium shadow-sm transition-colors">Unlock</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Main Workspace -->
   <div class="flex flex-1 min-h-0 overflow-hidden">
 
     <!-- Desktop Sidebar -->
     <aside class="hidden md:flex md:w-64 flex-col border-r border-soft surface shrink-0 p-4 gap-5 overflow-y-auto">
       <!-- Brand -->
-      <div class="flex items-center justify-between px-2 pt-1">
-        <div class="flex items-center gap-2.5">
+      <div class="flex items-center justify-between px-1 pt-1">
+        <button type="button" onclick="toggleLeftSidebar()" title="Open Svara Menu" class="flex items-center gap-2.5 px-1.5 py-1 rounded-xl hover:bg-[var(--bg-hover)] transition-colors text-left w-full">
           <!-- Original Svara Ripple/Leaf SVG Icon (Distinct from Spotify) -->
-          <div class="w-9 h-9 rounded-xl accent-bg flex items-center justify-center shadow-sm">
+          <div class="svara-brand-icon w-9 h-9 rounded-xl accent-bg flex items-center justify-center shadow-sm shrink-0">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="white" stroke-width="2" stroke-linecap="round"/>
               <path d="M7.5 15.5C7.5 12.46 9.51 10 12 10C14.49 10 16.5 12.46 16.5 15.5" stroke="white" stroke-width="2" stroke-linecap="round"/>
               <circle cx="12" cy="17" r="2" fill="white"/>
             </svg>
           </div>
-          <div>
+          <div class="min-w-0">
             <span class="text-lg font-semibold tracking-tight block leading-none">Svara</span>
             <span class="text-[11px] text-mut">Calm World Music</span>
           </div>
-        </div>
+          <i data-lucide="panel-left" class="w-4 h-4 text-mut ml-auto shrink-0"></i>
+        </button>
       </div>
 
       <!-- Primary Nav -->
@@ -81,6 +80,22 @@
           <i data-lucide="library" class="w-4 h-4"></i>
           <span>Your Library</span>
           <span class="ml-auto text-[11px] text-mut">4</span>
+        </button>
+        <button data-nav="liked" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left">
+          <i data-lucide="heart" class="w-4 h-4"></i>
+          <span>Liked Songs</span>
+        </button>
+        <button data-nav="recent" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left">
+          <i data-lucide="history" class="w-4 h-4"></i>
+          <span>Recently Played</span>
+        </button>
+        <button type="button" onclick="syncCatalogNow()" class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-sec hover:bg-[var(--bg-hover)] transition-colors text-left">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Sync Latest Songs</span>
+        </button>
+        <button type="button" onclick="openSettingsModal()" class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-sec hover:bg-[var(--bg-hover)] transition-colors text-left">
+          <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+          <span>App Icon &amp; Settings</span>
         </button>
       </nav>
 
@@ -111,37 +126,40 @@
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
 
       <!-- Top Header -->
-      <header class="h-16 border-b border-soft surface px-2.5 sm:px-4 md:px-6 flex items-center justify-between gap-1.5 sm:gap-3 shrink-0">
-        <!-- Mobile Brand -->
-        <div class="flex md:hidden items-center gap-1.5 shrink-0">
-          <div class="w-8 h-8 rounded-lg accent-bg flex items-center justify-center">
+      <header id="app-header" class="border-b border-soft surface px-3 sm:px-4 md:px-6 py-2 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 gap-y-2 sm:gap-3 shrink-0 z-30">
+        <!-- Mobile Brand (opens Left Sidebar Drawer) -->
+        <button id="btn-open-sidebar" type="button" onclick="toggleLeftSidebar()" aria-label="Open Svara menu" class="flex md:hidden items-center gap-2 shrink-0 order-1 rounded-xl pr-1.5 py-0.5 hover:bg-[var(--bg-hover)] active:scale-95 transition-all">
+          <div class="svara-brand-icon w-8 h-8 rounded-lg accent-bg flex items-center justify-center shadow-sm">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="white" stroke-width="2" stroke-linecap="round"/>
               <path d="M7.5 15.5C7.5 12.46 9.51 10 12 10C14.49 10 16.5 12.46 16.5 15.5" stroke="white" stroke-width="2" stroke-linecap="round"/>
               <circle cx="12" cy="17" r="2" fill="white"/>
             </svg>
           </div>
-          <span class="hidden sm:inline font-semibold text-base">Svara</span>
-        </div>
+          <span class="font-semibold text-base tracking-tight">Svara</span>
+          <i data-lucide="menu" class="w-3.5 h-3.5 text-mut"></i>
+        </button>
 
         <!-- Global Search Bar -->
-        <div class="flex-1 max-w-xl relative">
-          <i data-lucide="search" class="w-4 h-4 text-mut absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input
-            id="global-search-input"
-            type="text"
-            placeholder="Search any song, artist, or language (e.g. Hindi, Telugu, K-Pop, Jazz)..."
-            class="w-full pl-10 pr-9 sm:pr-16 py-2 rounded-full subtle-bg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition-all placeholder:text-[var(--text-muted)]"
-          />
-          <button id="btn-clear-search" class="hidden absolute right-9 top-1/2 -translate-y-1/2 text-mut hover:text-[var(--text-primary)] p-1">
-            <i data-lucide="x" class="w-3.5 h-3.5"></i>
-          </button>
-          <kbd class="hidden sm:inline-block absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] rounded surface border border-soft text-mut">/</kbd>
+        <div class="w-full order-3 md:order-2 md:w-auto md:flex-1 md:max-w-xl relative">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-mut absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              id="global-search-input"
+              type="text"
+              placeholder="Search any song, artist, or language (e.g. Hindi, Telugu, K-Pop, Jazz)..."
+              class="w-full pl-10 pr-9 sm:pr-16 py-2 rounded-full subtle-bg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition-all placeholder:text-[var(--text-muted)]"
+            />
+            <button id="btn-clear-search" class="hidden absolute right-2.5 sm:right-9 top-1/2 -translate-y-1/2 text-mut hover:text-[var(--text-primary)] p-1">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+            <kbd class="hidden sm:inline-block absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] rounded surface border border-soft text-mut">/</kbd>
+          </div>
           <div id="search-suggestions" class="hidden absolute left-0 right-0 top-[calc(100%+6px)] surface border border-soft rounded-2xl shadow-xl overflow-hidden z-50 max-h-96 overflow-y-auto"></div>
         </div>
 
         <!-- Right Controls -->
-        <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+        <div class="flex items-center gap-0.5 sm:gap-2 shrink-0 order-2 md:order-3 ml-auto md:ml-0">
           <button id="btn-open-mixer" title="Ambient Mixer & Equalizer" class="p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors relative">
             <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
             <span id="mixer-active-dot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[var(--accent)]"></span>
@@ -153,7 +171,7 @@
           <button id="btn-theme-toggle" title="Switch Theme" class="p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors">
             <i id="theme-icon" data-lucide="moon" class="w-4 h-4"></i>
           </button>
-          <button id="btn-open-lyrics" title="Lyrics" class="p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors">
+          <button id="btn-open-lyrics" title="Lyrics" class="hidden sm:inline-flex p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors">
             <i data-lucide="mic-2" class="w-4 h-4"></i>
           </button>
           <button id="btn-open-shortcuts" title="Keyboard Shortcuts (?)" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-xs font-medium text-sec transition-colors">
@@ -163,6 +181,9 @@
           <button id="btn-toggle-queue" title="Up Next Queue (Q)" class="p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors relative">
             <i data-lucide="list-music" class="w-4 h-4"></i>
             <span id="queue-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full accent-bg text-[10px] flex items-center justify-center font-semibold">0</span>
+          </button>
+          <button id="btn-open-settings" type="button" onclick="openSettingsModal()" title="App Icon & Settings" class="p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors">
+            <i data-lucide="settings" class="w-4 h-4"></i>
           </button>
           <button id="btn-toggle-ai-beta" type="button" aria-expanded="false" aria-controls="ai-drawer" title="Smart AI Song Finder (Beta — local, zero cookies)" class="px-2 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold flex items-center gap-1 sm:gap-1.5 shrink-0">
             <span class="beta-sparkle inline-flex items-center justify-center" aria-hidden="true">
@@ -189,6 +210,7 @@
         </main>
 
         <!-- Up Next Queue Drawer -->
+        <div id="queue-drawer-backdrop" onclick="toggleQueueDrawer(false)" aria-hidden="true"></div>
         <aside id="queue-drawer" class="hidden w-72 lg:w-80 border-l border-soft surface flex-col shrink-0 overflow-hidden">
           <div class="p-4 border-b border-soft flex items-center justify-between gap-2">
             <div class="min-w-0">
@@ -332,7 +354,7 @@
   </footer>
 
   <!-- Keyboard Shortcuts Modal -->
-  <div id="shortcuts-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="shortcuts-modal" class="hidden svara-modal-overlay fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="surface border border-soft rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -382,7 +404,7 @@
   </div>
 
   <!-- Create / Add to Playlist Modal -->
-  <div id="playlist-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="playlist-modal" class="hidden svara-modal-overlay fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="surface border border-soft rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between">
         <h2 id="pl-modal-title" class="font-semibold text-base">Create Playlist</h2>
@@ -409,7 +431,7 @@
       <div id="yt-mini-status-msg"></div>
       <div class="flex items-center gap-2">
         <a id="yt-status-open" href="#" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-full surface border border-soft text-[var(--text-primary)] font-medium">Open on YouTube</a>
-        <button id="yt-status-saavn" class="px-2 py-0.5 rounded-full accent-bg font-medium">Try JioSaavn</button>
+        <button id="yt-status-retry" type="button" class="px-2 py-0.5 rounded-full accent-bg font-medium">Retry</button>
       </div>
     </div>
     <div id="yt-player-wrap" class="w-full aspect-video bg-black">
@@ -438,7 +460,7 @@
 </div>
   
   <!-- Ambient Sound Mixer & Equalizer Modal -->
-  <div id="mixer-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="mixer-modal" class="hidden svara-modal-overlay fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="surface border border-soft rounded-3xl max-w-md w-full p-5 shadow-xl space-y-5">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -501,8 +523,48 @@
     </div>
   </div>
 
+  <!-- Left Slide-Over Sidebar Drawer (opened by tapping top-left Svara) -->
+  <div id="left-sidebar-backdrop" onclick="toggleLeftSidebar(false)" aria-hidden="true"></div>
+  <aside id="left-sidebar" aria-label="Svara Menu" class="surface">
+    <div class="px-4 pb-3 border-b border-soft flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="svara-brand-icon w-9 h-9 rounded-xl accent-bg flex items-center justify-center shadow-sm shrink-0">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="white" stroke-width="2" stroke-linecap="round"/>
+            <path d="M7.5 15.5C7.5 12.46 9.51 10 12 10C14.49 10 16.5 12.46 16.5 15.5" stroke="white" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="17" r="2" fill="white"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="font-semibold text-base leading-tight truncate">Svara</div>
+          <div class="text-[11px] text-mut truncate">Web &amp; iPhone App</div>
+        </div>
+      </div>
+      <button type="button" onclick="toggleLeftSidebar(false)" aria-label="Close menu" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec shrink-0">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <div id="left-sidebar-body" class="flex-1 overflow-y-auto px-3 py-3 space-y-4"></div>
+  </aside>
+
+  <!-- App Icon & Android Settings Modal -->
+  <div id="settings-modal" class="hidden svara-modal-overlay fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4" onclick="if (event.target.id === 'settings-modal') closeSettingsModal()">
+    <div class="surface border border-soft rounded-3xl max-w-md w-full p-5 shadow-xl space-y-4 max-h-[85dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="settings" class="w-5 h-5 text-[var(--accent)]"></i>
+          <h2 class="font-semibold text-base">App Icon & Settings</h2>
+        </div>
+        <button type="button" onclick="closeSettingsModal()" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="settings-modal-body" class="space-y-4"></div>
+    </div>
+  </div>
+
   <!-- Focus / Sleep Timer Modal -->
-  <div id="timer-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="timer-modal" class="hidden svara-modal-overlay fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="surface border border-soft rounded-3xl max-w-sm w-full p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -530,20 +592,20 @@
   <!-- Full-Screen Now Playing + Live Visualizer Overlay -->
   <div id="now-playing-modal" class="hidden flex flex-col" style="background-color: var(--bg-app);">
     <div id="np-backdrop"></div>
-    <div class="relative z-10 flex items-center justify-between px-5 py-4 border-b border-soft shrink-0">
-      <div class="flex items-center gap-2 text-xs text-sec">
-        <span class="font-semibold text-[var(--text-primary)]">Now Playing</span>
+    <div id="np-header" class="relative z-10 flex items-center justify-between px-5 py-4 border-b border-soft shrink-0">
+      <div class="flex items-center gap-2 text-xs text-sec min-w-0">
+        <span class="font-semibold text-[var(--text-primary)] shrink-0">Now Playing</span>
         <span>•</span>
-        <span id="np-source-label">Full Audio</span>
+        <span id="np-source-label" class="truncate">Full Audio</span>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 shrink-0">
         <button id="btn-np-mixer" class="px-3 py-1.5 rounded-full subtle-bg border border-soft text-xs font-medium text-sec hover:bg-[var(--bg-hover)]">Mixer & EQ</button>
         <button id="btn-close-now-playing" title="Close" class="p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec">
           <i data-lucide="chevron-down" class="w-5 h-5"></i>
         </button>
       </div>
     </div>
-    <div class="relative z-10 flex-1 min-h-0 overflow-y-auto p-5 md:p-8">
+    <div id="np-body" class="relative z-10 flex-1 min-h-0 overflow-y-auto p-5 md:p-8">
       <div class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
         <!-- Left: Art + Visualizer + Controls -->
         <div class="flex flex-col items-center space-y-5">
@@ -579,6 +641,20 @@
               <i data-lucide="timer" class="w-5 h-5"></i>
             </button>
           </div>
+          <div class="flex items-center justify-center gap-2 flex-wrap">
+            <button id="btn-np-shuffle" type="button" onclick="document.getElementById('btn-shuffle').click()" class="px-3 py-1.5 rounded-full subtle-bg border border-soft text-[11px] font-medium text-sec flex items-center gap-1.5 transition-colors">
+              <i data-lucide="shuffle" class="w-3.5 h-3.5"></i><span>Shuffle</span>
+            </button>
+            <button id="btn-np-repeat" type="button" onclick="document.getElementById('btn-repeat').click()" class="px-3 py-1.5 rounded-full subtle-bg border border-soft text-[11px] font-medium text-sec flex items-center gap-1.5 transition-colors">
+              <i data-lucide="repeat" class="w-3.5 h-3.5"></i><span id="np-repeat-label">Repeat</span>
+            </button>
+            <button id="btn-np-add-pl" type="button" onclick="document.getElementById('btn-player-add-pl').click()" class="px-3 py-1.5 rounded-full subtle-bg border border-soft text-[11px] font-medium text-sec flex items-center gap-1.5 transition-colors">
+              <i data-lucide="list-plus" class="w-3.5 h-3.5"></i><span>Playlist</span>
+            </button>
+            <button id="btn-np-queue" type="button" onclick="closeNowPlaying(); toggleQueueDrawer(true);" class="px-3 py-1.5 rounded-full subtle-bg border border-soft text-[11px] font-medium text-sec flex items-center gap-1.5 transition-colors">
+              <i data-lucide="list-music" class="w-3.5 h-3.5"></i><span>Queue</span>
+            </button>
+          </div>
         </div>
 
         <!-- Right: Live Lyrics Panel -->
@@ -603,6 +679,7 @@
   </div>
 
   <script>
+    if (!window.lucide) { window.lucide = { createIcons: function () {} }; }
     // YouTube Data API keys (YT_API_KEY, YT_API_KEY_2, YT_API_KEY_3) are kept server-side in Cloudflare Worker with automatic quota fallback.
     
 
@@ -753,13 +830,18 @@
     }
 
     const state = {
-      view: 'home', // 'home' | 'search' | 'languages' | 'library' | 'playlist'
+      view: 'home', // 'home' | 'search' | 'languages' | 'library' | 'liked' | 'recent' | 'playlist'
       activePlaylistId: null,
       selectedLanguage: 'all',
       myMixLangs: (() => { const saved = loadStorage('svara_my_mix_langs', []); return Array.isArray(saved) ? saved.filter(id => id && id !== 'all').slice(0, 4) : []; })(),
       activeQuickPick: null,
       catalogMode: 'all', // 'all' | 'jiosaavn' | 'radio' | 'full' (Audius) | 'youtube'
-      siteUnlocked: (() => { try { return sessionStorage.getItem('svara_site_unlocked_v2') === '1'; } catch (e) { return false; } })(),
+      appIcon: loadStorage('svara_app_icon', 'sage'),
+      ytPipEnabled: loadStorage('svara_yt_pip_enabled', true),
+      sidebarOpen: false,
+      latestTracks: {},
+      latestMeta: {},
+      lastCatalogSyncAt: 0,
       searchQuery: '',
       searchResults: [],
       searchPage: 1,
@@ -800,6 +882,58 @@
       sleepTimerMode: null
     };
 
+    // Native Svara Android plugin constants & helpers (declared before applyTheme/renderCurrentView)
+    const APP_ICON_THEMES = [
+      { id: 'sage',       label: 'Sage',       bg: '#4A7C59', fg: '#FFFFFF' },
+      { id: 'midnight',   label: 'Midnight',   bg: '#1A1E1C', fg: '#6DA37D' },
+      { id: 'terracotta', label: 'Clay',       bg: '#C87A5B', fg: '#FFF6F1' },
+      { id: 'ocean',      label: 'Ocean',      bg: '#4B6D88', fg: '#FFFFFF' },
+      { id: 'cream',      label: 'Cream',      bg: '#F7F5F0', fg: '#4A7C59' }
+    ];
+    let lastWidgetSig = '';
+
+    function getSvaraNative() {
+      return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SvaraNative) || null;
+    }
+
+    function applyBrandIconTheme() {
+      const theme = APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0];
+      const border = theme.id === 'cream' ? '1px solid rgba(74,124,89,0.28)' : (theme.id === 'midnight' ? '1px solid rgba(109,163,125,0.25)' : '1px solid transparent');
+      document.querySelectorAll('.svara-brand-icon').forEach(el => {
+        el.style.background = theme.bg;
+        el.style.border = border;
+        el.querySelectorAll('path').forEach(p => p.setAttribute('stroke', theme.fg));
+        el.querySelectorAll('circle').forEach(c => c.setAttribute('fill', theme.fg));
+      });
+    }
+
+    function syncYouTubePip() {
+      const native = getSvaraNative();
+      if (!native || typeof native.setYouTubePipState !== 'function') return;
+      const track = (typeof getCurrentTrack === 'function') ? getCurrentTrack() : null;
+      const active = Boolean(track && track.isYouTube && state.isPlaying);
+      native.setYouTubePipState({ active, enabled: Boolean(state.ytPipEnabled) }).catch(() => {});
+    }
+
+    function syncWidgetNow(force) {
+      const native = getSvaraNative();
+      if (!native || typeof native.syncWidgetState !== 'function') return;
+      const track = (typeof getCurrentTrack === 'function') ? getCurrentTrack() : null;
+      const payload = {
+        title: track ? formatDisplayTitle(track.title) : 'Ready to play',
+        artist: track ? (track.artist || 'Svara') : 'Pick a song in Svara',
+        source: track ? (track.source === 'Radio' ? 'Live Radio' : (track.isYouTube ? 'YouTube' : (track.source === 'Audius' ? 'Audius' : 'Full Track'))) : 'Svara',
+        isPlaying: Boolean(state.isPlaying),
+        artUrl: (track && track.art && /^https?:\/\//i.test(track.art)) ? track.art : '',
+        isDark: state.theme === 'dark',
+        iconStyle: state.appIcon || 'sage'
+      };
+      const sig = JSON.stringify(payload);
+      if (!force && sig === lastWidgetSig) return;
+      lastWidgetSig = sig;
+      native.syncWidgetState(payload).catch(() => {});
+    }
+
     // =========================================================================
     // 4. AUDIO ENGINE (HTML5 Audio + Web Audio EQ/Analyser/Mixer)
     // =========================================================================
@@ -821,7 +955,7 @@
       const box = document.getElementById('yt-mini-status');
       const msgEl = document.getElementById('yt-mini-status-msg');
       const openEl = document.getElementById('yt-status-open');
-      const saavnBtn = document.getElementById('yt-status-saavn');
+      const retryBtn = document.getElementById('yt-status-retry');
       if (!box || !msgEl) return;
       if (!msg) {
         box.classList.add('hidden');
@@ -830,8 +964,14 @@
       msgEl.textContent = msg;
       const vid = track && track.videoId;
       if (openEl && vid) openEl.href = `https://www.youtube.com/watch?v=${vid}`;
-      if (saavnBtn && track) {
-        saavnBtn.onclick = () => findPlayableAudio(track.title);
+      if (retryBtn && track) {
+        retryBtn.onclick = () => {
+          setYtMiniStatus('', null);
+          ytDirectFallbackUsed = false;
+          state.isPlaying = true;
+          startYouTube(track.videoId);
+          updatePlayerUI();
+        };
       }
       box.classList.remove('hidden');
     }
@@ -947,59 +1087,34 @@
       }
     }
 
-    async function fallbackYouTubeToPlayable(ytTrack, reason = 'YouTube blocked on this network') {
-      if (ytStallTimer) { clearTimeout(ytStallTimer); ytStallTimer = null; }
-      if (!ytTrack || !ytTrack.isYouTube || !state.isPlaying) return;
-      if (ytFallbackInProgress || ytFallbackAttemptedIds.has(ytTrack.id)) return;
-      ytFallbackInProgress = true;
-      ytFallbackAttemptedIds.add(ytTrack.id);
-      const myGen = playbackGen;
-      const cleanQ = cleanMusicQuery(ytTrack.title) || formatDisplayTitle(ytTrack.title);
-      try {
-        let match = null;
-        if (cleanQ && cleanQ.length >= 2) {
-          const saavnRes = await fetchJioSaavnTracks(cleanQ, ytTrack.language || 'Global', 1, 10);
-          if (myGen !== playbackGen || !state.isPlaying) return;
-          const rankedSaavn = rankSearchResults(saavnRes.tracks.filter(t => !t.isYouTube && t.previewUrl), cleanQ);
-          match = rankedSaavn[0] || null;
-          if (!match) {
-            const audList = await queryAudiusSingle(cleanQ, ytTrack.language || 'Global');
-            if (myGen !== playbackGen || !state.isPlaying) return;
-            const rankedAud = rankSearchResults(audList.filter(t => !t.isYouTube && t.previewUrl), cleanQ);
-            match = rankedAud[0] || null;
-          }
-        }
-        if (myGen !== playbackGen || !state.isPlaying) return;
-        const curr = getCurrentTrack();
-        if (!curr || curr.id !== ytTrack.id) return;
-        if (match) {
-          state.queue[state.currentIndex] = match;
-          ytConsecutiveErrors = 0;
-          showToast(`Playing direct audio: ${formatDisplayTitle(match.title)}`);
-          playTrackAt(state.currentIndex);
-          return;
-        }
-      } catch (e) {} finally {
-        ytFallbackInProgress = false;
-      }
+    let ytDirectFallbackUsed = false;
 
-      if (myGen !== playbackGen || !state.isPlaying) return;
-      ytConsecutiveErrors += 1;
-      setYtMiniStatus(reason, ytTrack);
-      if (ytConsecutiveErrors < 3 && state.queue.length > 1) {
-        showToast(`${reason} — trying next track`);
-        setTimeout(() => {
-          if (myGen === playbackGen && state.isPlaying && getCurrentTrack()?.id === ytTrack.id) playNext({ isErrorSkip: true });
-        }, 1200);
-      } else {
-        state.isPlaying = false;
-        updatePlayerUI();
-        showToast('YouTube blocked — try Full Songs or Live Radio');
+    async function fallbackYouTubeToPlayable(ytTrack, reason = 'YouTube video could not play in embed') {
+      if (ytStallTimer) { clearTimeout(ytStallTimer); ytStallTimer = null; }
+      if (!ytTrack || !ytTrack.isYouTube) return;
+      // Strict YouTube-only mode: NEVER search or substitute JioSaavn/Audius for a YouTube track!
+      if (!ytDirectFallbackUsed && ytTrack.videoId) {
+        ytDirectFallbackUsed = true;
+        const wrap = document.getElementById('yt-player-wrap');
+        if (wrap) {
+          ytPlayer = null;
+          ytReady = false;
+          wrap.innerHTML = `<iframe id="yt-direct-iframe" class="w-full h-full border-0" src="https://www.youtube-nocookie.com/embed/${ytTrack.videoId}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+        }
+        setYtMiniStatus(`${reason} — trying direct YouTube player`, ytTrack);
+        syncYouTubePip();
+        return;
       }
+      state.isPlaying = false;
+      setYtMiniStatus(`${reason} (stays on YouTube — no alternative substituted)`, ytTrack);
+      updatePlayerUI();
+      syncYouTubePip();
+      showToast(reason);
     }
 
     function stopYouTube() {
       pendingYtVideoId = null;
+      ytDirectFallbackUsed = false;
       if (ytFallbackTimer) { clearTimeout(ytFallbackTimer); ytFallbackTimer = null; }
       if (ytStallTimer) { clearTimeout(ytStallTimer); ytStallTimer = null; }
       if (ytTimerInterval) { clearInterval(ytTimerInterval); ytTimerInterval = null; }
@@ -1011,6 +1126,7 @@
       setYtMiniStatus('', null);
       updateYtExternalLink(null);
       document.getElementById('yt-mini-container').classList.add('hidden');
+      syncYouTubePip();
     }
 
     function startYouTube(videoId) {
@@ -1019,17 +1135,17 @@
       const ytTrack = getCurrentTrack();
       const myGen = playbackGen;
       ensureYouTubeApiLoaded(videoId);
+      syncYouTubePip();
       if (ytStallTimer) clearTimeout(ytStallTimer);
       ytStallTimer = setTimeout(() => {
         ytStallTimer = null;
         if (myGen !== playbackGen || !state.isPlaying) return;
         const curr = getCurrentTrack();
         if (!curr || !curr.isYouTube || (ytTrack && curr.id !== ytTrack.id)) return;
-        // If YT API never became ready OR player never entered PLAYING/BUFFERING state, fall back silently
         let ytState = -1;
         try { if (ytReady && ytPlayer && typeof ytPlayer.getPlayerState === 'function') ytState = ytPlayer.getPlayerState(); } catch (e) {}
         if (!ytReady || (ytState !== YT.PlayerState.PLAYING && ytState !== YT.PlayerState.BUFFERING)) {
-          fallbackYouTubeToPlayable(curr, 'YouTube stalled or blocked');
+          fallbackYouTubeToPlayable(curr, 'YouTube player stalled');
         }
       }, 10000);
       if (ytTimerInterval) clearInterval(ytTimerInterval);
@@ -1044,6 +1160,7 @@
             sessionTaste.rewarded = true;
           }
           updateProgressUI(curT, dur);
+          if (typeof syncMediaPosition === 'function') syncMediaPosition(curT, dur, false, false);
           if (typeof syncLyricsToTime === 'function') syncLyricsToTime(curT);
         }
       }, 500);
@@ -1320,7 +1437,9 @@
           rewardSessionTaste(track, 1);
           sessionTaste.rewarded = true;
         }
-        updateProgressUI(cur, audioEl.duration || track.durationSec || 30);
+        const totalDur = audioEl.duration || track.durationSec || 30;
+        updateProgressUI(cur, totalDur);
+        if (typeof syncMediaPosition === 'function') syncMediaPosition(cur, totalDur, track.source === 'Radio', false);
         if (typeof syncLyricsToTime === 'function') syncLyricsToTime(cur);
       }
     });
@@ -1338,18 +1457,42 @@
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && activeFadeTimer && activeFadeTarget !== null) {
-        audioEl.volume = activeFadeTarget;
-        const res = activeFadeResolve;
-        clearInterval(activeFadeTimer);
-        activeFadeTimer = null;
-        activeFadeTarget = null;
-        activeFadeResolve = null;
-        if (res) res(true);
-      } else if (!document.hidden && state.isPlaying) {
+      if (document.hidden) {
+        if (activeFadeTimer && activeFadeTarget !== null) {
+          audioEl.volume = activeFadeTarget;
+          const res = activeFadeResolve;
+          clearInterval(activeFadeTimer);
+          activeFadeTimer = null;
+          activeFadeTarget = null;
+          activeFadeResolve = null;
+          if (res) res(true);
+        }
         const track = getCurrentTrack();
-        if (track && !track.isYouTube && mediaSourceNode) {
-          resumeAudioCtxIfNeeded();
+        if (track && track.isYouTube && state.isPlaying) {
+          // Give Android PiP auto-enter a brief window before treating hidden as screen-off pause.
+          setTimeout(() => {
+            const curr = getCurrentTrack();
+            if (document.hidden && !document.body.classList.contains('svara-pip-mode') && curr && curr.isYouTube && state.isPlaying) {
+              state.isPlaying = false;
+              if (ytTimerInterval) { clearInterval(ytTimerInterval); ytTimerInterval = null; }
+              if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+                try { ytPlayer.pauseVideo(); } catch (_) {}
+              }
+              updatePlayerUI();
+              syncYouTubePip();
+            }
+          }, 450);
+        }
+      } else {
+        if (state.isPlaying) {
+          const track = getCurrentTrack();
+          if (track && !track.isYouTube && mediaSourceNode) {
+            resumeAudioCtxIfNeeded();
+          }
+        }
+        // Silently sync newest JioSaavn / YouTube releases if > 10 minutes stale
+        if (Date.now() - (state.lastCatalogSyncAt || 0) > 10 * 60 * 1000) {
+          if (typeof loadLatestReleases === 'function') loadLatestReleases(state.selectedLanguage, { force: true, silent: true });
         }
       }
     });
@@ -1711,7 +1854,7 @@
         if (externalSignal && externalSignal.aborted) return [];
         const linked = makeLinkedSignal(externalSignal, 7000);
         try {
-          const res = await fetch(url, { signal: linked.signal });
+          const res = await fetch(url, { signal: linked.signal, cache: 'no-store' });
           linked.cleanup();
           if (!res.ok) throw new Error(`Audius HTTP ${res.status}`);
           const json = await res.json();
@@ -1987,6 +2130,7 @@
         playCount: Number(track.playCount) || 0,
         label: decodeHtmlEntities(track.label || ''),
         year: String(track.year || ''),
+        releaseDate: String(track.releaseDate || ''),
         art: bestImg || DEFAULT_ART,
         previewUrl: proxied,
         audioUrl: proxied,
@@ -2035,7 +2179,7 @@
         const linked = makeLinkedSignal(externalSignal, ep.timeoutMs);
         const url = ep.url;
         try {
-          const res = await fetch(url, { signal: linked.signal });
+          const res = await fetch(url, { signal: linked.signal, cache: 'no-store' });
           linked.cleanup();
           if (!res.ok) throw new Error(`Saavn HTTP ${res.status}`);
           const json = await res.json();
@@ -2124,7 +2268,7 @@
       let data;
       const ytLinked = makeLinkedSignal(externalSignal, 7000);
       try {
-        const res = await fetch(url, { signal: ytLinked.signal });
+        const res = await fetch(url, { signal: ytLinked.signal, cache: 'no-store' });
         data = await res.json();
         if (!res.ok) {
           const msg = (data && data.error && data.error.message) ? data.error.message : `YouTube API HTTP ${res.status}`;
@@ -2149,6 +2293,8 @@
           album: 'YouTube Music',
           language: languageLabel,
           durationSec: 0,
+          publishedAt: String(snip.publishedAt || ''),
+          year: snip.publishedAt ? String(snip.publishedAt).slice(0, 4) : '',
           art: (snip.thumbnails && (snip.thumbnails.high || snip.thumbnails.medium || snip.thumbnails.default) || {}).url || DEFAULT_ART,
           previewUrl: `https://www.youtube.com/watch?v=${vid}`,
           isYouTube: true,
@@ -2186,7 +2332,7 @@
       const url = `${WORKER_BASE}/radio?q=${encodeURIComponent(query || 'hindi')}`;
       const radioLinked = makeLinkedSignal(externalSignal, 7000);
       try {
-        const res = await fetch(url, { signal: radioLinked.signal });
+        const res = await fetch(url, { signal: radioLinked.signal, cache: 'no-store' });
         if (!res.ok) throw new Error('Radio request failed');
         const stations = await res.json();
         return (Array.isArray(stations) ? stations : [])
@@ -2620,20 +2766,123 @@
       return { tracks, hasMore: false, page: 1, total: tracks.length, query: qSingle };
     }
 
+    let nativeMediaHandlersBound = false;
+    let lastMediaPosSyncAt = 0;
+
+    function getNativeMediaSession() {
+      return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MediaSession) || null;
+    }
+
+    function seekToSeconds(sec) {
+      const track = getCurrentTrack();
+      if (!track || track.source === 'Radio') return;
+      const target = Math.max(0, Number(sec) || 0);
+      if (track.isYouTube && ytReady && ytPlayer && typeof ytPlayer.seekTo === 'function') {
+        const dur = ytPlayer.getDuration() || track.durationSec || 180;
+        const clamped = Math.min(target, dur);
+        try { ytPlayer.seekTo(clamped, true); } catch (_) {}
+        updateProgressUI(clamped, dur);
+        syncMediaPosition(clamped, dur, false, true);
+      } else if (!track.isYouTube && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+        const clamped = Math.min(target, audioEl.duration);
+        lastAudioProgressTime = clamped;
+        audioEl.currentTime = clamped;
+        updateProgressUI(clamped, audioEl.duration);
+        syncMediaPosition(clamped, audioEl.duration, false, true);
+      }
+    }
+
+    function syncMediaPosition(currSec, totalSec, isLive, force) {
+      const now = Date.now();
+      if (!force && now - lastMediaPosSyncAt < 1800) return;
+      lastMediaPosSyncAt = now;
+
+      const duration = isLive || !Number.isFinite(totalSec) || totalSec <= 0 ? 0 : totalSec;
+      const position = duration > 0 ? Math.min(Math.max(0, currSec || 0), duration) : 0;
+      const playbackRate = state.isPlaying ? (Number(state.playbackRate) || 1) : 0;
+
+      const nativeMS = getNativeMediaSession();
+      if (nativeMS && typeof nativeMS.setPositionState === 'function') {
+        if (duration > 0) {
+          nativeMS.setPositionState({ duration, playbackRate, position }).catch(() => {});
+        }
+        return;
+      }
+
+      if ('mediaSession' in navigator && typeof navigator.mediaSession.setPositionState === 'function' && duration > 0) {
+        try {
+          navigator.mediaSession.setPositionState({ duration, playbackRate, position });
+        } catch (_) {}
+      }
+    }
+
+    function syncMediaSession(track) {
+      if (!track) return;
+
+      const title = formatDisplayTitle(track.title) || 'Svara';
+      const artist = track.artist || 'Svara';
+      const album = track.album || track.language || 'Svara Music';
+      const httpArt = track.art && /^https?:\/\//i.test(track.art)
+        ? [{ src: track.art, sizes: '512x512', type: 'image/jpeg' }]
+        : [];
+      const playbackState = state.isPlaying ? 'playing' : 'paused';
+
+      const nativeMS = getNativeMediaSession();
+      if (nativeMS) {
+        try {
+          if (!nativeMediaHandlersBound && typeof nativeMS.setActionHandler === 'function') {
+            nativeMediaHandlersBound = true;
+            nativeMS.setActionHandler({ action: 'play' }, () => { if (!state.isPlaying) togglePlayPause(); });
+            nativeMS.setActionHandler({ action: 'pause' }, () => { if (state.isPlaying) togglePlayPause(); });
+            nativeMS.setActionHandler({ action: 'previoustrack' }, () => playPrev());
+            nativeMS.setActionHandler({ action: 'nexttrack' }, () => playNext());
+            nativeMS.setActionHandler({ action: 'seekto' }, (details) => {
+              if (details && typeof details.seekTime === 'number') seekToSeconds(details.seekTime);
+            });
+            nativeMS.setActionHandler({ action: 'seekbackward' }, (details) => {
+              const offset = (details && details.seekOffset) || 10;
+              const t = getCurrentTrack();
+              const cur = (t && t.isYouTube && ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === 'function')
+                ? (ytPlayer.getCurrentTime() || 0)
+                : (audioEl.currentTime || 0);
+              seekToSeconds(Math.max(0, cur - offset));
+            });
+            nativeMS.setActionHandler({ action: 'seekforward' }, (details) => {
+              const offset = (details && details.seekOffset) || 10;
+              const t = getCurrentTrack();
+              const cur = (t && t.isYouTube && ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === 'function')
+                ? (ytPlayer.getCurrentTime() || 0)
+                : (audioEl.currentTime || 0);
+              seekToSeconds(cur + offset);
+            });
+            nativeMS.setActionHandler({ action: 'stop' }, () => {
+              if (state.isPlaying) togglePlayPause();
+            });
+          }
+          nativeMS.setMetadata({ title, artist, album, artwork: httpArt }).catch(() => {});
+          nativeMS.setPlaybackState({ playbackState }).catch(() => {});
+        } catch (_) {}
+        return;
+      }
+
+      if ('mediaSession' in navigator) {
+        try {
+          const webArt = track.art ? [{ src: track.art, sizes: '512x512', type: 'image/jpeg' }] : [];
+          navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album, artwork: webArt });
+          navigator.mediaSession.playbackState = playbackState;
+          navigator.mediaSession.setActionHandler('play', () => { if (!state.isPlaying) togglePlayPause(); });
+          navigator.mediaSession.setActionHandler('pause', () => { if (state.isPlaying) togglePlayPause(); });
+          navigator.mediaSession.setActionHandler('previoustrack', playPrev);
+          navigator.mediaSession.setActionHandler('nexttrack', playNext);
+          navigator.mediaSession.setActionHandler('seekto', (details) => {
+            if (details && typeof details.seekTime === 'number') seekToSeconds(details.seekTime);
+          });
+        } catch (_) {}
+      }
+    }
+
     function updateMediaSession(track) {
-      if (!('mediaSession' in navigator) || !track) return;
-      try {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: formatDisplayTitle(track.title),
-          artist: track.artist || 'Svara',
-          album: track.album || track.language || 'Svara Music',
-          artwork: track.art ? [{ src: track.art, sizes: '300x300', type: 'image/jpeg' }] : []
-        });
-        navigator.mediaSession.setActionHandler('play', () => { if (!state.isPlaying) togglePlayPause(); });
-        navigator.mediaSession.setActionHandler('pause', () => { if (state.isPlaying) togglePlayPause(); });
-        navigator.mediaSession.setActionHandler('previoustrack', playPrev);
-        navigator.mediaSession.setActionHandler('nexttrack', playNext);
-      } catch (e) {}
+      syncMediaSession(track);
     }
 
     function prioritizePlayableFirst(tracks) {
@@ -2802,7 +3051,91 @@
         window.selectQuickPick(qp.label, qp.query);
       } else {
         loadLanguageTracks(state.selectedLanguage, { fresh: state.view === 'home' || state.view === 'languages' });
+        if (state.view === 'home') loadLatestReleases(state.selectedLanguage, { force: false, silent: true });
       }
+    };
+
+    function formatSyncAge(ts) {
+      if (!ts) return 'live';
+      const mins = Math.floor((Date.now() - ts) / 60000);
+      if (mins < 1) return 'just now';
+      if (mins === 1) return '1m ago';
+      if (mins < 60) return `${mins}m ago`;
+      return `${Math.floor(mins / 60)}h ago`;
+    }
+
+    async function loadLatestReleases(langId = state.selectedLanguage, options = {}) {
+      const mode = state.catalogMode === 'radio' ? 'all' : state.catalogMode;
+      const cacheKey = `${mode}:${langId}`;
+      const force = Boolean(options.force);
+      const existing = state.latestTracks[cacheKey];
+      const existingMeta = state.latestMeta[cacheKey];
+      if (!force && existing && existing.length && existingMeta && (Date.now() - existingMeta.at < 5 * 60 * 1000)) {
+        return;
+      }
+      state.latestMeta[cacheKey] = { ...(existingMeta || {}), loading: true, at: existingMeta?.at || 0 };
+      if (!options.silent && state.view === 'home') renderCurrentView();
+
+      const langObj = LANGUAGES.find(l => l.id === langId) || LANGUAGES[0];
+      const currentYear = new Date().getFullYear();
+      const mixNames = langId === 'mymix'
+        ? (state.myMixLangs || []).map(id => (LANGUAGES.find(l => l.id === id) || {}).label).filter(Boolean).map(s => s.split(' ')[0].toLowerCase())
+        : [];
+      const isJunkYearTitle = (t) => {
+        const clean = String(t?.title || '').trim();
+        return /^(19|20)\d{2}$/.test(clean) || /^20\d{2}\s+(song|hits|playlist)$/i.test(clean);
+      };
+
+      try {
+        let fresh = [];
+        if (mode === 'youtube') {
+          const queries = langId === 'all'
+            ? ['new hindi official song', 'new telugu official song', 'new english official music video']
+            : (mixNames.length ? mixNames.map(n => `new ${n} official song`) : [`new ${langObj.label.split(' ')[0].toLowerCase()} official song`]);
+          const batches = await Promise.allSettled(queries.map(q => fetchTracksFromYouTube(q, langObj.label)));
+          batches.forEach(b => {
+            if (b.status === 'fulfilled' && Array.isArray(b.value)) fresh.push(...b.value);
+          });
+          fresh = dedupeTracks(fresh)
+            .filter(t => !isJunkYearTitle(t) && (!t.durationSec || t.durationSec <= 1200))
+            .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
+        } else {
+          const queries = langId === 'all'
+            ? ['new hindi song', 'new telugu song', 'new tamil song', 'new english song']
+            : (mixNames.length ? mixNames.map(n => `new ${n} song`) : [`new ${langObj.label.split(' ')[0].toLowerCase()} song`]);
+          const batches = await Promise.allSettled(queries.map(q => fetchJioSaavnTracks(q, langObj.label, 1, 14)));
+          batches.forEach(b => {
+            if (b.status === 'fulfilled' && b.value && Array.isArray(b.value.tracks)) fresh.push(...b.value.tracks);
+          });
+          fresh = dedupeTracks(fresh)
+            .filter(t => !isJunkYearTitle(t) && (Number(t.year) || 0) >= currentYear - 2 && !/mashup|ringtone|status|karaoke|nonstop|jukebox/i.test(t.title || ''))
+            .sort((a, b) => {
+              const rd = String(b.releaseDate || '').localeCompare(String(a.releaseDate || ''));
+              if (rd !== 0) return rd;
+              const yd = (Number(b.year) || 0) - (Number(a.year) || 0);
+              if (yd !== 0) return yd;
+              return (Number(b.playCount) || 0) - (Number(a.playCount) || 0);
+            });
+        }
+        state.latestTracks[cacheKey] = fresh.slice(0, 14);
+        state.latestMeta[cacheKey] = { loading: false, at: Date.now() };
+        state.lastCatalogSyncAt = Date.now();
+      } catch (e) {
+        state.latestMeta[cacheKey] = { loading: false, at: existingMeta?.at || 0 };
+      }
+      if (state.view === 'home') renderCurrentView();
+    }
+
+    window.syncCatalogNow = async function() {
+      searchCache.clear();
+      state.languageTracks = {};
+      state.latestTracks = {};
+      showToast('Syncing newest songs from JioSaavn & YouTube...');
+      await Promise.allSettled([
+        loadLanguageTracks(state.selectedLanguage, { fresh: true, clearFilters: false }),
+        loadLatestReleases(state.selectedLanguage, { force: true })
+      ]);
+      showToast('Catalog synced with latest releases');
     };
 
     window.refreshHomeTracks = function() {
@@ -2810,9 +3143,11 @@
         const qp = state.activeQuickPick;
         state.activeQuickPick = null;
         window.selectQuickPick(qp.label, qp.query);
+        loadLatestReleases(state.selectedLanguage, { force: true, silent: true });
         return;
       }
       loadLanguageTracks(state.selectedLanguage, { fresh: true });
+      loadLatestReleases(state.selectedLanguage, { force: true, silent: true });
     };
 
     async function loadLanguageTracks(langId, options = {}) {
@@ -2824,8 +3159,10 @@
       const forceFresh = !!options.fresh;
       if (!forceFresh && state.languageTracks[cacheKey]) {
         renderCurrentView();
+        if (state.view === 'home') loadLatestReleases(langId, { force: false, silent: true });
         return;
       }
+      if (state.view === 'home') loadLatestReleases(langId, { force: false, silent: true });
       // Every uncached load (first open in a session) and every manual Refresh fetches fresh shuffled songs
       const langObj = LANGUAGES.find(l => l.id === langId) || LANGUAGES[0];
       state.isLoading = true;
@@ -2901,7 +3238,7 @@
     let searchSuggestions = [];
     let activeSuggestionIdx = -1;
     const searchCache = new Map();
-    const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
+    const SEARCH_CACHE_TTL_MS = 2 * 60 * 1000;
 
     function getSearchCacheKey(mode, q) {
       return `${mode}:${stripDiacritics(normalizeSearchInput(q)).toLowerCase()}`;
@@ -3466,9 +3803,42 @@
         aqBtn.classList.toggle('text-sec', !state.autoQueue);
       }
 
-      if ('mediaSession' in navigator && navigator.mediaSession.metadata) {
+      const npShuf = document.getElementById('btn-np-shuffle');
+      if (npShuf) {
+        npShuf.classList.toggle('accent-soft-bg', state.isShuffle);
+        npShuf.classList.toggle('border-transparent', state.isShuffle);
+        npShuf.classList.toggle('text-sec', !state.isShuffle);
+      }
+      const npRep = document.getElementById('btn-np-repeat');
+      const npRepLabel = document.getElementById('np-repeat-label');
+      if (npRep) {
+        const repOn = state.repeatMode !== 'none';
+        npRep.classList.toggle('accent-soft-bg', repOn);
+        npRep.classList.toggle('border-transparent', repOn);
+        npRep.classList.toggle('text-sec', !repOn);
+        if (npRepLabel) {
+          npRepLabel.textContent = state.repeatMode === 'one' ? 'Repeat 1' : (state.repeatMode === 'all' ? 'Repeat All' : 'Repeat');
+        }
+      }
+
+      const nativeMS = getNativeMediaSession();
+      if (nativeMS && track) {
+        try {
+          nativeMS.setPlaybackState({ playbackState: state.isPlaying ? 'playing' : 'paused' }).catch(() => {});
+          const dur = (track.isYouTube && ytReady && ytPlayer && typeof ytPlayer.getDuration === 'function')
+            ? (ytPlayer.getDuration() || track.durationSec || 0)
+            : (audioEl.duration || track.durationSec || 0);
+          const cur = (track.isYouTube && ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === 'function')
+            ? (ytPlayer.getCurrentTime() || 0)
+            : (audioEl.currentTime || 0);
+          syncMediaPosition(cur, dur, track.source === 'Radio', true);
+        } catch (_) {}
+      } else if ('mediaSession' in navigator && navigator.mediaSession.metadata) {
         try { navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused'; } catch (e) {}
       }
+
+      if (typeof syncWidgetNow === 'function') syncWidgetNow(false);
+      if (typeof syncYouTubePip === 'function') syncYouTubePip();
 
       lucide.createIcons();
     }
@@ -3742,7 +4112,7 @@
       return state.catalogMode === 'all' ? 'Full-length playable audio (JioSaavn + Audius) — use YouTube tab to search YouTube' :
         state.catalogMode === 'jiosaavn' ? 'Full-length, ad-free songs via JioSaavn' :
         state.catalogMode === 'radio' ? 'Live radio stations — try "hindi", "lofi", "jazz", or "telugu"' :
-        state.catalogMode === 'youtube' ? 'YouTube embeds — press Enter to search (saves daily quota)' :
+        state.catalogMode === 'youtube' ? 'Strict YouTube embeds only — never swaps to JioSaavn or Audius' :
         'Full-length independent tracks via Audius';
     }
 
@@ -3800,7 +4170,7 @@
                 <i data-lucide="shuffle" class="w-4 h-4"></i>
               </div>
               <div class="min-w-0">
-                <div class="text-xs font-semibold truncate">${escapeHtml(activeLangObj.label)} Mix</div>
+                <div class="text-xs font-semibold truncate">${activeLangObj.id === 'all' ? 'World Mix' : `${escapeHtml(activeLangObj.label)} Mix`}</div>
                 <div class="text-[11px] text-mut truncate">Freshly shuffled</div>
               </div>
             </button>
@@ -3826,6 +4196,48 @@
               </div>
             </button>
           </section>
+
+          ${(() => {
+            const latestMode = state.catalogMode === 'radio' ? 'all' : state.catalogMode;
+            const latestKey = `${latestMode}:${state.selectedLanguage}`;
+            const latestList = state.latestTracks[latestKey] || [];
+            const latestInfo = state.latestMeta[latestKey] || {};
+            if (!latestList.length && !latestInfo.loading) return '';
+            return `
+              <!-- Live Latest Releases Shelf -->
+              <section id="latest-releases-section" class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <h2 class="text-lg font-semibold flex items-center gap-2">
+                      <span>Latest Releases</span>
+                      <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold accent-soft-bg">NEW</span>
+                    </h2>
+                    <p class="text-xs text-sec truncate">Live from ${latestMode === 'youtube' ? 'YouTube' : 'JioSaavn'} • updated ${formatSyncAge(latestInfo.at)}</p>
+                  </div>
+                  <button type="button" onclick="syncCatalogNow()" class="px-3 py-1.5 rounded-full surface border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec flex items-center gap-1.5 shrink-0 transition-colors">
+                    <i data-lucide="refresh-cw" class="w-3 h-3 ${latestInfo.loading ? 'animate-spin' : ''}"></i>
+                    <span>Sync</span>
+                  </button>
+                </div>
+                ${latestList.length ? `
+                  <div class="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+                    ${latestList.map((t, idx) => `
+                      <button type="button" onclick="playTrackList(state.latestTracks['${latestKey}'], ${idx})" class="group shrink-0 w-36 surface border border-soft rounded-2xl p-2.5 text-left hover:shadow-md transition-all space-y-2">
+                        <div class="relative aspect-square rounded-xl overflow-hidden subtle-bg">
+                          <img src="${t.art || DEFAULT_ART}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                          <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/65 text-white text-[9px] font-semibold">${escapeHtml(t.year || (t.isYouTube ? 'YT' : 'New'))}</span>
+                        </div>
+                        <div>
+                          <div class="text-xs font-semibold truncate">${escapeHtml(formatDisplayTitle(t.title))}</div>
+                          <div class="text-[11px] text-mut truncate">${escapeHtml(t.artist)}</div>
+                        </div>
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : `<div class="p-3.5 rounded-2xl subtle-bg text-xs text-sec">Checking for newest releases…</div>`}
+              </section>
+            `;
+          })()}
 
           <!-- Browse by Language + Familiar Quick Picks + Randomized Track List -->
           <section class="space-y-3">
@@ -4077,6 +4489,51 @@
               </div>
             </div>
 
+            <div class="surface border border-soft rounded-2xl p-3.5 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm" style="background:${(APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0]).bg}; border:1px solid rgba(128,128,128,0.18);">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="${(APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0]).fg}" stroke-width="2.1" stroke-linecap="round"/>
+                    <path d="M7.5 15.5C7.5 12.46 9.51 10 12 10C14.49 10 16.5 12.46 16.5 15.5" stroke="${(APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0]).fg}" stroke-width="2" stroke-linecap="round"/>
+                    <circle cx="12" cy="17" r="2" fill="${(APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0]).fg}"/>
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold truncate">App Icon &amp; Settings</div>
+                  <div class="text-xs text-sec truncate">Icon: ${(APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0]).label} • YouTube PiP: ${state.ytPipEnabled ? 'ON' : 'OFF'}</div>
+                </div>
+              </div>
+              <button type="button" onclick="openSettingsModal()" class="px-3.5 py-2 rounded-full accent-soft-bg text-xs font-semibold shrink-0">Customize</button>
+            </div>
+
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-semibold">Your Playlists</h2>
+                <button onclick="openCreatePlaylistDialog()" class="text-xs font-medium text-[var(--accent)] hover:underline">+ New</button>
+              </div>
+              ${state.playlists.length ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  ${state.playlists.map(pl => `
+                    <div class="surface border border-soft rounded-2xl p-3.5 flex items-center justify-between gap-2.5 hover:bg-[var(--bg-hover)] transition-colors">
+                      <button onclick="openPlaylist('${pl.id}')" class="flex items-center gap-3 min-w-0 flex-1 text-left">
+                        <div class="w-10 h-10 rounded-xl accent-soft-bg flex items-center justify-center shrink-0">
+                          <i data-lucide="list-music" class="w-4 h-4 text-[var(--accent)]"></i>
+                        </div>
+                        <div class="min-w-0">
+                          <div class="text-sm font-semibold truncate">${escapeHtml(pl.name)}</div>
+                          <div class="text-xs text-mut">${pl.tracks.length} song${pl.tracks.length === 1 ? '' : 's'}</div>
+                        </div>
+                      </button>
+                      <div class="flex items-center gap-1 shrink-0">
+                        ${pl.tracks.length ? `<button onclick="playPlaylist('${pl.id}')" title="Play Playlist" class="p-2 rounded-full accent-bg"><i data-lucide="play" class="w-3.5 h-3.5 fill-current ml-0.5"></i></button>` : ''}
+                        <button onclick="deletePlaylist('${pl.id}')" title="Delete Playlist" class="p-2 rounded-full hover:bg-[var(--warm-soft)] text-mut hover:text-[var(--warm)] transition-colors"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<div class="p-4 rounded-2xl subtle-bg text-xs text-sec">No playlists yet. Tap "New Playlist" to create one.</div>`}
+            </div>
+
             <div class="space-y-3">
               <h2 class="text-base font-semibold">Liked Songs</h2>
               ${renderTrackRows(state.likedTracks, 'likedList')}
@@ -4088,6 +4545,66 @@
                 ${renderTrackRows(state.recentTracks, 'recentList')}
               </div>
             ` : ''}
+
+            <div class="surface border border-soft rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold">Svara Web &amp; PWA</div>
+                <div class="text-xs text-sec">Install on iPhone: Safari → Share → Add to Home Screen</div>
+                <div class="text-[11px] text-mut mt-1">Install on Android Chrome: Menu (⋮) → Install app / Add to Home screen</div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.view === 'liked') {
+        container.innerHTML = `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-[var(--warm-soft)] text-[var(--warm)] flex items-center justify-center shrink-0">
+                  <i data-lucide="heart" class="w-6 h-6 fill-current"></i>
+                </div>
+                <div>
+                  <h1 class="text-2xl font-semibold">Liked Songs</h1>
+                  <p class="text-xs text-sec">${state.likedTracks.length} saved track${state.likedTracks.length === 1 ? '' : 's'}</p>
+                </div>
+              </div>
+              ${state.likedTracks.length ? `
+                <div class="flex items-center gap-2">
+                  <button onclick="playTrackList(shuffleArray(state.likedTracks), 0)" class="px-3.5 py-2 rounded-full surface border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec flex items-center gap-1.5">
+                    <i data-lucide="shuffle" class="w-3.5 h-3.5"></i> Shuffle
+                  </button>
+                  <button onclick="playTrackList(state.likedTracks, 0)" class="px-4 py-2 rounded-full accent-bg text-xs font-medium flex items-center gap-1.5">
+                    <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i> Play All
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+            ${renderTrackRows(state.likedTracks, 'likedList')}
+          </div>
+        `;
+      } else if (state.view === 'recent') {
+        container.innerHTML = `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl accent-soft-bg flex items-center justify-center shrink-0">
+                  <i data-lucide="history" class="w-6 h-6"></i>
+                </div>
+                <div>
+                  <h1 class="text-2xl font-semibold">Recently Played</h1>
+                  <p class="text-xs text-sec">${state.recentTracks.length} track${state.recentTracks.length === 1 ? '' : 's'}</p>
+                </div>
+              </div>
+              ${state.recentTracks.length ? `
+                <div class="flex items-center gap-2">
+                  <button onclick="clearRecentTracks()" class="px-3.5 py-2 rounded-full surface border border-soft hover:bg-[var(--warm-soft)] text-xs font-medium text-mut hover:text-[var(--warm)]">Clear</button>
+                  <button onclick="playTrackList(state.recentTracks, 0)" class="px-4 py-2 rounded-full accent-bg text-xs font-medium flex items-center gap-1.5">
+                    <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i> Play All
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+            ${renderTrackRows(state.recentTracks, 'recentList')}
           </div>
         `;
       } else if (state.view === 'playlist') {
@@ -4121,6 +4638,21 @@
       if (pl && pl.tracks.length) playTrackList(pl.tracks, 0);
     };
 
+    window.deletePlaylist = function(plId) {
+      const pl = state.playlists.find(p => p.id === plId);
+      if (!pl) return;
+      state.playlists = state.playlists.filter(p => p.id !== plId);
+      saveStorage('svara_playlists', state.playlists);
+      renderSidebarPlaylists();
+      if (state.view === 'playlist' && state.activePlaylistId === plId) {
+        state.view = 'library';
+        state.activePlaylistId = null;
+        updateNavActive();
+      }
+      renderCurrentView();
+      showToast(`Deleted "${pl.name}"`);
+    };
+
     // =========================================================================
     // 8. PLAYLIST MODALS
     // =========================================================================
@@ -4135,7 +4667,7 @@
         </div>
       `;
       modal.classList.remove('hidden');
-      setTimeout(() => document.getElementById('new-pl-name').focus(), 50);
+      setTimeout(() => document.getElementById('new-pl-name')?.focus(), 50);
     }
 
     window.closePlaylistModal = function() {
@@ -4191,9 +4723,13 @@
     // 9. EVENT LISTENERS & KEYBOARD SHORTCUTS
     // =========================================================================
     function applyTheme() {
-      document.documentElement.classList.toggle('dark', state.theme === 'dark');
+      const dark = state.theme === 'dark';
+      document.documentElement.classList.toggle('dark', dark);
       const icon = document.getElementById('theme-icon');
-      icon.setAttribute('data-lucide', state.theme === 'dark' ? 'sun' : 'moon');
+      if (icon) icon.setAttribute('data-lucide', dark ? 'sun' : 'moon');
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', dark ? '#1A1E1C' : '#F7F5F0');
+      if (typeof syncWidgetNow === 'function') syncWidgetNow(true);
       lucide.createIcons();
     }
 
@@ -4205,10 +4741,15 @@
 
     document.querySelectorAll('.nav-btn, .nav-btn-mobile').forEach(btn => {
       btn.addEventListener('click', () => {
+        hideSearchSuggestions();
+        const inp = document.getElementById('global-search-input');
+        if (inp && document.activeElement === inp) inp.blur();
         state.view = btn.dataset.nav;
         updateNavActive();
         renderSidebarPlaylists();
         renderCurrentView();
+        const scroller = document.getElementById('main-scroll');
+        if (scroller) scroller.scrollTop = 0;
       });
     });
 
@@ -4304,15 +4845,12 @@
 
     document.getElementById('seek-slider').addEventListener('input', (e) => {
       const track = getCurrentTrack();
+      if (!track || track.source === 'Radio') return;
       const pct = Number(e.target.value) / 100;
-      if (track && track.isYouTube && ytReady && ytPlayer && typeof ytPlayer.seekTo === 'function') {
-        const dur = ytPlayer.getDuration() || track.durationSec || 180;
-        ytPlayer.seekTo(pct * dur, true);
-      } else if (track && !track.isYouTube && audioEl.duration) {
-        const nextTime = pct * audioEl.duration;
-        lastAudioProgressTime = nextTime;
-        audioEl.currentTime = nextTime;
-      }
+      const dur = (track.isYouTube && ytReady && ytPlayer && typeof ytPlayer.getDuration === 'function')
+        ? (ytPlayer.getDuration() || track.durationSec || 180)
+        : (audioEl.duration || track.durationSec || 0);
+      if (dur > 0) seekToSeconds(pct * dur);
     });
 
     document.getElementById('volume-slider').addEventListener('input', (e) => {
@@ -4337,6 +4875,8 @@
       }
       document.getElementById('queue-drawer').classList.toggle('hidden', !state.queueOpen);
       document.getElementById('queue-drawer').classList.toggle('flex', state.queueOpen);
+      const qBackdrop = document.getElementById('queue-drawer-backdrop');
+      if (qBackdrop) qBackdrop.classList.toggle('is-open', state.queueOpen);
     }
 
     document.getElementById('btn-toggle-queue').addEventListener('click', () => toggleQueueDrawer());
@@ -4351,7 +4891,6 @@
 
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', (e) => {
-      if (!state.siteUnlocked) return;
       const tag = (e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) {
         if (e.key === 'Escape') e.target.blur();
@@ -4408,77 +4947,6 @@
     // =========================================================================
     // 10. INITIALIZE APP
     // =========================================================================
-    const SITE_SALT = 'svara_gate_x7!';
-    const SITE_HASH = 'f9ececd7c0b4021d6b9b808475c96d7fc2009e8fabf2a51f1d617bc533987406';
-    let gateFailCount = 0;
-    let gateLockUntil = 0;
-
-    async function sha256Hex(str) {
-      if (window.crypto && window.crypto.subtle) {
-        const buf = new TextEncoder().encode(str);
-        const hashBuf = await window.crypto.subtle.digest('SHA-256', buf);
-        return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
-      }
-      function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
-      const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
-      let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-      const bytes = Array.from(new TextEncoder().encode(str));
-      const bitLen = bytes.length * 8;
-      bytes.push(0x80);
-      while ((bytes.length % 64) !== 56) bytes.push(0);
-      for (let i = 7; i >= 0; i--) bytes.push((bitLen / Math.pow(2, i * 8)) & 0xff);
-      for (let i = 0; i < bytes.length; i += 64) {
-        const W = new Array(64);
-        for (let t = 0; t < 16; t++) W[t] = (bytes[i+t*4]<<24)|(bytes[i+t*4+1]<<16)|(bytes[i+t*4+2]<<8)|bytes[i+t*4+3];
-        for (let t = 16; t < 64; t++) {
-          const s0 = rr(W[t-15],7)^rr(W[t-15],18)^(W[t-15]>>>3);
-          const s1 = rr(W[t-2],17)^rr(W[t-2],19)^(W[t-2]>>>10);
-          W[t] = (W[t-16]+s0+W[t-7]+s1)|0;
-        }
-        let [a,b,c,d,e,f,g,h] = H;
-        for (let t = 0; t < 64; t++) {
-          const S1 = rr(e,6)^rr(e,11)^rr(e,25), ch = (e&f)^((~e)&g), t1 = (h+S1+ch+K[t]+W[t])|0;
-          const S0 = rr(a,2)^rr(a,13)^rr(a,22), maj = (a&b)^(a&c)^(b&c), t2 = (S0+maj)|0;
-          h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0;
-        }
-        H = H.map((v, idx) => (v + [a,b,c,d,e,f,g,h][idx]) | 0);
-      }
-      return H.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
-    }
-
-    async function handleSiteUnlock() {
-      const errEl = document.getElementById('site-pass-error');
-      const input = document.getElementById('site-pass-input');
-      if (Date.now() < gateLockUntil) {
-        errEl.textContent = 'Too many attempts — wait a moment.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-      const val = (input.value || '').trim();
-      if (!val) return;
-      const digest = await sha256Hex(SITE_SALT + val);
-      input.value = '';
-      if (digest === SITE_HASH) {
-        gateFailCount = 0;
-        errEl.classList.add('hidden');
-        state.siteUnlocked = true;
-        try { sessionStorage.setItem('svara_site_unlocked_v2', '1'); } catch (e) {}
-        document.getElementById('site-lock-screen').classList.add('hidden');
-      } else {
-        gateFailCount += 1;
-        if (gateFailCount >= 3) gateLockUntil = Date.now() + 5000;
-        errEl.textContent = 'Incorrect password.';
-        errEl.classList.remove('hidden');
-      }
-    }
-
-    document.getElementById('btn-site-unlock').addEventListener('click', handleSiteUnlock);
-    document.getElementById('site-pass-input').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') handleSiteUnlock();
-    });
-    if (state.siteUnlocked) {
-      document.getElementById('site-lock-screen').classList.add('hidden');
-    }
 
     document.getElementById('btn-yt-minimize').addEventListener('click', () => {
       document.getElementById('yt-player-wrap').classList.toggle('hidden');
@@ -4610,7 +5078,13 @@
         if (i === idx) {
           const inLyrics = el.closest('#lyrics-scroll') && !document.getElementById('lyrics-modal').classList.contains('hidden');
           const inNp = el.closest('#np-lyrics-scroll') && !document.getElementById('now-playing-modal').classList.contains('hidden');
-          if (inLyrics || inNp) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (inLyrics || inNp) {
+            const scroller = el.closest('#lyrics-scroll, #np-lyrics-scroll');
+            if (scroller) {
+              const targetTop = el.offsetTop - (scroller.clientHeight / 2) + (el.clientHeight / 2);
+              scroller.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+            }
+          }
         }
       });
     }
@@ -5047,6 +5521,7 @@
     function openNowPlaying() {
       const modal = document.getElementById('now-playing-modal');
       modal.classList.remove('hidden');
+      modal.scrollTop = 0;
       const curr = getCurrentTrack();
       if (curr && !curr.isYouTube) {
         ensureAudioGraph();
@@ -5795,7 +6270,309 @@
     renderSpeedButtons();
     updateTimerUI();
 
+    function closeTopOverlay() {
+      const hideIfOpen = (id) => {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) {
+          el.classList.add('hidden');
+          return true;
+        }
+        return false;
+      };
+      if (hideIfOpen('settings-modal')) return true;
+      if (state.sidebarOpen) { toggleLeftSidebar(false); return true; }
+      if (hideIfOpen('shortcuts-modal')) return true;
+      if (hideIfOpen('mixer-modal')) return true;
+      if (hideIfOpen('timer-modal')) return true;
+      if (hideIfOpen('playlist-modal')) return true;
+      if (hideIfOpen('lyrics-modal')) return true;
+      if (state.queueOpen) { toggleQueueDrawer(false); return true; }
+      if (state.aiOpen) { toggleAiDrawer(false, { skipBtnAnim: true }); return true; }
+      const npEl = document.getElementById('now-playing-modal');
+      if (npEl && !npEl.classList.contains('hidden')) { closeNowPlaying(); return true; }
+      return false;
+    }
+
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && typeof window.Capacitor.Plugins.App.addListener === 'function') {
+      window.Capacitor.Plugins.App.addListener('backButton', ({ canGoBack }) => {
+        if (closeTopOverlay()) return;
+        if (state.view !== 'home') {
+          state.view = 'home';
+          updateNavActive();
+          renderSidebarPlaylists();
+          renderCurrentView();
+          const scroller = document.getElementById('main-scroll');
+          if (scroller) scroller.scrollTop = 0;
+          return;
+        }
+        if (canGoBack) history.back();
+        else if (window.Capacitor.Plugins.App.minimizeApp) window.Capacitor.Plugins.App.minimizeApp();
+      });
+    }
+
+    // Exposed globals for svara-updater.js diagnostics
+    window.state = state;
+    window.showToast = showToast;
+    window.getCurrentTrack = getCurrentTrack;
+
+    function renderLeftSidebar() {
+      const body = document.getElementById('left-sidebar-body');
+      if (!body) return;
+      const activeTheme = APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0];
+      const navItem = (nav, icon, label, badge = '') => {
+        const active = state.view === nav;
+        return `
+          <button type="button" onclick="navigateFromSidebar('${nav}')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left ${active ? 'accent-soft-bg' : 'text-sec hover:bg-[var(--bg-hover)]'}">
+            <i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i>
+            <span class="truncate">${label}</span>
+            ${badge !== '' ? `<span class="ml-auto text-[11px] font-semibold px-2 py-0.5 rounded-full subtle-bg text-mut">${badge}</span>` : ''}
+          </button>
+        `;
+      };
+      body.innerHTML = `
+        <div class="space-y-0.5">
+          <div class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-mut">Discover</div>
+          ${navItem('home', 'home', 'Home')}
+          ${navItem('search', 'search', 'Search')}
+          ${navItem('languages', 'globe', 'Languages')}
+          <button type="button" onclick="openLatestFromSidebar()" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] transition-colors text-left">
+            <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
+            <span class="truncate">Latest Releases</span>
+            <span class="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full accent-soft-bg">NEW</span>
+          </button>
+        </div>
+
+        <div class="space-y-0.5 pt-2 border-t border-soft">
+          <div class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-mut">Your Music</div>
+          ${navItem('library', 'library', 'Library')}
+          ${navItem('liked', 'heart', 'Liked Songs', state.likedTracks.length)}
+          ${navItem('recent', 'history', 'Recently Played', state.recentTracks.length)}
+        </div>
+
+        <div class="space-y-1 pt-2 border-t border-soft">
+          <div class="flex items-center justify-between px-3">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-mut">Playlists</span>
+            <button type="button" onclick="toggleLeftSidebar(false); openCreatePlaylistDialog();" class="p-1 rounded-lg hover:bg-[var(--bg-hover)] text-sec">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          ${state.playlists.length ? state.playlists.map(pl => `
+            <button type="button" onclick="toggleLeftSidebar(false); openPlaylist('${pl.id}');" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium text-left transition-colors ${state.view === 'playlist' && state.activePlaylistId === pl.id ? 'accent-soft-bg' : 'text-sec hover:bg-[var(--bg-hover)]'}">
+              <span class="truncate">${escapeHtml(pl.name)}</span>
+              <span class="text-[11px] text-mut shrink-0">${pl.tracks.length}</span>
+            </button>
+          `).join('') : `<div class="px-3 py-1 text-[11px] text-mut">No playlists yet</div>`}
+        </div>
+
+        <div class="space-y-0.5 pt-2 border-t border-soft">
+          <div class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-mut">Tools &amp; Preferences</div>
+          <button type="button" onclick="toggleLeftSidebar(false); document.getElementById('btn-open-mixer')?.click();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 shrink-0"></i>
+            <span>Sound Lab (Mixer &amp; EQ)</span>
+          </button>
+          <button type="button" onclick="toggleLeftSidebar(false); document.getElementById('btn-open-timer')?.click();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
+            <i data-lucide="timer" class="w-4 h-4 shrink-0"></i>
+            <span>Sleep Timer</span>
+          </button>
+          <button type="button" onclick="toggleLeftSidebar(false); toggleAiDrawer(true);" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
+            <i data-lucide="wand-sparkles" class="w-4 h-4 shrink-0"></i>
+            <span>Smart AI Finder</span>
+            <span class="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full accent-soft-bg">BETA</span>
+          </button>
+          <button type="button" onclick="toggleLeftSidebar(false); syncCatalogNow();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
+            <i data-lucide="refresh-cw" class="w-4 h-4 shrink-0"></i>
+            <span>Sync Latest Songs</span>
+            <span class="ml-auto text-[10px] text-mut">${formatSyncAge(state.lastCatalogSyncAt)}</span>
+          </button>
+          <button type="button" onclick="toggleLeftSidebar(false); openSettingsModal();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
+            <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
+            <span>App Icon &amp; Settings</span>
+            <span class="ml-auto text-[10px] text-mut">${escapeHtml(activeTheme.label)}</span>
+          </button>
+          <button type="button" onclick="document.getElementById('btn-theme-toggle')?.click(); renderLeftSidebar();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
+            <i data-lucide="${state.theme === 'dark' ? 'sun' : 'moon'}" class="w-4 h-4 shrink-0"></i>
+            <span>Appearance</span>
+            <span class="ml-auto text-[10px] text-mut">${state.theme === 'dark' ? 'Dark' : 'Light'}</span>
+          </button>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    window.toggleLeftSidebar = function(force) {
+      const next = typeof force === 'boolean' ? force : !state.sidebarOpen;
+      state.sidebarOpen = next;
+      const drawer = document.getElementById('left-sidebar');
+      const backdrop = document.getElementById('left-sidebar-backdrop');
+      if (next) renderLeftSidebar();
+      if (drawer) drawer.classList.toggle('is-open', next);
+      if (backdrop) backdrop.classList.toggle('is-open', next);
+    };
+
+    window.navigateFromSidebar = function(view) {
+      hideSearchSuggestions();
+      toggleLeftSidebar(false);
+      state.view = view;
+      updateNavActive();
+      renderSidebarPlaylists();
+      renderCurrentView();
+      const scroller = document.getElementById('main-scroll');
+      if (scroller) scroller.scrollTop = 0;
+    };
+
+    window.openLatestFromSidebar = function() {
+      toggleLeftSidebar(false);
+      state.view = 'home';
+      updateNavActive();
+      renderCurrentView();
+      loadLatestReleases(state.selectedLanguage, { force: true });
+      setTimeout(() => {
+        document.getElementById('latest-releases-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 150);
+    };
+
+    function renderSettingsModalBody() {
+      const body = document.getElementById('settings-modal-body');
+      if (!body) return;
+      const activeTheme = APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0];
+      body.innerHTML = `
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-semibold uppercase tracking-wider text-mut">App Icon &amp; Widget Theme</div>
+              <div class="text-xs text-sec">Updates the in-app Svara logo immediately (launcher icon &amp; home-screen widgets apply in the Android APK)</div>
+            </div>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full accent-soft-bg shrink-0">${escapeHtml(activeTheme.label)}</span>
+          </div>
+          <div class="grid grid-cols-5 gap-2">
+            ${APP_ICON_THEMES.map(ic => `
+              <button type="button" onclick="setSvaraAppIcon('${ic.id}')" class="flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition-all ${state.appIcon === ic.id ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-soft subtle-bg hover:bg-[var(--bg-hover)]'}">
+                <div class="w-11 h-11 rounded-2xl flex items-center justify-center shadow-sm" style="background:${ic.bg}; border:1px solid rgba(128,128,128,0.18);">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="${ic.fg}" stroke-width="2.1" stroke-linecap="round"/>
+                    <path d="M7.5 15.5C7.5 12.46 9.51 10 12 10C14.49 10 16.5 12.46 16.5 15.5" stroke="${ic.fg}" stroke-width="2" stroke-linecap="round"/>
+                    <circle cx="12" cy="17" r="2" fill="${ic.fg}"/>
+                  </svg>
+                </div>
+                <span class="text-[10px] font-medium ${state.appIcon === ic.id ? 'text-[var(--accent)]' : 'text-sec'}">${escapeHtml(ic.label)}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="text-[10px] text-mut leading-snug pt-0.5">Tip: On iPhone, tap Safari&rsquo;s Share button &rarr; <strong>Add to Home Screen</strong> to install Svara with its app icon.</div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl subtle-bg border border-soft flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold">YouTube Floating PiP</div>
+            <div class="text-[11px] text-sec">YouTube stays strictly on YouTube (never swaps to JioSaavn). Android app supports floating PiP when switching apps; iPhone Safari supports inline/fullscreen YouTube.</div>
+          </div>
+          <button type="button" onclick="toggleYtPipEnabled()" class="px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition-colors ${state.ytPipEnabled ? 'accent-bg' : 'surface border border-soft text-sec'}">${state.ytPipEnabled ? 'ON' : 'OFF'}</button>
+        </div>
+
+        <div class="p-3.5 rounded-2xl subtle-bg border border-soft flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-semibold">Appearance</div>
+            <div class="text-[11px] text-sec">Current theme: ${state.theme === 'dark' ? 'Dark' : 'Light'}</div>
+          </div>
+          <button type="button" onclick="document.getElementById('btn-theme-toggle').click(); renderSettingsModalBody();" class="px-3 py-1 rounded-full surface border border-soft text-xs font-medium text-sec">Switch</button>
+        </div>
+
+        <div class="p-3.5 rounded-2xl subtle-bg border border-soft space-y-1">
+          <div class="text-xs font-semibold">Home-Screen Widgets</div>
+          <div class="text-[11px] text-sec">iPhone: open this link in Safari → Share → Add to Home Screen for the full-screen app icon. Android: install the APK for native widgets &amp; PiP.</div>
+        </div>
+
+        <div class="text-[11px] text-mut text-center pt-1">Svara Web &amp; iPhone App • Add to Home Screen</div>
+      `;
+    }
+
+    window.openSettingsModal = function() {
+      renderSettingsModalBody();
+      document.getElementById('settings-modal')?.classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    window.closeSettingsModal = function() {
+      document.getElementById('settings-modal')?.classList.add('hidden');
+    };
+
+    window.setSvaraAppIcon = async function(style) {
+      const found = APP_ICON_THEMES.find(x => x.id === style);
+      if (!found) return;
+      state.appIcon = style;
+      saveStorage('svara_app_icon', style);
+      applyBrandIconTheme();
+      renderSettingsModalBody();
+      if (state.sidebarOpen) renderLeftSidebar();
+      if (state.view === 'library') renderCurrentView();
+      syncWidgetNow(true);
+      const native = getSvaraNative();
+      if (!native || typeof native.setAppIcon !== 'function') {
+        showToast(`In-app Svara logo set to ${found.label}`);
+        return;
+      }
+      try {
+        await native.setAppIcon({ style });
+        showToast(`${found.label} applied to widgets — icon refreshes when you go Home`);
+      } catch (e) {
+        showToast('Could not change app icon on this launcher');
+      }
+    };
+
+    window.toggleYtPipEnabled = function() {
+      state.ytPipEnabled = !state.ytPipEnabled;
+      saveStorage('svara_yt_pip_enabled', state.ytPipEnabled);
+      syncYouTubePip();
+      renderSettingsModalBody();
+      if (state.view === 'library') renderCurrentView();
+      showToast(state.ytPipEnabled ? 'YouTube Floating PiP ON' : 'YouTube Floating PiP OFF');
+    };
+
+    function handleNativeWidgetAction(action) {
+      if (action === 'playpause') togglePlayPause();
+      else if (action === 'next') playNext();
+      else if (action === 'prev') playPrev();
+    }
+
+    (function initSvaraNativeBridge() {
+      applyBrandIconTheme();
+      window.addEventListener('svaraPipChanged', (ev) => {
+        try {
+          const detail = typeof ev.detail === 'string' ? JSON.parse(ev.detail) : ev.detail;
+          document.body.classList.toggle('svara-pip-mode', Boolean(detail && detail.inPip));
+        } catch (_) {}
+      });
+      const native = getSvaraNative();
+      if (!native) return;
+      if (typeof native.getAppIcon === 'function') {
+        native.getAppIcon().then(res => {
+          if (res && res.style && APP_ICON_THEMES.some(x => x.id === res.style)) {
+            state.appIcon = res.style;
+            saveStorage('svara_app_icon', res.style);
+            applyBrandIconTheme();
+            if (state.view === 'library') renderCurrentView();
+          }
+        }).catch(() => {});
+      }
+      if (typeof native.addListener === 'function') {
+        native.addListener('widgetAction', (data) => {
+          if (data && data.action) handleNativeWidgetAction(data.action);
+        });
+        native.addListener('pipModeChanged', (data) => {
+          document.body.classList.toggle('svara-pip-mode', Boolean(data && data.inPip));
+        });
+      }
+      if (typeof native.getPendingWidgetAction === 'function') {
+        native.getPendingWidgetAction().then(res => {
+          if (res && res.action) setTimeout(() => handleNativeWidgetAction(res.action), 450);
+        }).catch(() => {});
+      }
+      syncWidgetNow(true);
+      syncYouTubePip();
+    })();
+
     loadLanguageTracks('all', { fresh: true });
+    loadLatestReleases('all', { force: true, silent: true });
   </script>
 </body>
 </html>
