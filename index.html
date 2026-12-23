@@ -1673,6 +1673,9 @@
         album: item.genre || 'Full Track',
         language: languageLabel,
         durationSec: item.duration || 180,
+        playCount: Number(item.play_count) || 0,
+        label: '',
+        year: item.release_date ? String(item.release_date).slice(0, 4) : '',
         art: (item.artwork && (item.artwork['480x480'] || item.artwork['150x150'])) || DEFAULT_ART,
         previewUrl: `${WORKER_BASE}/stream?url=${encodeURIComponent(`https://api.audius.co/v1/tracks/${item.id}/stream?app_name=svara`)}`,
         isFullTrack: true,
@@ -1900,6 +1903,9 @@
         const isRadio = track.source === 'Radio';
         const isSingleTag =
           /[\(\[]\s*from\s+/i.test(rawTitle) || /\s*-\s*from\s+/i.test(rawTitle);
+        const albumLower = String(track.album || '').toLowerCase();
+        const isCompAlbum = COMPILATION_ALBUM_TERMS.some(term => hasWholeTerm(albumLower, term));
+        const playCount = Number(track.playCount) || 0;
         const src = track.source || (track.isYouTube ? 'YouTube' : 'Other');
         const prio = getTrackSourcePriority(track);
         const primaryArtistRaw = String(track.artist || '').split(/,|&/)[0] || '';
@@ -1930,10 +1936,12 @@
           const existing = bucket[matchIdx];
           const shouldReplace =
             (prio > existing.prio) ||
-            (prio === existing.prio && existing.isSingleTag && !isSingleTag);
+            (prio === existing.prio && existing.isCompAlbum && !isCompAlbum) ||
+            (prio === existing.prio && existing.isCompAlbum === isCompAlbum && existing.isSingleTag && !isSingleTag) ||
+            (prio === existing.prio && existing.isCompAlbum === isCompAlbum && existing.isSingleTag === isSingleTag && playCount > existing.playCount);
           if (shouldReplace) {
             result[existing.index] = track;
-            bucket[matchIdx] = { index: existing.index, dur, isSingleTag, isRadio, src, prio, primaryArtist };
+            bucket[matchIdx] = { index: existing.index, dur, isSingleTag, isCompAlbum, playCount, isRadio, src, prio, primaryArtist };
           }
           if (track.id) seenIds.add(track.id);
           continue;
@@ -1943,7 +1951,7 @@
         const index = result.length;
         result.push(track);
         if (key) {
-          bucket.push({ index, dur, isSingleTag, isRadio, src, prio, primaryArtist });
+          bucket.push({ index, dur, isSingleTag, isCompAlbum, playCount, isRadio, src, prio, primaryArtist });
           byTitle.set(key, bucket);
         }
       }
@@ -1976,6 +1984,9 @@
         album: decodeHtmlEntities((track.album && track.album.name) ? track.album.name : 'Single'),
         language: track.language || languageLabel,
         durationSec: Number(track.duration) || 0,
+        playCount: Number(track.playCount) || 0,
+        label: decodeHtmlEntities(track.label || ''),
+        year: String(track.year || ''),
         art: bestImg || DEFAULT_ART,
         previewUrl: proxied,
         audioUrl: proxied,
@@ -2403,9 +2414,57 @@
       };
     }
 
-    const SEARCH_VARIANT_TERMS = ['remix', 'slowed', 'reverb', '8d', 'ringtone', 'status', 'mashup', 'cover', 'karaoke', 'sped up', 'nightcore', 'jukebox', 'nonstop', 'instrumental', 'lo fi flip'];
+    const SEARCH_VARIANT_TERMS = [
+      'remix', 'slowed', 'reverb', '8d', 'ringtone', 'caller tune', 'status', 'whatsapp',
+      'mashup', 'cover', 'karaoke', 'sped up', 'speed up', 'nightcore', 'jukebox', 'nonstop',
+      'non stop', 'instrumental', 'lo fi', 'lofi', 'flip', 'tribute', 'soundalike', 'parody',
+      'reprise', 'unplugged', 'acoustic version', 'female version', 'male version', 'sad version',
+      'bass boosted', 'dj mix', 'mixtape', 'bhakti', 'bhajan', 'devotional', 'recreated',
+      'made famous', 'shorts', 'reaction', 'edit', 'sing along', 'bgm', 'orchestra',
+      'piano version', 'guitar cover', 'violin cover', 'flute version', 'medley', 'megamix'
+    ];
+
+    const HIGH_NOISE_VARIANT_TERMS = [
+      'mashup', 'karaoke', 'cover', 'ringtone', 'caller tune', 'status', 'whatsapp',
+      'bhakti', 'bhajan', 'devotional', 'parody', 'soundalike', 'dj mix', 'mixtape',
+      'medley', 'megamix', 'tribute', 'shorts', 'reaction', 'sing along'
+    ];
+
+    const COMPILATION_ALBUM_TERMS = [
+      'best of', 'collection', 'evergreen', 'favourite', 'favorite', 'superhit', 'super hit',
+      'top 10', 'top 20', 'top 50', 'world music day', 'love dose', 'romantic hits', 'feel good',
+      'enchanting', 'playlist', 'anthology', 'greatest hits', 'essential', 'party hits',
+      'monsoon hits', 'all time best', 'all time hits', 'vol.', 'volume ', 'ultimate ', 'hits of '
+    ];
+
+    const OFFICIAL_LABEL_TERMS = [
+      't-series', 't series', 'super cassettes', 'sony music', 'zee music', 'saregama',
+      'yrf', 'yash raj', 'think music', 'aditya music', 'lahari', 'tips', 'junglee',
+      'speed records', 'muzik247', 'divo', 'universal music', 'warner music', 'eros',
+      'shemaroo', 'manorama', 'times music', 'geet mp3', 'desi melodies', 'svf',
+      'ishtar', 'venus', 'anand audio', 'mango music', 'satyam', 'vevo', '- topic',
+      'onestop', 'dharma', 'red chillies', 'white hill', 'jass records', 'saga music'
+    ];
 
     const PLACEHOLDER_ALBUMS = new Set(['single', 'untitled', 'youtube music', 'live radio', 'full track']);
+
+    function hasWholeTerm(text = '', term = '') {
+      if (!text || !term) return false;
+      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i').test(text);
+    }
+
+    function isCompilationAlbum(albumName = '') {
+      const low = String(albumName || '').toLowerCase();
+      return Boolean(low) && COMPILATION_ALBUM_TERMS.some(term => hasWholeTerm(low, term));
+    }
+
+    function isOfficialSource(track) {
+      if (!track) return false;
+      const hay = `${track.label || ''} ${track.isYouTube ? (track.artist || '') : ''}`.toLowerCase();
+      if (!hay.trim()) return false;
+      return OFFICIAL_LABEL_TERMS.some(term => hay.includes(term));
+    }
 
     function rankSearchResults(tracks, query) {
       const unique = dedupeTracks(tracks);
@@ -2415,11 +2474,15 @@
       if (!qNorm) return unique;
       const tokens = qNorm.split(' ').filter(Boolean);
       const activeVariantTerms = SEARCH_VARIANT_TERMS.filter(term => !qRawNorm.includes(term));
+      const activeNoiseTerms = HIGH_NOISE_VARIANT_TERMS.filter(term => !qRawNorm.includes(term));
 
       const wordMatches = (hayWords, tok) => hayWords.some(w => tokenMatchesFuzzy(w, tok));
 
       const scoreTrack = (t) => {
         const titleRaw = stripDiacritics(normalizeBaseTitle(t.title || ''));
+        const titleLower = decodeHtmlEntities(t.title || '').toLowerCase();
+        const artistLower = decodeHtmlEntities(t.artist || '').toLowerCase();
+        const albumLower = decodeHtmlEntities(t.album || '').toLowerCase();
         const title = phoneticNormalize(t.title || '');
         const titleCompact = title.replace(/\s+/g, '');
         const artist = phoneticNormalize(t.artist || '');
@@ -2446,36 +2509,63 @@
         else if (artist.startsWith(qNorm) || (qCompact.length >= 3 && artistCompact.startsWith(qCompact))) score += 42;
         else if (artist.includes(qNorm) || (qCompact.length >= 4 && artistCompact.includes(qCompact))) score += 34;
 
-        // Boost exact/prefix movie/album soundtrack matches (+50)
-        if (album) {
+        // Boost exact/prefix movie/album soundtrack matches (+54), avoid boosting self-titled low-play singles or compilations
+        const compAlbum = isCompilationAlbum(albumLower);
+        const plays = Number(t.playCount) || 0;
+        const official = isOfficialSource(t);
+        const isSelfTitledSingle = Boolean(album && title && albumCompact === titleCompact);
+        if (album && !compAlbum) {
           if (album === qNorm || (qCompact.length >= 3 && albumCompact === qCompact) || album.startsWith(qNorm) || (qCompact.length >= 3 && albumCompact.startsWith(qCompact))) {
-            score += 50;
+            score += (isSelfTitledSingle && plays < 500000 && !official) ? 10 : 54;
           } else if (album.includes(qNorm) || (qCompact.length >= 4 && albumCompact.includes(qCompact))) {
-            score += 20;
+            score += 24;
           }
+          // Original movie/OST release bonus over compilations or placeholder singles
+          score += (isSelfTitledSingle && plays < 500000 && !official) ? 2 : 16;
+          if (/[\(\[]\s*from\s+/i.test(t.title || '') || /\b(ost|original motion picture|soundtrack)\b/i.test(albumLower)) {
+            score += 6;
+          }
+        } else if (compAlbum) {
+          score -= 6;
         }
 
-        // Deprioritize remixes/ringtones/jukeboxes/slowed versions unless the user searched for them
-        if (activeVariantTerms.some(term => titleRaw.includes(term))) score -= 22;
+        // Strongly prefer original releases by real popularity (log-scaled playCount) and official labels/channels
+        if (plays > 0) {
+          score += Math.min(82, Math.round(Math.log10(plays + 1) * 9.5));
+        }
+        if (official) {
+          score += 18;
+          if (t.isYouTube && (artistLower.endsWith('- topic') || artistLower.includes('vevo'))) score += 8;
+        }
 
-        // Slight preference for standard full-song duration (90s-480s) over snippets or 1-hr jukeboxes
+        // Strongly deprioritize mashups/remixes/covers/karaoke/devotional re-uploads unless the user searched for them
+        const titleHasVariant = activeVariantTerms.some(term => hasWholeTerm(titleRaw, term) || hasWholeTerm(titleLower, term));
+        const titleHasNoise = activeNoiseTerms.some(term => hasWholeTerm(titleRaw, term) || hasWholeTerm(titleLower, term));
+        if (titleHasVariant) score -= 52;
+        if (titleHasNoise) score -= 18;
+        if (activeNoiseTerms.some(term => hasWholeTerm(artistLower, term) || (albumLower && hasWholeTerm(albumLower, term)))) {
+          score -= 58;
+        }
+
+        // Prefer standard full-song duration (90s-480s) over snippets or 1-hr jukeboxes
         const dur = Number(t.durationSec) || 0;
         if (dur >= 90 && dur <= 480) score += 6;
-        else if (dur > 900 && !qRawNorm.includes('jukebox') && !qRawNorm.includes('nonstop')) score -= 18;
+        else if (dur > 900 && !qRawNorm.includes('jukebox') && !qRawNorm.includes('nonstop')) score -= 26;
+        else if (dur > 0 && dur < 45 && !qRawNorm.includes('ringtone') && !qRawNorm.includes('status')) score -= 30;
 
         // Character trigram similarity catches swapped/mangled spellings
         const triTitle = trigramSimilarity(titleCompact, qCompact);
         const triArtist = trigramSimilarity(artistCompact, qCompact);
-        const triAlbum = albumCompact ? trigramSimilarity(albumCompact, qCompact) : 0;
+        const triAlbum = (albumCompact && !compAlbum) ? trigramSimilarity(albumCompact, qCompact) : 0;
         const bestTri = Math.max(triTitle, triArtist * 0.92, triAlbum * 0.9);
         if (bestTri >= 0.35) score += Math.round(bestTri * 22);
 
-        // Gentle in-memory Session Taste tie-breaker (0 to +8, never overrides exact matches)
+        // Gentle in-memory Session Taste tie-breaker (0 to +8, never overrides originals)
         score += getTasteBoost(t);
 
-        // Prefer full direct playable audio over YouTube on company networks when relevance is close
-        if (!t.isYouTube && t.previewUrl) score += 18;
-        if (t.source === 'JioSaavn') score += 6;
+        // Prefer full direct playable audio over YouTube when relevance & originality are close
+        if (!t.isYouTube && t.previewUrl) score += 16;
+        if (t.source === 'JioSaavn') score += 8;
         return score;
       };
 
