@@ -280,23 +280,46 @@
     return root.DEFAULT_ART || FALLBACK_ART_SVG;
   }
 
-  function triggerLikeAnimation(selectorsOrEl) {
+  function triggerLikeAnimation(selectorsOrEl, isAdding = true) {
     const doc = root.document;
-    if (!doc) return;
+    if (!doc || !doc.body) return;
     const targets = [];
     if (typeof selectorsOrEl === 'string') {
       doc.querySelectorAll(selectorsOrEl).forEach(el => targets.push(el));
     } else if (selectorsOrEl && selectorsOrEl.classList) {
       targets.push(selectorsOrEl);
     }
+    const cls = isAdding ? 'svara-like-pop' : 'svara-like-unpop';
+    let fxSpawned = false;
     targets.forEach(el => {
-      el.classList.remove('svara-like-pop');
-      // Restart animation cleanly
+      const rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+      const visible = rect && rect.width > 0 && rect.height > 0;
+      el.classList.remove('svara-like-pop', 'svara-like-unpop');
       void el.offsetWidth;
-      el.classList.add('svara-like-pop');
-      setTimeout(() => el.classList.remove('svara-like-pop'), 500);
+      el.classList.add(cls);
+      setTimeout(() => el.classList.remove(cls), 520);
+
+      // Spawn viewport-level ring + rising micro-hearts (never clipped by overflow:hidden)
+      if (isAdding && visible && !fxSpawned) {
+        fxSpawned = true;
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const fx = doc.createElement('div');
+        fx.className = 'svara-like-fx';
+        fx.style.left = `${cx}px`;
+        fx.style.top = `${cy}px`;
+        const heartSvg = '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+        fx.innerHTML = [
+          '<span class="svara-like-fx-ring"></span>',
+          `<span class="svara-like-fx-heart" style="--fx-x:-14px;--fx-y:-28px;animation-delay:0ms">${heartSvg}</span>`,
+          `<span class="svara-like-fx-heart" style="--fx-x:0px;--fx-y:-36px;animation-delay:45ms">${heartSvg}</span>`,
+          `<span class="svara-like-fx-heart" style="--fx-x:15px;--fx-y:-26px;animation-delay:90ms">${heartSvg}</span>`
+        ].join('');
+        doc.body.appendChild(fx);
+        setTimeout(() => fx.remove(), 650);
+      }
     });
-    haptic(10);
+    haptic(isAdding ? 12 : 6);
   }
 
   function renderSearchSubFilterHtml() {
@@ -1225,7 +1248,7 @@
           </button>
         </div>
         <div class="flex items-center justify-around max-w-sm mx-auto">
-          <button type="button" onclick="document.getElementById('btn-player-like')?.click();window.SvaraPro.syncDriveUI()" class="px-5 py-2.5 rounded-full subtle-bg border border-soft text-xs font-semibold">Like</button>
+          <button id="drive-like-btn" type="button" onclick="window.SvaraPro.toggleDriveLike(this)" class="px-5 py-2.5 rounded-full subtle-bg border border-soft text-xs font-semibold flex items-center gap-1.5">Like</button>
           <button type="button" onclick="window.SvaraPro.startVoiceSearch(true)" class="px-5 py-2.5 rounded-full accent-soft-bg text-xs font-semibold">Voice AI</button>
         </div>
       </div>
@@ -1276,11 +1299,26 @@
     }
   }
 
+  function toggleDriveLike(btn) {
+    const curr = typeof root.getCurrentTrack === 'function' ? root.getCurrentTrack() : null;
+    if (!curr) return;
+    const willAdd = !(typeof root.isLiked === 'function' && root.isLiked(curr.id));
+    root.document.getElementById('btn-player-like')?.click();
+    if (btn) triggerLikeAnimation(btn, willAdd);
+    syncDriveUI();
+  }
+
   function syncDriveUI() {
     if (!driveOpen) return;
     const doc = root.document;
     const track = typeof root.getCurrentTrack === 'function' ? root.getCurrentTrack() : null;
     const playing = Boolean(root.state && root.state.isPlaying);
+    const liked = Boolean(track && typeof root.isLiked === 'function' && root.isLiked(track.id));
+    const dLike = doc.getElementById('drive-like-btn');
+    if (dLike) {
+      dLike.textContent = liked ? '♥ Liked' : '♡ Like';
+      dLike.style.color = liked ? 'var(--warm, #D97757)' : '';
+    }
     const art = doc.getElementById('drive-art');
     if (art) {
       art.src = (track && track.art) || safeDefaultArt();
@@ -1592,6 +1630,7 @@
     openDriveMode,
     closeDriveMode,
     syncDriveUI,
+    toggleDriveLike,
     syncDriveProgress,
     triggerLikeAnimation,
     renderSettingsExtrasHtml,

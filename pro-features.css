@@ -190,34 +190,71 @@
   100% { opacity: 0; transform: scale(1.25); }
 }
 
-/* GPU-only Like Heart spring bounce + soft ring burst */
+/* GPU-only Like Heart spring bounce + viewport-safe burst layer (never clipped by overflow:hidden) */
 .svara-like-pop {
   position: relative;
-  animation: svaraLikeSpring 440ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  animation: svaraLikeSpring 460ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
-.svara-like-pop::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: 999px;
-  border: 2px solid var(--warm, #D97757);
-  opacity: 0;
-  pointer-events: none;
-  animation: svaraLikeRing 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.svara-like-unpop {
+  position: relative;
+  animation: svaraUnlikeShrink 280ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 @keyframes svaraLikeSpring {
-  0%   { transform: scale(1); }
-  28%  { transform: scale(1.42); }
-  58%  { transform: scale(0.88); }
-  82%  { transform: scale(1.08); }
-  100% { transform: scale(1); }
+  0%   { transform: scale(1) translateZ(0); }
+  26%  { transform: scale(1.46) translateZ(0); }
+  54%  { transform: scale(0.86) translateZ(0); }
+  78%  { transform: scale(1.1) translateZ(0); }
+  100% { transform: scale(1) translateZ(0); }
 }
 
-@keyframes svaraLikeRing {
-  0%   { transform: scale(0.65); opacity: 0.85; }
-  100% { transform: scale(1.65); opacity: 0; }
+@keyframes svaraUnlikeShrink {
+  0%   { transform: scale(1) translateZ(0); }
+  40%  { transform: scale(0.74) translateZ(0); }
+  100% { transform: scale(1) translateZ(0); }
+}
+
+.svara-like-fx {
+  position: fixed;
+  width: 0;
+  height: 0;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+.svara-like-fx-ring {
+  position: absolute;
+  left: -20px;
+  top: -20px;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 2.5px solid var(--warm, #D97757);
+  opacity: 0;
+  animation: svaraFxRing 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes svaraFxRing {
+  0%   { transform: scale(0.35) translateZ(0); opacity: 0.92; }
+  100% { transform: scale(1.55) translateZ(0); opacity: 0; }
+}
+
+.svara-like-fx-heart {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  color: var(--warm, #D97757);
+  opacity: 0;
+  animation: svaraFxFloat 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes svaraFxFloat {
+  0%   { transform: translate3d(0, 0, 0) scale(0.45); opacity: 0; }
+  22%  { opacity: 0.96; }
+  100% { transform: translate3d(var(--fx-x, 0px), var(--fx-y, -30px), 0) scale(1.05); opacity: 0; }
 }
 
 /* Compact version pill & lyrics offset bar */

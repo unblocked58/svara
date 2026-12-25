@@ -656,7 +656,7 @@
             </div>
           </div>
           <div class="flex items-center gap-5">
-            <button onclick="document.getElementById('btn-player-like').click()" id="btn-np-like" class="p-2 rounded-full hover:bg-[var(--bg-hover)] text-sec">
+            <button onclick="const c=getCurrentTrack();if(c)toggleLike(c,this);else showToast('Play a song first to like it')" id="btn-np-like" class="p-2 rounded-full hover:bg-[var(--bg-hover)] text-sec">
               <i data-lucide="heart" class="w-5 h-5"></i>
             </button>
             <button onclick="playPrev()" class="p-2.5 rounded-full subtle-bg hover:bg-[var(--bg-hover)] text-sec">
@@ -1848,7 +1848,21 @@
       return state.likedTracks.some(t => t.id === trackId);
     }
 
-    function toggleLike(track) {
+    function syncLikeButtonsInPlace(trackId, liked) {
+      document.querySelectorAll('[data-like-track-id]').forEach(btn => {
+        if (btn.getAttribute('data-like-track-id') !== trackId) return;
+        btn.classList.toggle('text-[var(--warm)]', liked);
+        btn.classList.toggle('text-mut', !liked);
+        btn.setAttribute('aria-pressed', liked ? 'true' : 'false');
+        const svg = btn.querySelector('svg');
+        if (svg) {
+          svg.classList.toggle('fill-current', liked);
+          svg.setAttribute('fill', liked ? 'currentColor' : 'none');
+        }
+      });
+    }
+
+    function toggleLike(track, sourceEl = null) {
       if (!track) return;
       const adding = !isLiked(track.id);
       if (!adding) {
@@ -1860,18 +1874,25 @@
         showToast(`Saved "${track.title}" to Liked Songs`);
       }
       saveStorage('svara_likes', state.likedTracks);
-      updatePlayerUI();
-      renderCurrentView();
-      if (adding && window.SvaraPro && typeof window.SvaraPro.triggerLikeAnimation === 'function') {
-        setTimeout(() => {
-          const curr = getCurrentTrack();
-          if (curr && curr.id === track.id) {
-            window.SvaraPro.triggerLikeAnimation('#btn-player-like, #btn-np-like');
-          }
-          document.querySelectorAll(`[data-like-track-id="${CSS && CSS.escape ? CSS.escape(track.id) : track.id}"]`).forEach(el => {
-            window.SvaraPro.triggerLikeAnimation(el);
-          });
-        }, 16);
+
+      syncLikeButtonsInPlace(track.id, adding);
+      const curr = getCurrentTrack();
+      if (curr && curr.id === track.id) updatePlayerUI();
+      if (state.view === 'liked') renderCurrentView();
+
+      if (window.SvaraPro && typeof window.SvaraPro.triggerLikeAnimation === 'function') {
+        let targetEl = sourceEl && sourceEl.isConnected ? sourceEl : null;
+        if (!targetEl && curr && curr.id === track.id) {
+          const npModal = document.getElementById('now-playing-modal');
+          const npLike = document.getElementById('btn-np-like');
+          targetEl = (npModal && npModal.classList.contains('is-open') && npLike) ? npLike : document.getElementById('btn-player-like');
+        }
+        if (targetEl) {
+          window.SvaraPro.triggerLikeAnimation(targetEl, adding);
+        } else {
+          const escId = (window.CSS && CSS.escape) ? CSS.escape(track.id) : track.id;
+          window.SvaraPro.triggerLikeAnimation(`[data-like-track-id="${escId}"]`, adding);
+        }
       }
     }
 
@@ -4098,7 +4119,7 @@
                 <button onclick="playNextByRendered('${listName}', ${idx})" title="Play next" class="hidden sm:inline-flex p-1.5 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--accent)] transition-all">
                   <i data-lucide="corner-down-right" class="w-4 h-4"></i>
                 </button>
-                <button data-like-track-id="${escapeHtml(t.id)}" onclick="toggleLikeByRendered('${listName}', ${idx})" title="Like" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors ${liked ? 'text-[var(--warm)]' : 'text-mut'}">
+                <button data-like-track-id="${escapeHtml(t.id)}" aria-pressed="${liked ? 'true' : 'false'}" onclick="toggleLikeByRendered('${listName}', ${idx}, this)" title="Like" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors ${liked ? 'text-[var(--warm)]' : 'text-mut'}">
                   <i data-lucide="heart" class="w-4 h-4 ${liked ? 'fill-current' : ''}"></i>
                 </button>
                 <button onclick="openAddToPlaylistModal('${listName}', ${idx})" title="Add to queue or playlist" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--text-primary)] transition-colors">
@@ -4163,9 +4184,9 @@
       if (list[idx]) findPlayableAudio(list[idx].title);
     };
 
-    window.toggleLikeByRendered = function(listName, idx) {
+    window.toggleLikeByRendered = function(listName, idx, btnEl) {
       const list = (window._renderedLists && window._renderedLists[listName]) || [];
-      if (list[idx]) toggleLike(list[idx]);
+      if (list[idx]) toggleLike(list[idx], btnEl || null);
     };
 
     window.openAddToPlaylistModal = function(listName, idx) {
