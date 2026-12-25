@@ -54,7 +54,7 @@
   <link rel="stylesheet" href="./pro-features.css?v=20261225d" />
   <script src="./albums.js?v=20261225d"></script>
   <script src="./customize.js?v=20261225d"></script>
-  <script src="./beta-ai.js?v=20261225d"></script>
+  <script src="./beta-ai.js?v=20261225e"></script>
   <script src="./pro-features.js?v=20261225d"></script>
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
@@ -1869,13 +1869,14 @@
       const adding = !isLiked(track.id);
       if (!adding) {
         state.likedTracks = state.likedTracks.filter(t => t.id !== track.id);
+        saveStorage('svara_likes', state.likedTracks);
         showToast('Removed from Liked Songs');
       } else {
         state.likedTracks = [track, ...state.likedTracks];
-        rewardSessionTaste(track, 1);
+        saveStorage('svara_likes', state.likedTracks);
+        try { rewardSessionTaste(track, 2); } catch (e) { console.warn('Taste update failed', e); }
         showToast(`Saved "${track.title}" to Liked Songs`);
       }
-      saveStorage('svara_likes', state.likedTracks);
 
       syncLikeButtonsInPlace(track.id, adding);
       const curr = getCurrentTrack();

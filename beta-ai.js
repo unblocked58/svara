@@ -976,9 +976,9 @@
     p.songs = pruneMap(p.songs, 120);
 
     if (event === 'complete' || event === 'like') {
+      const mult = event === 'like' ? 1.5 : 1;
       const vec = buildVibeVector(track);
       if (vec.some(x => x > 0)) {
-        const mult = event === 'like' ? 1.5 : 1;
         for (let i = 0; i < VIBE_DIMS.length; i += 1) {
           p.vibeSum[i] = (p.vibeSum[i] || 0) + vec[i] * mult;
         }
