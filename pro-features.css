@@ -190,6 +190,36 @@
   100% { opacity: 0; transform: scale(1.25); }
 }
 
+/* GPU-only Like Heart spring bounce + soft ring burst */
+.svara-like-pop {
+  position: relative;
+  animation: svaraLikeSpring 440ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.svara-like-pop::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 999px;
+  border: 2px solid var(--warm, #D97757);
+  opacity: 0;
+  pointer-events: none;
+  animation: svaraLikeRing 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes svaraLikeSpring {
+  0%   { transform: scale(1); }
+  28%  { transform: scale(1.42); }
+  58%  { transform: scale(0.88); }
+  82%  { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+@keyframes svaraLikeRing {
+  0%   { transform: scale(0.65); opacity: 0.85; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+
 /* Compact version pill & lyrics offset bar */
 .pro-versions-tray {
   border-top: 1px dashed var(--border-soft);

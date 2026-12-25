@@ -17,12 +17,43 @@
   };
 
   const THEME_META = {
-    sage:       { label: 'Sage',     darkBg: '#0C0F0E', lightBg: '#F7F5F0', iconBg: '#4A7C59', iconFg: '#FFFFFF' },
-    midnight:   { label: 'Midnight', darkBg: '#090B0A', lightBg: '#F1F4F2', iconBg: '#1A1E1C', iconFg: '#6DA37D' },
-    terracotta: { label: 'Clay',     darkBg: '#120E0C', lightBg: '#F8F3EF', iconBg: '#C87A5B', iconFg: '#FFF6F1' },
-    ocean:      { label: 'Ocean',    darkBg: '#0B0F13', lightBg: '#F1F5F8', iconBg: '#4B6D88', iconFg: '#FFFFFF' },
-    cream:      { label: 'Cream',    darkBg: '#141310', lightBg: '#F7F4EC', iconBg: '#F7F5F0', iconFg: '#4A7C59' }
+    sage:       { label: 'Sage',     darkBg: '#0C0F0E', lightBg: '#F7F5F0', iconBg: '#4A7C59', iconGrad: ['#568E67', '#2E4F42'], iconFg: '#FFFFFF' },
+    midnight:   { label: 'Midnight', darkBg: '#090B0A', lightBg: '#F1F4F2', iconBg: '#1A1E1C', iconGrad: ['#262C29', '#111513'], iconFg: '#6DA37D' },
+    terracotta: { label: 'Clay',     darkBg: '#120E0C', lightBg: '#F8F3EF', iconBg: '#C87A5B', iconGrad: ['#D68A6C', '#9E583E'], iconFg: '#FFF6F1' },
+    ocean:      { label: 'Ocean',    darkBg: '#0B0F13', lightBg: '#F1F5F8', iconBg: '#4B6D88', iconGrad: ['#5C83A1', '#31495D'], iconFg: '#FFFFFF' },
+    cream:      { label: 'Cream',    darkBg: '#141310', lightBg: '#F7F4EC', iconBg: '#F7F5F0', iconGrad: ['#FCFBF7', '#E6E0D3'], iconFg: '#4A7C59' }
   };
+
+  function getDefaultArt(style) {
+    const key = validIconStyle(style || (root.state && root.state.appIcon) || (root.document && root.document.documentElement.getAttribute('data-icon-theme')) || 'sage');
+    const m = THEME_META[key];
+    const [g0, g1] = m.iconGrad;
+    const fg = m.iconFg;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${g0}"/><stop offset="100%" stop-color="${g1}"/></linearGradient></defs><rect width="240" height="240" fill="url(#g)"/><path d="M52 138C52 100 82 70 120 70C158 70 188 100 188 138" fill="none" stroke="${fg}" stroke-opacity="0.92" stroke-width="14" stroke-linecap="round"/><path d="M80 150C80 126 98 106 120 106C142 106 160 126 160 150" fill="none" stroke="${fg}" stroke-opacity="0.92" stroke-width="14" stroke-linecap="round"/><circle cx="120" cy="164" r="15" fill="${fg}"/></svg>`;
+    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+  }
+
+  function isDefaultArtUrl(src) {
+    const s = String(src || '');
+    return s.startsWith('data:image/svg+xml') && (s.includes('M52%20138') || s.includes('M52 138'));
+  }
+
+  function refreshPlaceholderImages(style) {
+    const doc = root.document;
+    if (!doc) return;
+    const nextArt = getDefaultArt(style);
+    root.DEFAULT_ART = nextArt;
+    doc.querySelectorAll('img').forEach(img => {
+      if (isDefaultArtUrl(img.getAttribute('src')) || img.getAttribute('data-default-art') === '1') {
+        img.setAttribute('data-default-art', '1');
+        img.src = nextArt;
+      }
+    });
+    const npBackdrop = doc.getElementById('np-backdrop');
+    if (npBackdrop && npBackdrop.style && isDefaultArtUrl(npBackdrop.style.backgroundImage.replace(/^url\(["']?|["']?\)$/g, ''))) {
+      npBackdrop.style.backgroundImage = `url("${nextArt}")`;
+    }
+  }
 
   function loadPrefs() {
     try {
@@ -73,10 +104,11 @@
       meta.setAttribute('content', isDark ? THEME_META[style].darkBg : THEME_META[style].lightBg);
     }
 
-    // Refresh motion.js ambient glow base colors immediately
+    // Refresh motion.js ambient glow base colors & themed placeholder art immediately
     if (typeof root.svaraRefreshAmbientTheme === 'function') {
       root.svaraRefreshAmbientTheme();
     }
+    refreshPlaceholderImages(style);
   }
 
   function setPref(key, value) {
@@ -254,6 +286,9 @@
     DEFAULT_PREFS,
     THEME_META,
     getPrefs,
+    getDefaultArt,
+    isDefaultArtUrl,
+    refreshPlaceholderImages,
     applyAll,
     setPref,
     resetDefaults,

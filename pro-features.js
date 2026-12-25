@@ -274,7 +274,29 @@
   const FALLBACK_ART_SVG = "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20240%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%234A7C59%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%232E4F42%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22240%22%20height%3D%22240%22%20fill%3D%22url(%23g)%22%2F%3E%3Cpath%20d%3D%22M52%20138C52%20100%2082%2070%20120%2070C158%2070%20188%20100%20188%20138%22%20fill%3D%22none%22%20stroke%3D%22rgba(255%2C255%2C255%2C0.9)%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M80%20150C80%20126%2098%20106%20120%20106C142%20106%20160%20126%20160%20150%22%20fill%3D%22none%22%20stroke%3D%22rgba(255%2C255%2C255%2C0.9)%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22120%22%20cy%3D%22164%22%20r%3D%2215%22%20fill%3D%22white%22%2F%3E%3C%2Fsvg%3E";
 
   function safeDefaultArt() {
+    if (root.SvaraCustomize && typeof root.SvaraCustomize.getDefaultArt === 'function') {
+      return root.SvaraCustomize.getDefaultArt();
+    }
     return root.DEFAULT_ART || FALLBACK_ART_SVG;
+  }
+
+  function triggerLikeAnimation(selectorsOrEl) {
+    const doc = root.document;
+    if (!doc) return;
+    const targets = [];
+    if (typeof selectorsOrEl === 'string') {
+      doc.querySelectorAll(selectorsOrEl).forEach(el => targets.push(el));
+    } else if (selectorsOrEl && selectorsOrEl.classList) {
+      targets.push(selectorsOrEl);
+    }
+    targets.forEach(el => {
+      el.classList.remove('svara-like-pop');
+      // Restart animation cleanly
+      void el.offsetWidth;
+      el.classList.add('svara-like-pop');
+      setTimeout(() => el.classList.remove('svara-like-pop'), 500);
+    });
+    haptic(10);
   }
 
   function renderSearchSubFilterHtml() {
@@ -1571,6 +1593,7 @@
     closeDriveMode,
     syncDriveUI,
     syncDriveProgress,
+    triggerLikeAnimation,
     renderSettingsExtrasHtml,
     syncLauncherIconNow,
     initGestures
