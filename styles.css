@@ -614,6 +614,12 @@
   #left-sidebar.is-open {
     transform: translateX(0);
   }
+  @media (min-width: 768px) {
+    #left-sidebar,
+    #left-sidebar-backdrop {
+      display: none !important;
+    }
+  }
 
   /* Official Android Picture-in-Picture Mode (YouTube floating mini-window) */
   body.svara-pip-mode > *:not(#yt-mini-container) {

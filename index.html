@@ -31,6 +31,24 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      try {
+        var root = document.documentElement;
+        var savedTheme = localStorage.getItem('svara_theme');
+        if (savedTheme === 'dark' || savedTheme === null) root.classList.add('dark');
+        else root.classList.remove('dark');
+        var savedIcon = JSON.parse(localStorage.getItem('svara_app_icon') || '"sage"');
+        if (savedIcon) root.setAttribute('data-icon-theme', savedIcon);
+        var design = JSON.parse(localStorage.getItem('svara_design_prefs') || '{}') || {};
+        if (design.cardStyle) root.setAttribute('data-card-style', design.cardStyle);
+        if (design.corners) root.setAttribute('data-corners', design.corners);
+        if (design.vizStyle) root.setAttribute('data-viz-style', design.vizStyle);
+        if (design.npBackdrop) root.setAttribute('data-np-backdrop', design.npBackdrop);
+        root.setAttribute('data-np-source', design.showSourceLabel === false ? 'hide' : 'show');
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="./styles.css" />
   <link rel="stylesheet" href="./customize.css" />
   <link rel="stylesheet" href="./pro-features.css" />
@@ -66,12 +84,11 @@
   <!-- Main Workspace -->
   <div class="flex flex-1 min-h-0 overflow-hidden">
 
-    <!-- Desktop Sidebar -->
-    <aside class="hidden md:flex md:w-64 flex-col border-r border-soft surface shrink-0 p-4 gap-5 overflow-y-auto">
-      <!-- Brand -->
-      <div class="flex items-center justify-between px-1 pt-1">
-        <button type="button" onclick="toggleLeftSidebar()" title="Open Svara Menu" class="flex items-center gap-2.5 px-1.5 py-1 rounded-xl hover:bg-[var(--bg-hover)] transition-colors text-left w-full">
-          <!-- Original Svara Ripple/Leaf SVG Icon (Distinct from Spotify) -->
+    <!-- Single Persistent Desktop Left Sidebar -->
+    <aside class="hidden md:flex md:w-64 flex-col border-r border-soft surface shrink-0 overflow-hidden">
+      <!-- Fixed Brand Slot (exact same height & alignment as header) -->
+      <div class="h-16 px-4 border-b border-soft flex items-center shrink-0">
+        <button type="button" onclick="navigateFromSidebar('home')" title="Svara Home" class="flex items-center gap-2.5 rounded-xl hover:bg-[var(--bg-hover)] px-1.5 py-1 transition-colors text-left w-full">
           <div class="svara-brand-icon w-9 h-9 rounded-xl accent-bg flex items-center justify-center shadow-sm shrink-0">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="white" stroke-width="2" stroke-linecap="round"/>
@@ -80,12 +97,13 @@
             </svg>
           </div>
           <div class="min-w-0">
-            <span class="text-lg font-semibold tracking-tight block leading-none">Svara</span>
-            <span class="text-[11px] text-mut">Calm World Music</span>
+            <span class="text-lg font-semibold tracking-tight block leading-tight">Svara</span>
+            <span class="text-[11px] text-mut block leading-tight">Calm World Music</span>
           </div>
-          <i data-lucide="panel-left" class="w-4 h-4 text-mut ml-auto shrink-0"></i>
         </button>
       </div>
+
+      <div class="flex flex-col flex-1 min-h-0 p-4 gap-5 overflow-y-auto">
 
       <!-- Primary Nav -->
       <nav class="flex flex-col gap-1" aria-label="Main Navigation">
@@ -148,6 +166,7 @@
         </span>
         <kbd class="px-1.5 py-0.5 rounded surface border border-soft text-[10px] font-medium">?</kbd>
       </button>
+      </div>
     </aside>
 
     <!-- Main Content Column -->
@@ -164,7 +183,10 @@
               <circle cx="12" cy="17" r="2" fill="white"/>
             </svg>
           </div>
-          <span class="font-semibold text-base tracking-tight">Svara</span>
+          <div class="min-w-0 text-left">
+            <span class="font-semibold text-base tracking-tight block leading-tight">Svara</span>
+            <span class="text-[10px] text-mut block leading-tight">Calm World Music</span>
+          </div>
           <i data-lucide="menu" class="w-3.5 h-3.5 text-mut"></i>
         </button>
 
@@ -554,10 +576,10 @@
     </div>
   </div>
 
-  <!-- Left Slide-Over Sidebar Drawer (opened by tapping top-left Svara) -->
-  <div id="left-sidebar-backdrop" onclick="toggleLeftSidebar(false)" aria-hidden="true"></div>
-  <aside id="left-sidebar" aria-label="Svara Menu" class="surface">
-    <div class="px-4 pb-3 border-b border-soft flex items-center justify-between gap-2 shrink-0">
+  <!-- Mobile-Only Slide-Over Sidebar Drawer (desktop uses single persistent sidebar above) -->
+  <div id="left-sidebar-backdrop" class="md:hidden" onclick="toggleLeftSidebar(false)" aria-hidden="true"></div>
+  <aside id="left-sidebar" aria-label="Svara Menu" class="surface md:hidden">
+    <div class="h-16 px-4 border-b border-soft flex items-center justify-between gap-2 shrink-0">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="svara-brand-icon w-9 h-9 rounded-xl accent-bg flex items-center justify-center shadow-sm shrink-0">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -567,8 +589,8 @@
           </svg>
         </div>
         <div class="min-w-0">
-          <div class="font-semibold text-base leading-tight truncate">Svara</div>
-          <div class="text-[11px] text-mut truncate">Web &amp; iPhone App</div>
+          <div class="font-semibold text-lg leading-tight truncate">Svara</div>
+          <div class="text-[11px] text-mut leading-tight truncate">Calm World Music</div>
         </div>
       </div>
       <button type="button" onclick="toggleLeftSidebar(false)" aria-label="Close menu" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec shrink-0">
@@ -938,6 +960,15 @@
         el.querySelectorAll('path').forEach(p => p.setAttribute('stroke', theme.fg));
         el.querySelectorAll('circle').forEach(c => c.setAttribute('fill', theme.fg));
       });
+      if (window.SvaraCustomize && typeof window.SvaraCustomize.applyAll === 'function') {
+        window.SvaraCustomize.applyAll(theme.id);
+      }
+      // Update browser tab favicon to match selected app icon color
+      const fav = document.querySelector('link[rel="icon"]');
+      if (fav) {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${theme.bg}"/><path d="M14 38C14 27 22 18 32 18C42 18 50 27 50 38" fill="none" stroke="${theme.fg}" stroke-width="5" stroke-linecap="round"/><path d="M22 42C22 35 26.5 30 32 30C37.5 30 42 35 42 42" fill="none" stroke="${theme.fg}" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="46" r="4.5" fill="${theme.fg}"/></svg>`;
+        fav.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+      }
     }
 
     function syncYouTubePip() {
@@ -4884,7 +4915,10 @@
       const icon = document.getElementById('theme-icon');
       if (icon) icon.setAttribute('data-lucide', dark ? 'sun' : 'moon');
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', dark ? '#1A1E1C' : '#F7F5F0');
+      if (meta) meta.setAttribute('content', dark ? '#0C0F0E' : '#F7F5F0');
+      if (window.SvaraCustomize && typeof window.SvaraCustomize.applyAll === 'function') {
+        window.SvaraCustomize.applyAll(state.appIcon);
+      }
       if (typeof syncWidgetNow === 'function') syncWidgetNow(true);
       lucide.createIcons();
     }
@@ -6620,6 +6654,7 @@
     }
 
     window.toggleLeftSidebar = function(force) {
+      if (window.innerWidth >= 768 && force !== false) return;
       const next = typeof force === 'boolean' ? force : !state.sidebarOpen;
       state.sidebarOpen = next;
       const drawer = document.getElementById('left-sidebar');
