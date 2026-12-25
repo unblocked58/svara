@@ -49,13 +49,13 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css" />
-  <link rel="stylesheet" href="./customize.css" />
-  <link rel="stylesheet" href="./pro-features.css" />
-  <script src="./albums.js"></script>
-  <script src="./customize.js"></script>
-  <script src="./beta-ai.js"></script>
-  <script src="./pro-features.js"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261225d" />
+  <link rel="stylesheet" href="./customize.css?v=20261225d" />
+  <link rel="stylesheet" href="./pro-features.css?v=20261225d" />
+  <script src="./albums.js?v=20261225d"></script>
+  <script src="./customize.js?v=20261225d"></script>
+  <script src="./beta-ai.js?v=20261225d"></script>
+  <script src="./pro-features.js?v=20261225d"></script>
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
 
@@ -1853,11 +1853,13 @@
         if (btn.getAttribute('data-like-track-id') !== trackId) return;
         btn.classList.toggle('text-[var(--warm)]', liked);
         btn.classList.toggle('text-mut', !liked);
+        btn.style.color = liked ? 'var(--warm, #D98E70)' : '';
         btn.setAttribute('aria-pressed', liked ? 'true' : 'false');
         const svg = btn.querySelector('svg');
         if (svg) {
           svg.classList.toggle('fill-current', liked);
           svg.setAttribute('fill', liked ? 'currentColor' : 'none');
+          svg.style.fill = liked ? 'currentColor' : 'none';
         }
       });
     }
@@ -3907,7 +3909,8 @@
       const likeBtn = document.getElementById('btn-player-like');
       const liked = track ? isLiked(track.id) : false;
       likeBtn.classList.toggle('text-[var(--warm)]', liked);
-      likeBtn.innerHTML = `<i data-lucide="heart" class="w-4 h-4 ${liked ? 'fill-current' : ''}"></i>`;
+      likeBtn.style.color = liked ? 'var(--warm, #D98E70)' : '';
+      likeBtn.innerHTML = `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="${liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:${liked ? 'currentColor' : 'none'}" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`;
 
       const shufBtn = document.getElementById('btn-shuffle');
       shufBtn.classList.toggle('text-[var(--accent)]', state.isShuffle);
@@ -3937,7 +3940,8 @@
         const npLike = document.getElementById('btn-np-like');
         if (npLike) {
           npLike.classList.toggle('text-[var(--warm)]', liked);
-          npLike.innerHTML = `<i data-lucide="heart" class="w-5 h-5 ${liked ? 'fill-current' : ''}"></i>`;
+          npLike.style.color = liked ? 'var(--warm, #D98E70)' : '';
+          npLike.innerHTML = `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="${liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:${liked ? 'currentColor' : 'none'}" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`;
         }
       }
 
@@ -4119,8 +4123,8 @@
                 <button onclick="playNextByRendered('${listName}', ${idx})" title="Play next" class="hidden sm:inline-flex p-1.5 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--accent)] transition-all">
                   <i data-lucide="corner-down-right" class="w-4 h-4"></i>
                 </button>
-                <button data-like-track-id="${escapeHtml(t.id)}" aria-pressed="${liked ? 'true' : 'false'}" onclick="toggleLikeByRendered('${listName}', ${idx}, this)" title="Like" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors ${liked ? 'text-[var(--warm)]' : 'text-mut'}">
-                  <i data-lucide="heart" class="w-4 h-4 ${liked ? 'fill-current' : ''}"></i>
+                <button type="button" data-like-track-id="${escapeHtml(t.id)}" aria-pressed="${liked ? 'true' : 'false'}" onclick="toggleLikeByRendered('${listName}', ${idx}, this)" title="Like" style="${liked ? 'color:var(--warm, #D98E70)' : ''}" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors ${liked ? 'text-[var(--warm)]' : 'text-mut'}">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="${liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:${liked ? 'currentColor' : 'none'}" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
                 </button>
                 <button onclick="openAddToPlaylistModal('${listName}', ${idx})" title="Add to queue or playlist" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--text-primary)] transition-colors">
                   <i data-lucide="plus" class="w-4 h-4"></i>

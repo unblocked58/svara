@@ -297,26 +297,78 @@
       el.classList.remove('svara-like-pop', 'svara-like-unpop');
       void el.offsetWidth;
       el.classList.add(cls);
-      setTimeout(() => el.classList.remove(cls), 520);
+      setTimeout(() => el.classList.remove(cls), 540);
 
-      // Spawn viewport-level ring + rising micro-hearts (never clipped by overflow:hidden)
+      // Web Animations API spring fallback (immune to CSS cache/override issues)
+      if (typeof el.animate === 'function') {
+        try {
+          el.animate(
+            isAdding
+              ? [
+                  { transform: 'scale(1)' },
+                  { transform: 'scale(1.52)' },
+                  { transform: 'scale(0.84)' },
+                  { transform: 'scale(1.12)' },
+                  { transform: 'scale(1)' }
+                ]
+              : [
+                  { transform: 'scale(1)' },
+                  { transform: 'scale(0.72)' },
+                  { transform: 'scale(1)' }
+                ],
+            { duration: isAdding ? 460 : 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+          );
+        } catch (_) {}
+      }
+
+      // Spawn viewport-level ring + rising micro-hearts (inline styled so it works even with stale CSS)
       if (isAdding && visible && !fxSpawned) {
         fxSpawned = true;
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
+        const warmColor = (root.getComputedStyle && root.getComputedStyle(doc.documentElement).getPropertyValue('--warm').trim()) || '#D98E70';
         const fx = doc.createElement('div');
         fx.className = 'svara-like-fx';
-        fx.style.left = `${cx}px`;
-        fx.style.top = `${cy}px`;
-        const heartSvg = '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
-        fx.innerHTML = [
-          '<span class="svara-like-fx-ring"></span>',
-          `<span class="svara-like-fx-heart" style="--fx-x:-14px;--fx-y:-28px;animation-delay:0ms">${heartSvg}</span>`,
-          `<span class="svara-like-fx-heart" style="--fx-x:0px;--fx-y:-36px;animation-delay:45ms">${heartSvg}</span>`,
-          `<span class="svara-like-fx-heart" style="--fx-x:15px;--fx-y:-26px;animation-delay:90ms">${heartSvg}</span>`
-        ].join('');
+        fx.style.cssText = `position:fixed;left:${cx}px;top:${cy}px;width:0;height:0;z-index:99999;pointer-events:none;`;
+
+        const ring = doc.createElement('span');
+        ring.className = 'svara-like-fx-ring';
+        ring.style.cssText = `position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:999px;border:2.5px solid ${warmColor};box-sizing:border-box;`;
+        fx.appendChild(ring);
+        if (typeof ring.animate === 'function') {
+          try {
+            ring.animate(
+              [
+                { transform: 'scale(0.35)', opacity: 0.95 },
+                { transform: 'scale(1.65)', opacity: 0 }
+              ],
+              { duration: 500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+            );
+          } catch (_) {}
+        }
+
+        const heartSvg = '<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+        [[-16, -30, 0], [0, -40, 45], [16, -28, 90]].forEach(([dx, dy, delay]) => {
+          const h = doc.createElement('span');
+          h.className = 'svara-like-fx-heart';
+          h.style.cssText = `position:absolute;left:-8px;top:-8px;width:16px;height:16px;color:${warmColor};--fx-x:${dx}px;--fx-y:${dy}px;`;
+          h.innerHTML = heartSvg;
+          fx.appendChild(h);
+          if (typeof h.animate === 'function') {
+            try {
+              h.animate(
+                [
+                  { transform: 'translate3d(0,0,0) scale(0.45)', opacity: 0 },
+                  { transform: `translate3d(${dx * 0.35}px,${dy * 0.35}px,0) scale(1.0)`, opacity: 0.95, offset: 0.25 },
+                  { transform: `translate3d(${dx}px,${dy}px,0) scale(1.05)`, opacity: 0 }
+                ],
+                { duration: 540, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+              );
+            } catch (_) {}
+          }
+        });
         doc.body.appendChild(fx);
-        setTimeout(() => fx.remove(), 650);
+        setTimeout(() => fx.remove(), 680);
       }
     });
     haptic(isAdding ? 12 : 6);
