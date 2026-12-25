@@ -4,12 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#F7F5F0" />
+  <meta name="format-detection" content="telephone=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Svara" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="apple-touch-icon" sizes="167x167" href="./apple-touch-icon.png" />
+  <link rel="apple-touch-icon" sizes="152x152" href="./apple-touch-icon.png" />
+  <link rel="apple-touch-icon" sizes="120x120" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="./favicon.png" />
   <title>Svara — Calm Multi-Language Music</title>
   <script>
@@ -35,6 +39,11 @@
     (function () {
       try {
         var root = document.documentElement;
+        var ua = navigator.userAgent || '';
+        var isIos = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        var isStandalone = Boolean(window.navigator.standalone) || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        if (isIos) root.classList.add('is-ios');
+        if (isStandalone) root.classList.add('is-standalone');
         var savedTheme = localStorage.getItem('svara_theme');
         if (savedTheme === 'dark' || savedTheme === null) root.classList.add('dark');
         else root.classList.remove('dark');
@@ -49,13 +58,13 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=20261225d" />
-  <link rel="stylesheet" href="./customize.css?v=20261225d" />
-  <link rel="stylesheet" href="./pro-features.css?v=20261225d" />
-  <script src="./albums.js?v=20261225d"></script>
-  <script src="./customize.js?v=20261225d"></script>
-  <script src="./beta-ai.js?v=20261225e"></script>
-  <script src="./pro-features.js?v=20261225d"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261225f" />
+  <link rel="stylesheet" href="./customize.css?v=20261225f" />
+  <link rel="stylesheet" href="./pro-features.css?v=20261225f" />
+  <script src="./albums.js?v=20261225f"></script>
+  <script src="./customize.js?v=20261225f"></script>
+  <script src="./beta-ai.js?v=20261225f"></script>
+  <script src="./pro-features.js?v=20261225f"></script>
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
 
@@ -705,7 +714,7 @@
 
   <!-- Toast Notification -->
   <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full surface border border-soft shadow-lg text-xs font-medium flex items-center gap-2">
-    <span class="w-2 h-2 rounded-full bg-[var(--accent)]"></span>
+    <span class="w-2 h-2 rounded-full bg-[var(--accent)] shrink-0"></span>
     <span id="toast-msg"></span>
   </div>
 
@@ -986,6 +995,18 @@
     // =========================================================================
     const audioEl = new Audio();
     audioEl.crossOrigin = 'anonymous';
+    audioEl.preload = 'auto';
+    audioEl.playsInline = true;
+    audioEl.setAttribute('playsinline', '');
+    audioEl.setAttribute('webkit-playsinline', '');
+    audioEl.setAttribute('x-webkit-airplay', 'allow');
+    window.addEventListener('pageshow', () => {
+      if (state && state.isPlaying) resumeAudioCtxIfNeeded();
+    });
+    document.addEventListener('touchend', function svaraIosUnlockOnce() {
+      resumeAudioCtxIfNeeded();
+      document.removeEventListener('touchend', svaraIosUnlockOnce, true);
+    }, { capture: true, passive: true });
 
     let ytPlayer = null;
     let ytReady = false;
@@ -4124,10 +4145,10 @@
                 <button onclick="playNextByRendered('${listName}', ${idx})" title="Play next" class="hidden sm:inline-flex p-1.5 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--accent)] transition-all">
                   <i data-lucide="corner-down-right" class="w-4 h-4"></i>
                 </button>
-                <button type="button" data-like-track-id="${escapeHtml(t.id)}" aria-pressed="${liked ? 'true' : 'false'}" onclick="toggleLikeByRendered('${listName}', ${idx}, this)" title="Like" style="${liked ? 'color:var(--warm, #D98E70)' : ''}" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors ${liked ? 'text-[var(--warm)]' : 'text-mut'}">
+                <button type="button" data-like-track-id="${escapeHtml(t.id)}" aria-pressed="${liked ? 'true' : 'false'}" onclick="toggleLikeByRendered('${listName}', ${idx}, this)" title="Like" style="${liked ? 'color:var(--warm, #D98E70)' : ''}" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors shrink-0 ${liked ? 'text-[var(--warm)]' : 'text-mut'}">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="${liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:${liked ? 'currentColor' : 'none'}" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
                 </button>
-                <button onclick="openAddToPlaylistModal('${listName}', ${idx})" title="Add to queue or playlist" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--text-primary)] transition-colors">
+                <button onclick="openAddToPlaylistModal('${listName}', ${idx})" title="Add to queue or playlist" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--text-primary)] transition-colors shrink-0">
                   <i data-lucide="plus" class="w-4 h-4"></i>
                 </button>
               </div>
@@ -4301,6 +4322,21 @@
               </div>
             </div>
           </section>
+
+          ${(() => {
+            const rootEl = document.documentElement;
+            if (!rootEl.classList.contains('is-ios') || rootEl.classList.contains('is-standalone')) return '';
+            if (loadStorage('svara_ios_install_dismissed', false)) return '';
+            return `
+              <section class="ios-install-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                <div class="min-w-0 space-y-0.5">
+                  <div class="text-xs font-semibold">Add Svara to your iPhone Home Screen</div>
+                  <div class="text-[11px] text-sec leading-snug">Tap <strong>Share</strong> (<span aria-hidden="true">↑</span>) in Safari → <strong>Add to Home Screen</strong> for full-screen app mode.</div>
+                </div>
+                <button type="button" onclick="dismissIosInstallTip()" aria-label="Dismiss" class="px-2.5 py-1.5 rounded-full subtle-bg text-[11px] font-medium text-sec shrink-0">Hide</button>
+              </section>
+            `;
+          })()}
 
           <!-- Balanced 3-Card Quick Start Strip -->
           <section class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -6679,6 +6715,11 @@
       renderSettingsModalBody();
       document.getElementById('settings-modal')?.classList.remove('hidden');
       lucide.createIcons();
+    };
+
+    window.dismissIosInstallTip = function() {
+      saveStorage('svara_ios_install_dismissed', true);
+      renderCurrentView();
     };
 
     window.closeSettingsModal = function() {

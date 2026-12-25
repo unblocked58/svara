@@ -1452,6 +1452,18 @@
         </div>
       </div>
 
+      ${(() => {
+        const ua = (root.navigator && root.navigator.userAgent) || '';
+        const isIos = /iPhone|iPad|iPod/i.test(ua) || (root.navigator && root.navigator.platform === 'MacIntel' && root.navigator.maxTouchPoints > 1);
+        const isStandalone = Boolean(root.navigator && root.navigator.standalone) || (root.matchMedia && root.matchMedia('(display-mode: standalone)').matches);
+        if (!isIos || isStandalone) return '';
+        return `
+      <div class="p-3.5 rounded-2xl subtle-bg border border-soft space-y-2">
+        <div class="text-xs font-semibold">Install Svara on iPhone</div>
+        <div class="text-[11px] text-sec leading-relaxed">In Safari, tap the <strong>Share</strong> button (<span aria-hidden="true">↑</span>) at the bottom, then choose <strong>Add to Home Screen</strong> to use Svara as a full-screen app with Lock Screen controls.</div>
+      </div>`;
+      })()}
+
       ${getNative() ? `
       <div class="p-3.5 rounded-2xl subtle-bg border border-soft space-y-2">
         <div class="text-xs font-semibold">Gemini &amp; Assistant Shortcuts</div>
