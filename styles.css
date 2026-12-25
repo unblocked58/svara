@@ -29,12 +29,12 @@
 
 .lyric-line {
   font-size: 1.15rem;
-  line-height: 1.65;
-  padding: 8px 12px;
-  border-radius: 12px;
-  color: var(--text-muted);
+  line-height: 1.68;
+  padding: 9px 14px;
+  border-radius: 14px;
+  color: var(--text-secondary);
   cursor: pointer;
-  transition: color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+  transition: color 0.22s ease, background-color 0.22s ease, transform 0.22s ease;
 }
 
 .lyric-line:hover {
@@ -44,8 +44,8 @@
 
 .lyric-line.active {
   color: var(--accent);
-  font-weight: 600;
-  font-size: 1.3rem;
+  font-weight: 700;
+  font-size: 1.32rem;
   background: var(--accent-soft);
 }
     
@@ -125,7 +125,7 @@
 
   .accent-bg {
     background-color: var(--accent);
-    color: #FFFFFF;
+    color: var(--accent-fg, #FFFFFF);
   }
 
   .accent-bg:hover {
@@ -192,12 +192,13 @@
   }
 
   @keyframes eqBar {
-    0%, 100% { height: 4px; }
-    50% { height: 14px; }
+    0%, 100% { transform: scaleY(0.28) translateZ(0); }
+    50% { transform: scaleY(1) translateZ(0); }
   }
-  .eq-bar-1 { animation: eqBar 0.8s ease-in-out infinite; }
-  .eq-bar-2 { animation: eqBar 0.6s ease-in-out 0.2s infinite; }
-  .eq-bar-3 { animation: eqBar 0.9s ease-in-out 0.4s infinite; }
+  .eq-bar-1, .eq-bar-2, .eq-bar-3 { height: 14px; transform-origin: bottom center; will-change: transform; }
+  .eq-bar-1 { animation: eqBar 0.8s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+  .eq-bar-2 { animation: eqBar 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.2s infinite; }
+  .eq-bar-3 { animation: eqBar 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.4s infinite; }
 
   #player-title,
   #player-art {
@@ -245,7 +246,25 @@
     }
 
     footer > div > :first-child > :last-child {
+      display: flex !important;
+      align-items: center !important;
+      gap: 0 !important;
+    }
+
+    #btn-player-download,
+    #btn-player-like {
       display: none !important;
+    }
+
+    #btn-player-add-pl {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      width: 38px !important;
+      height: 44px !important;
+      padding: 0 !important;
+      border-radius: 999px !important;
+      flex-shrink: 0 !important;
     }
 
     footer > div > :nth-child(2) {
@@ -457,155 +476,222 @@
     #ai-drawer .ai-stagger { opacity: 1 !important; }
   }
 
-/* Universal & iOS Safari / Standalone PWA Safe-Area Support */
-:root {
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-#app-header {
-  padding-top: var(--safe-top);
-}
-
-#np-header {
-  padding-top: calc(12px + var(--safe-top));
-}
-
-#np-body {
-  padding-bottom: calc(24px + var(--safe-bottom));
-}
-
-#lyrics-scroll,
-#np-lyrics-scroll {
-  position: relative;
-}
-
-.svara-modal-overlay {
-  padding-top: calc(16px + var(--safe-top));
-  padding-bottom: calc(16px + var(--safe-bottom));
-}
-
-#queue-drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 54;
-  background: rgba(15, 23, 42, 0.32);
-  backdrop-filter: blur(2px);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.24s ease;
-}
-#queue-drawer-backdrop.is-open {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* Left Slide-Over Sidebar Drawer */
-#left-sidebar-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 58;
-  background: rgba(15, 23, 42, 0.4);
-  backdrop-filter: blur(2px);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.22s ease;
-}
-#left-sidebar-backdrop.is-open {
-  opacity: 1;
-  pointer-events: auto;
-}
-#left-sidebar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: min(84vw, 310px);
-  z-index: 59;
-  padding-top: calc(12px + var(--safe-top));
-  padding-bottom: calc(16px + var(--safe-bottom));
-  transform: translateX(-100%);
-  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-  box-shadow: 12px 0 36px rgba(15, 23, 42, 0.24);
-  border-right: 1px solid var(--border-soft);
-  display: flex;
-  flex-direction: column;
-}
-#left-sidebar.is-open {
-  transform: translateX(0);
-}
-
-button, a, input {
-  -webkit-tap-highlight-color: transparent;
-}
-
-@supports (-webkit-touch-callout: none) {
-  body {
-    overscroll-behavior-y: none;
-    -webkit-overflow-scrolling: touch;
+  /* Capacitor Android Edge-to-Edge Safe-Area Support */
+  html.cap-android {
+    --safe-top: max(env(safe-area-inset-top, 0px), 36px);
+    --safe-bottom: max(env(safe-area-inset-bottom, 0px), 16px);
   }
-}
 
-@media (max-width: 767px) {
   #app-header {
-    padding-top: calc(8px + var(--safe-top));
+    padding-top: var(--safe-top);
   }
-  #global-search-input {
-    font-size: 16px;
+
+  #np-header {
+    padding-top: calc(12px + var(--safe-top));
   }
-  footer {
-    padding-bottom: calc(10px + var(--safe-bottom));
+
+  #np-body {
+    padding-bottom: calc(24px + var(--safe-bottom));
   }
-  #lyrics-modal {
-    padding-top: calc(14px + var(--safe-top));
-    padding-bottom: calc(14px + var(--safe-bottom));
+
+  #lyrics-scroll,
+  #np-lyrics-scroll {
+    position: relative;
   }
-  #queue-drawer {
+
+  .svara-modal-overlay {
+    padding-top: calc(16px + var(--safe-top));
+    padding-bottom: calc(16px + var(--safe-bottom));
+  }
+
+  #queue-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 54;
+    background: rgba(15, 23, 42, 0.32);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.24s ease;
+  }
+  #queue-drawer-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  @media (max-width: 767px) {
+    #queue-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      max-height: 100dvh;
+      z-index: 55;
+      width: min(92vw, 360px);
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      box-shadow: -12px 0 36px rgba(15, 23, 42, 0.2);
+      border-left: 1px solid var(--border-soft);
+    }
+
+    #ai-drawer {
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      max-height: 100dvh;
+    }
+
+    #yt-mini-container {
+      right: 12px !important;
+      width: 14rem !important;
+      bottom: calc(var(--safe-bottom) + 84px) !important;
+      z-index: 48 !important;
+    }
+
+    /* Bottom fade mask so scrolling rows never peek beneath the floating player pill */
+    body::after {
+      content: '';
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: calc(var(--safe-bottom) + 48px);
+      background: linear-gradient(to bottom, transparent, var(--bg-app) 42%, var(--bg-app));
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    #toast {
+      bottom: calc(var(--safe-bottom) + 88px) !important;
+      z-index: 95 !important;
+      max-width: calc(100vw - 24px);
+      white-space: normal;
+      text-align: center;
+    }
+  }
+
+  @media (min-width: 768px) {
+    #queue-drawer-backdrop {
+      display: none !important;
+    }
+  }
+
+  /* Touch-friendly subtle tap highlight removal on Android WebView */
+  button, a, input {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Left Slide-Over Sidebar Drawer */
+  #left-sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 58;
+    background: rgba(15, 23, 42, 0.4);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+  }
+  #left-sidebar-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #left-sidebar {
     position: fixed;
     top: 0;
-    right: 0;
-    bottom: 0;
-    max-height: 100dvh;
-    z-index: 55;
-    width: min(92vw, 360px);
-    padding-top: var(--safe-top);
-    padding-bottom: var(--safe-bottom);
-    box-shadow: -12px 0 36px rgba(15, 23, 42, 0.2);
-    border-left: 1px solid var(--border-soft);
-  }
-  #ai-drawer {
-    padding-top: var(--safe-top);
-    padding-bottom: var(--safe-bottom);
-    max-height: 100dvh;
-  }
-  #yt-mini-container {
-    right: 12px !important;
-    width: 14rem !important;
-    bottom: calc(var(--safe-bottom) + 84px) !important;
-    z-index: 48 !important;
-  }
-  body::after {
-    content: '';
-    position: fixed;
     left: 0;
-    right: 0;
     bottom: 0;
-    height: calc(var(--safe-bottom) + 48px);
-    background: linear-gradient(to bottom, transparent, var(--bg-app) 42%, var(--bg-app));
-    pointer-events: none;
-    z-index: 40;
+    width: min(84vw, 310px);
+    z-index: 59;
+    padding-top: calc(12px + var(--safe-top));
+    padding-bottom: calc(16px + var(--safe-bottom));
+    transform: translateX(-100%);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 12px 0 36px rgba(15, 23, 42, 0.24);
+    border-right: 1px solid var(--border-soft);
+    display: flex;
+    flex-direction: column;
   }
-  #toast {
-    bottom: calc(var(--safe-bottom) + 88px) !important;
-    z-index: 95 !important;
-    max-width: calc(100vw - 24px);
-    white-space: normal;
-    text-align: center;
+  #left-sidebar.is-open {
+    transform: translateX(0);
   }
-}
 
-@media (min-width: 768px) {
-  #queue-drawer-backdrop {
+  /* Official Android Picture-in-Picture Mode (YouTube floating mini-window) */
+  body.svara-pip-mode > *:not(#yt-mini-container) {
     display: none !important;
   }
-}
+  body.svara-pip-mode::after {
+    display: none !important;
+  }
+  body.svara-pip-mode #yt-mini-container {
+    display: block !important;
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #000 !important;
+    z-index: 9999 !important;
+  }
+  body.svara-pip-mode #yt-mini-container > div:first-child,
+  body.svara-pip-mode #yt-mini-status {
+    display: none !important;
+  }
+  body.svara-pip-mode #yt-player-wrap {
+    display: block !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    aspect-ratio: auto !important;
+  }
+
+  /* Offline Downloads Progress & Spinner */
+  @keyframes dlSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  .dl-spin {
+    animation: dlSpin 0.9s linear infinite;
+  }
+  .dl-progress-track {
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--border-soft);
+    overflow: hidden;
+  }
+  .dl-progress-bar {
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent);
+    transform-origin: left center;
+    transform: scaleX(0) translateZ(0);
+    will-change: transform;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Smart Albums Cover Mosaics & Cards */
+  .album-card {
+    transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+  }
+  .album-card:active {
+    transform: scale(0.98);
+  }
+  .album-cover-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    width: 100%;
+    height: 100%;
+    gap: 1px;
+    background: var(--border-soft);
+  }
+  .album-cover-grid img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }

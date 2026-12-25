@@ -1,0 +1,227 @@
+/* Svara Pro Features — Minimal, Calm Sheets & Driving Mode (GPU-only transitions) */
+
+#svara-pro-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 78;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.48);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+#svara-pro-sheet.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#svara-pro-sheet .pro-sheet-card {
+  width: 100%;
+  max-width: 28rem;
+  max-height: 82dvh;
+  overflow-y: auto;
+  border-radius: 24px 24px 0 0;
+  padding: 14px 18px calc(20px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-soft);
+  transform: translate3d(0, 32px, 0);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#svara-pro-sheet.is-open .pro-sheet-card {
+  transform: translate3d(0, 0, 0);
+}
+
+@media (min-width: 640px) {
+  #svara-pro-sheet {
+    align-items: center;
+    padding: 16px;
+  }
+  #svara-pro-sheet .pro-sheet-card {
+    border-radius: 24px;
+    border: 1px solid var(--border-soft);
+  }
+}
+
+.pro-sheet-handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  margin: 0 auto 12px;
+  background: var(--border-soft);
+  opacity: 0.9;
+}
+
+.pro-action-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  transition: background-color 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pro-action-row:hover,
+.pro-action-row:active {
+  background: var(--bg-hover);
+}
+
+.pro-action-row:active {
+  transform: scale(0.985);
+}
+
+.pro-action-row.is-danger {
+  color: var(--warm, #D97757);
+}
+
+/* Driving Mode — Calm, High-Contrast, Zero-Distraction Overlay */
+#svara-drive-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(18px + var(--safe-top, env(safe-area-inset-top, 0px))) 24px calc(26px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  background: radial-gradient(120% 70% at 50% 24%, var(--accent-soft, rgba(116, 181, 135, 0.16)) 0%, var(--bg-app, #0C0F0E) 62%) var(--bg-app, #0C0F0E);
+  color: var(--text-primary);
+  transform: translate3d(0, 100%, 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+
+#svara-drive-modal.is-open {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.drive-art {
+  width: min(68vw, 310px);
+  height: min(68vw, 310px);
+  border-radius: 28px;
+  object-fit: cover;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.42);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.drive-art.is-paused {
+  transform: scale(0.92);
+}
+
+.drive-play-btn {
+  width: 88px;
+  height: 88px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: var(--accent-fg, #FFFFFF);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.drive-play-btn:active {
+  transform: scale(0.93);
+}
+
+.drive-skip-btn {
+  width: 68px;
+  height: 68px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-soft);
+  color: var(--text-primary);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.drive-skip-btn:active {
+  transform: scale(0.93);
+}
+
+.drive-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.drive-progress-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: var(--accent);
+}
+
+/* Double-tap heart burst on album cover */
+.np-heart-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 84px;
+  height: 84px;
+  margin: -42px 0 0 -42px;
+  pointer-events: none;
+  color: var(--warm, #D97757);
+  opacity: 0;
+  transform: scale(0.5);
+  animation: svaraHeartPop 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes svaraHeartPop {
+  0% { opacity: 0; transform: scale(0.45); }
+  28% { opacity: 0.95; transform: scale(1.12); }
+  68% { opacity: 0.9; transform: scale(1.0); }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+
+/* Compact version pill & lyrics offset bar */
+.pro-versions-tray {
+  border-top: 1px dashed var(--border-soft);
+  background: var(--bg-subtle);
+}
+
+.pro-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid var(--border-soft);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.pro-chip.is-active {
+  background: var(--accent);
+  color: var(--accent-fg, #FFFFFF);
+  border-color: transparent;
+}
+
+.pro-chip:active {
+  transform: scale(0.95);
+}
+
+.pro-ab-pill {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}

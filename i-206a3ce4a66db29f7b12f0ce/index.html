@@ -697,18 +697,18 @@
     // =========================================================================
     const LANGUAGES = [
       { id: 'all', label: 'World Mix', query: 'chill acoustic', fallbacks: ['lofi chill', 'world music', 'global hits', 'indie acoustic'], color: '#4A7C59' },
-      { id: 'hindi', label: 'Hindi', query: 'hindi', fallbacks: ['bollywood hits', 'bollywood lofi', 'arijit singh', 'shreya ghoshal', 'hindi romantic', 'hindi indie'], color: '#C87A5B' },
-      { id: 'telugu', label: 'Telugu', query: 'telugu', fallbacks: ['tollywood hits', 'telugu melody', 'telugu love songs', 'anirudh telugu', 'devi sri prasad'], color: '#5B7C99' },
-      { id: 'tamil', label: 'Tamil', query: 'tamil', fallbacks: ['kollywood hits', 'ar rahman', 'anirudh tamil', 'tamil melody', 'ilayaraja'], color: '#8C6D53' },
-      { id: 'kannada', label: 'Kannada', query: 'kannada', fallbacks: ['sandalwood hits', 'kannada melody', 'bengaluru', 'sonu nigam kannada', 'kannada romantic'], color: '#6E7F5E' },
-      { id: 'malayalam', label: 'Malayalam', query: 'malayalam', fallbacks: ['mollywood hits', 'malayalam melody', 'kerala', 'malayalam romantic', 'sushin shyam'], color: '#5E7C7A' },
-      { id: 'punjabi', label: 'Punjabi', query: 'punjabi', fallbacks: ['punjabi hits', 'diljit dosanjh', 'ap dhillon', 'punjabi chill', 'punjabi romantic'], color: '#B37856' },
-      { id: 'english', label: 'English', query: 'acoustic chill', fallbacks: ['indie folk', 'ambient pop', 'english pop hits', 'soft rock', 'singer songwriter'], color: '#5A6D7E' },
-      { id: 'korean', label: 'Korean (K-Pop)', query: 'kpop', fallbacks: ['korean lofi', 'bts', 'k drama ost', 'korean indie'], color: '#7D6B8E' },
-      { id: 'japanese', label: 'Japanese', query: 'japanese lofi', fallbacks: ['anime piano', 'joe hisaishi', 'jpop', 'city pop'], color: '#8B6F6F' },
-      { id: 'spanish', label: 'Spanish', query: 'spanish acoustic', fallbacks: ['latin chill', 'bachata', 'spanish hits', 'latin pop'], color: '#A37A55' },
-      { id: 'arabic', label: 'Arabic', query: 'arabic', fallbacks: ['oud', 'arabic chill', 'arabic pop', 'levantine'], color: '#557A73' },
-      { id: 'french', label: 'French', query: 'french acoustic', fallbacks: ['chanson', 'french lofi', 'french pop', 'paris cafe'], color: '#6A758C' }
+      { id: 'hindi', label: 'Hindi', query: 'hindi', fallbacks: ['bollywood hits', 'bollywood lofi', 'arijit singh hindi', 'shreya ghoshal hindi', 'hindi romantic', 'hindi indie'], color: '#C87A5B' },
+      { id: 'telugu', label: 'Telugu', query: 'telugu', fallbacks: ['tollywood hits', 'telugu melody', 'telugu love songs', 'anirudh telugu', 'devi sri prasad telugu'], color: '#5B7C99' },
+      { id: 'tamil', label: 'Tamil', query: 'tamil', fallbacks: ['kollywood hits', 'ar rahman tamil', 'anirudh tamil', 'tamil melody', 'ilayaraja tamil'], color: '#8C6D53' },
+      { id: 'kannada', label: 'Kannada', query: 'kannada', fallbacks: ['sandalwood hits', 'kannada melody', 'kannada hits', 'sonu nigam kannada', 'kannada romantic'], color: '#6E7F5E' },
+      { id: 'malayalam', label: 'Malayalam', query: 'malayalam', fallbacks: ['mollywood hits', 'malayalam melody', 'malayalam hits', 'malayalam romantic', 'sushin shyam malayalam'], color: '#5E7C7A' },
+      { id: 'punjabi', label: 'Punjabi', query: 'punjabi', fallbacks: ['punjabi hits', 'diljit dosanjh punjabi', 'ap dhillon punjabi', 'punjabi chill', 'punjabi romantic'], color: '#B37856' },
+      { id: 'english', label: 'English', query: 'english acoustic', fallbacks: ['english indie folk', 'english pop hits', 'english soft rock', 'singer songwriter'], color: '#5A6D7E' },
+      { id: 'korean', label: 'Korean (K-Pop)', query: 'korean kpop', fallbacks: ['korean lofi', 'korean bts', 'korean drama ost', 'korean indie'], color: '#7D6B8E' },
+      { id: 'japanese', label: 'Japanese', query: 'japanese lofi', fallbacks: ['japanese anime piano', 'japanese jpop', 'japanese city pop'], color: '#8B6F6F' },
+      { id: 'spanish', label: 'Spanish', query: 'spanish acoustic', fallbacks: ['spanish latin chill', 'spanish bachata', 'spanish hits', 'latin pop'], color: '#A37A55' },
+      { id: 'arabic', label: 'Arabic', query: 'arabic', fallbacks: ['arabic oud', 'arabic chill', 'arabic pop', 'levantine'], color: '#557A73' },
+      { id: 'french', label: 'French', query: 'french acoustic', fallbacks: ['french chanson', 'french lofi', 'french pop', 'paris cafe'], color: '#6A758C' }
     ];
 
     const QUICK_PICKS = {
@@ -2220,6 +2220,40 @@
       return { tracks: [], total: 0, page, hasMore: false };
     }
 
+
+    const OTHER_LANG_TOKENS = {
+      tamil: /\b(hindi|bollywood|telugu|tollywood|kannada|sandalwood|malayalam|mollywood|punjabi|bhangra|marathi|bengali|bhojpuri|gujarati|rajasthani|haryanvi)\b/i,
+      telugu: /\b(hindi|bollywood|tamil|kollywood|kannada|sandalwood|malayalam|mollywood|punjabi|bhangra|marathi|bengali|bhojpuri)\b/i,
+      hindi: /\b(tamil|kollywood|telugu|tollywood|kannada|sandalwood|malayalam|mollywood|bhojpuri)\b/i,
+      kannada: /\b(hindi|bollywood|tamil|kollywood|telugu|tollywood|malayalam|mollywood|punjabi)\b/i,
+      malayalam: /\b(hindi|bollywood|tamil|kollywood|telugu|tollywood|kannada|sandalwood|punjabi)\b/i,
+      punjabi: /\b(tamil|kollywood|telugu|tollywood|kannada|malayalam)\b/i
+    };
+    const STRICT_LANG_IDS = new Set(['hindi', 'telugu', 'tamil', 'kannada', 'malayalam', 'punjabi', 'english', 'korean', 'japanese', 'spanish', 'arabic', 'french']);
+
+    function filterTracksByLanguage(tracks, langId) {
+      const target = String(langId || '').toLowerCase().split(':')[0].trim();
+      if (!target || target === 'all' || target === 'mymix' || !STRICT_LANG_IDS.has(target)) return tracks;
+      const otherRe = OTHER_LANG_TOKENS[target] || null;
+      return (Array.isArray(tracks) ? tracks : []).filter(t => {
+        if (!t) return false;
+        const apiLang = String(t.language || '').toLowerCase().trim();
+        if (t.source === 'JioSaavn') {
+          if (apiLang && apiLang !== 'search' && apiLang !== 'global' && apiLang !== 'music') {
+            return apiLang === target || apiLang.includes(target);
+          }
+          if (otherRe && otherRe.test(`${t.title || ''} ${t.album || ''}`)) return false;
+          return true;
+        }
+        const meta = `${t.title || ''} ${t.artist || ''} ${t.album || ''} ${t.genre || ''}`;
+        if (otherRe && otherRe.test(meta)) return false;
+        if (t.source === 'Audius') {
+          return new RegExp(`\\b${target}\\b|kollywood|tollywood|bollywood|mollywood|sandalwood`, 'i').test(meta) && (!otherRe || !otherRe.test(meta));
+        }
+        return true;
+      });
+    }
+
     async function fetchJioSaavnTracks(query, languageLabel = 'Global', page = 1, limit = 40, externalSignal = null) {
       const primary = await fetchJioSaavnSinglePage(query, languageLabel, page, limit, externalSignal);
       if (externalSignal && externalSignal.aborted) return primary;
@@ -2456,14 +2490,14 @@
         } else if (state.catalogMode === 'youtube') {
           jobs.push(fetchTracksFromYouTube(seed.query, lang.label));
         } else if (state.catalogMode === 'full') {
-          jobs.push(queryAudiusSingle(seed.query, lang.label));
+          jobs.push(queryAudiusSingle(seed.query, lang.label).then(list => filterTracksByLanguage(list, lang.id)));
         } else {
-          jobs.push(fetchJioSaavnTracks(seed.query, lang.label, seed.page, 18).then(r => r.tracks));
+          jobs.push(fetchJioSaavnTracks(seed.query, lang.label, seed.page, 24).then(r => filterTracksByLanguage(r.tracks, lang.id)));
         }
       }
       if (state.catalogMode === 'all' && chosen[0]) {
         const leadSeed = pickFreshLanguageSeed(chosen[0]);
-        jobs.push(queryAudiusSingle(leadSeed.query, chosen[0].label));
+        jobs.push(queryAudiusSingle(leadSeed.query, chosen[0].label).then(list => filterTracksByLanguage(list, chosen[0].id)));
       }
       const settled = await Promise.allSettled(jobs);
       const allTracks = settled.flatMap(r => r.status === 'fulfilled' && Array.isArray(r.value) ? r.value : []);
@@ -2549,21 +2583,21 @@
       for (const lang of picked) {
         const seed = pickFreshLanguageSeed(lang);
         if (state.catalogMode === 'all') {
-          jobs.push(fetchJioSaavnTracks(seed.query, lang.label, seed.page, 20).then(r => r.tracks));
+          jobs.push(fetchJioSaavnTracks(seed.query, lang.label, seed.page, 24).then(r => filterTracksByLanguage(r.tracks, lang.id)));
         } else if (state.catalogMode === 'jiosaavn') {
-          jobs.push(fetchJioSaavnTracks(seed.query, lang.label, seed.page, 20).then(r => r.tracks));
+          jobs.push(fetchJioSaavnTracks(seed.query, lang.label, seed.page, 24).then(r => filterTracksByLanguage(r.tracks, lang.id)));
         } else if (state.catalogMode === 'radio') {
           jobs.push(fetchRadioStations(seed.query, lang.label));
         } else if (state.catalogMode === 'youtube') {
           jobs.push(fetchTracksFromYouTube(seed.query, lang.label));
         } else {
-          jobs.push(queryAudiusSingle(seed.query, lang.label));
+          jobs.push(queryAudiusSingle(seed.query, lang.label).then(list => filterTracksByLanguage(list, lang.id)));
         }
       }
       if (state.catalogMode === 'all') {
         const lead = picked[0];
         const leadSeed = pickFreshLanguageSeed(lead);
-        jobs.push(queryAudiusSingle(leadSeed.query, lead.label));
+        jobs.push(queryAudiusSingle(leadSeed.query, lead.label).then(list => filterTracksByLanguage(list, lead.id)));
       }
       const settled = await Promise.allSettled(jobs);
       const allTracks = settled.flatMap(r => r.status === 'fulfilled' && Array.isArray(r.value) ? r.value : []);
@@ -2747,9 +2781,12 @@
       const langId = options.langId || '';
       const signal = options.signal || null;
       const finalize = (list) => {
-        if (shouldShuffle) return shuffleFreshTracks(list, langId);
-        if (shouldRank) return rankSearchResults(list, qSingle);
-        return dedupeTracks(list);
+        const base = (langId && state.catalogMode !== 'radio' && state.catalogMode !== 'youtube')
+          ? filterTracksByLanguage(list, langId)
+          : list;
+        if (shouldShuffle) return shuffleFreshTracks(base, langId);
+        if (shouldRank) return rankSearchResults(base, qSingle);
+        return dedupeTracks(base);
       };
       if (extractYouTubeId(qSingle)) {
         const tracks = await fetchTracksFromYouTube(qSingle, languageLabel, signal);
@@ -3208,6 +3245,10 @@
             ? shuffleArray([seed.query, langObj.query, ...(langObj.fallbacks || [])])
             : seed.query;
           result = await fetchTracksFromAPI(qInput, langObj.label, { page: seed.page, shuffle: true, langId });
+          if (result.tracks.length < 4 && langObj.query && seed.query !== langObj.query && state.catalogMode !== 'radio') {
+            const retry = await fetchTracksFromAPI(langObj.query, langObj.label, { page: 1, shuffle: true, langId });
+            result = { ...retry, tracks: dedupeTracks([...result.tracks, ...retry.tracks]) };
+          }
         }
         state.languageTracks[cacheKey] = result.tracks;
         state.languageMeta[cacheKey] = {
@@ -3238,7 +3279,8 @@
         const nextPage = (meta.page || 1) + 1;
         const res = await fetchJioSaavnTracks(meta.query || langObj.query, langObj.label, nextPage, 40);
         const existing = state.languageTracks[cacheKey] || [];
-        state.languageTracks[cacheKey] = dedupeTracks([...existing, ...res.tracks]);
+        const filteredNew = (langId !== 'all' && langId !== 'mymix') ? filterTracksByLanguage(res.tracks, langId) : res.tracks;
+        state.languageTracks[cacheKey] = dedupeTracks([...existing, ...filteredNew]);
         meta.page = nextPage;
         meta.hasMore = res.hasMore;
         meta.total = res.total || meta.total;
@@ -3994,7 +4036,7 @@
                 <button onclick="toggleLikeByRendered('${listName}', ${idx})" title="Like" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors ${liked ? 'text-[var(--warm)]' : 'text-mut'}">
                   <i data-lucide="heart" class="w-4 h-4 ${liked ? 'fill-current' : ''}"></i>
                 </button>
-                <button onclick="openAddToPlaylistModal('${listName}', ${idx})" title="Add to playlist" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--text-primary)] transition-colors">
+                <button onclick="openAddToPlaylistModal('${listName}', ${idx})" title="Add to queue or playlist" class="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--text-primary)] transition-colors">
                   <i data-lucide="plus" class="w-4 h-4"></i>
                 </button>
               </div>
@@ -4705,11 +4747,39 @@
       if (state.view === 'library') renderCurrentView();
     };
 
+    function addTrackToQueue(track) {
+      if (!track) return;
+      if (state.queue.length === 0) {
+        playTrackList([track], 0);
+        return;
+      }
+      if (state.queue.some(t => t.id === track.id)) {
+        showToast('Already in queue');
+        return;
+      }
+      state.queue.push(track);
+      renderQueue();
+      showToast(`Added "${formatDisplayTitle(track.title)}" to queue`);
+    }
+
+    window.addPendingTrackToQueue = function() {
+      const track = window._pendingTrackForPl;
+      if (!track) return;
+      addTrackToQueue(track);
+      closePlaylistModal();
+    };
+
     function showAddToPlaylistDialog(track) {
       const modal = document.getElementById('playlist-modal');
       document.getElementById('pl-modal-title').textContent = `Add "${track.title}"`;
       window._pendingTrackForPl = track;
+      const inQueue = state.queue.some(t => t.id === track.id);
       document.getElementById('pl-modal-body').innerHTML = `
+        <button onclick="addPendingTrackToQueue()" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl accent-soft-bg hover:opacity-90 text-sm text-left transition-opacity">
+          <span class="font-medium flex items-center gap-2"><i data-lucide="list-plus" class="w-4 h-4"></i>${inQueue ? 'Already in Queue' : 'Add to Queue'}</span>
+          <span class="text-xs">${state.queue.length} song${state.queue.length === 1 ? '' : 's'}</span>
+        </button>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-mut pt-1">Playlists</div>
         <div class="space-y-1.5 max-h-56 overflow-y-auto">
           ${state.playlists.map(pl => `
             <button onclick="addTrackToPlaylist('${pl.id}')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sm text-left transition-colors">
@@ -4720,6 +4790,7 @@
         </div>
       `;
       modal.classList.remove('hidden');
+      lucide.createIcons();
     }
 
     window.addTrackToPlaylist = function(plId) {
@@ -6008,18 +6079,7 @@
     window.addAiTrackToQueue = function(idx) {
       const item = aiLastTracks[idx];
       if (!item || !item.track) return;
-      const track = item.track;
-      if (state.queue.length === 0) {
-        playTrackList([track], 0);
-        return;
-      }
-      if (state.queue.some(t => t.id === track.id)) {
-        showToast('Already in queue');
-        return;
-      }
-      state.queue.push(track);
-      renderQueue();
-      showToast(`Added "${formatDisplayTitle(track.title)}" to queue`);
+      addTrackToQueue(item.track);
     };
 
     function renderAiEmptyState() {
