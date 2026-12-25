@@ -59,28 +59,6 @@
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
 
-  <!-- Site Password Gate -->
-  <div id="site-lock-screen" class="fixed inset-0 z-[100] flex items-center justify-center p-4" style="background-color: var(--bg-app);">
-    <div class="surface border border-soft rounded-3xl max-w-sm w-full p-7 shadow-xl space-y-5 text-center">
-      <div class="w-12 h-12 rounded-2xl accent-bg flex items-center justify-center mx-auto shadow-sm">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="white" stroke-width="2" stroke-linecap="round"/>
-          <path d="M7.5 15.5C7.5 12.46 9.51 10 12 10C14.49 10 16.5 12.46 16.5 15.5" stroke="white" stroke-width="2" stroke-linecap="round"/>
-          <circle cx="12" cy="17" r="2" fill="white"/>
-        </svg>
-      </div>
-      <div>
-        <h1 class="text-xl font-semibold tracking-tight">Svara</h1>
-        <p class="text-xs text-sec mt-1">Enter password to open Svara</p>
-      </div>
-      <div class="space-y-2.5 text-left">
-        <input id="site-pass-input" type="password" autocomplete="off" placeholder="Password" class="w-full px-4 py-2.5 rounded-xl subtle-bg text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
-        <div id="site-pass-error" class="hidden text-xs text-[var(--warm)] px-1"></div>
-        <button id="btn-site-unlock" class="w-full py-2.5 rounded-xl accent-bg text-sm font-medium shadow-sm transition-colors">Unlock</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Main Workspace -->
   <div class="flex flex-1 min-h-0 overflow-hidden">
 
@@ -884,13 +862,14 @@
     }
 
     const state = {
-      siteUnlocked: (() => { try { return sessionStorage.getItem('svara_site_unlocked_v2') === '1'; } catch (e) { return false; } })(),
+      siteUnlocked: true,
       view: 'home', // 'home' | 'search' | 'languages' | 'library' | 'liked' | 'recent' | 'playlist'
       activePlaylistId: null,
       selectedLanguage: 'all',
       myMixLangs: (() => { const saved = loadStorage('svara_my_mix_langs', []); return Array.isArray(saved) ? saved.filter(id => id && id !== 'all').slice(0, 4) : []; })(),
       activeQuickPick: null,
-      catalogMode: 'all', // 'all' | 'jiosaavn' | 'radio' | 'full' (Audius) | 'youtube'
+      catalogMode: 'all', // 'all' | 'radio'
+      includeYouTube: loadStorage('svara_include_youtube', false),
       appIcon: loadStorage('svara_app_icon', 'sage'),
       ytPipEnabled: loadStorage('svara_yt_pip_enabled', true),
       sidebarOpen: false,
@@ -2854,13 +2833,21 @@
         return { tracks: dedupeTracks(tracks), hasMore: false, page: 1, total: tracks.length };
       }
       if (state.catalogMode === 'all') {
-        const [saavnRes, audiusRes] = await Promise.allSettled([
+        const jobs = [
           fetchJioSaavnTracks(qSingle, languageLabel, saavnPage, 40, signal),
           queryAudiusSingle(qSingle, languageLabel, signal)
-        ]);
+        ];
+        if (state.includeYouTube) {
+          jobs.push(fetchTracksFromYouTube(qSingle, languageLabel, signal));
+        }
+        const settled = await Promise.allSettled(jobs);
+        const saavnRes = settled[0];
+        const audiusRes = settled[1];
+        const ytRes = settled[2];
         const saavnData = saavnRes.status === 'fulfilled' ? saavnRes.value : { tracks: [], hasMore: false, page: saavnPage, total: 0 };
         const audTracks = audiusRes.status === 'fulfilled' ? audiusRes.value : [];
-        const combined = finalize([...saavnData.tracks, ...audTracks]);
+        const ytTracks = (ytRes && ytRes.status === 'fulfilled' && Array.isArray(ytRes.value)) ? ytRes.value : [];
+        const combined = finalize([...saavnData.tracks, ...audTracks, ...ytTracks]);
         if (combined.length === 0 && saavnRes.status === 'rejected' && audiusRes.status === 'rejected' && !(signal && signal.aborted)) {
           throw saavnRes.reason;
         }
@@ -4195,21 +4182,11 @@
     ];
 
     function renderCatalogTabs() {
-      return `
-        <select aria-label="Music source" onchange="setCatalogMode(this.value)" class="px-3 py-1.5 rounded-full subtle-bg border border-soft text-xs font-medium text-sec focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer">
-          ${SOURCE_TABS.map(tab => `<option value="${tab.id}" ${state.catalogMode === tab.id ? 'selected' : ''}>${tab.label}</option>`).join('')}
-        </select>
-      `;
+      return '';
     }
 
     function renderSearchFilterPills() {
-      return `
-        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-          ${SOURCE_TABS.map(tab => `
-            <button onclick="setCatalogMode('${tab.id}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors ${state.catalogMode === tab.id ? 'accent-bg border-transparent' : 'surface border-soft text-sec hover:bg-[var(--bg-hover)]'}">${tab.short}</button>
-          `).join('')}
-        </div>
-      `;
+      return '';
     }
 
     function renderQuickPicksRow(langId) {
@@ -4231,11 +4208,9 @@
     }
 
     function getCatalogSubtitle() {
-      return state.catalogMode === 'all' ? 'Full-length playable audio (JioSaavn + Audius) — use YouTube tab to search YouTube' :
-        state.catalogMode === 'jiosaavn' ? 'Full-length, ad-free songs via JioSaavn' :
-        state.catalogMode === 'radio' ? 'Live radio stations — try "hindi", "lofi", "jazz", or "telugu"' :
-        state.catalogMode === 'youtube' ? 'Strict YouTube embeds only — never swaps to JioSaavn or Audius' :
-        'Full-length independent tracks via Audius';
+      return state.catalogMode === 'radio'
+        ? 'Live radio stations — try "hindi", "lofi", "jazz", or "telugu"'
+        : (state.includeYouTube ? 'Full-length audio • YouTube ON' : 'Full-length audio');
     }
 
     function renderLoadMoreButton(onClickJs, isLoadingMore) {
@@ -5138,77 +5113,7 @@
     // =========================================================================
     // 10. INITIALIZE APP
     // =========================================================================
-    const SITE_SALT = 'svara_gate_x7!';
-    const SITE_HASH = 'f9ececd7c0b4021d6b9b808475c96d7fc2009e8fabf2a51f1d617bc533987406';
-    let gateFailCount = 0;
-    let gateLockUntil = 0;
-
-    async function sha256Hex(str) {
-      if (window.crypto && window.crypto.subtle) {
-        const buf = new TextEncoder().encode(str);
-        const hashBuf = await window.crypto.subtle.digest('SHA-256', buf);
-        return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
-      }
-      function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
-      const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
-      let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-      const bytes = Array.from(new TextEncoder().encode(str));
-      const bitLen = bytes.length * 8;
-      bytes.push(0x80);
-      while ((bytes.length % 64) !== 56) bytes.push(0);
-      for (let i = 7; i >= 0; i--) bytes.push((bitLen / Math.pow(2, i * 8)) & 0xff);
-      for (let i = 0; i < bytes.length; i += 64) {
-        const W = new Array(64);
-        for (let t = 0; t < 16; t++) W[t] = (bytes[i+t*4]<<24)|(bytes[i+t*4+1]<<16)|(bytes[i+t*4+2]<<8)|bytes[i+t*4+3];
-        for (let t = 16; t < 64; t++) {
-          const s0 = rr(W[t-15],7)^rr(W[t-15],18)^(W[t-15]>>>3);
-          const s1 = rr(W[t-2],17)^rr(W[t-2],19)^(W[t-2]>>>10);
-          W[t] = (W[t-16]+s0+W[t-7]+s1)|0;
-        }
-        let [a,b,c,d,e,f,g,h] = H;
-        for (let t = 0; t < 64; t++) {
-          const S1 = rr(e,6)^rr(e,11)^rr(e,25), ch = (e&f)^((~e)&g), t1 = (h+S1+ch+K[t]+W[t])|0;
-          const S0 = rr(a,2)^rr(a,13)^rr(a,22), maj = (a&b)^(a&c)^(b&c), t2 = (S0+maj)|0;
-          h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0;
-        }
-        H = H.map((v, idx) => (v + [a,b,c,d,e,f,g,h][idx]) | 0);
-      }
-      return H.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
-    }
-
-    async function handleSiteUnlock() {
-      const errEl = document.getElementById('site-pass-error');
-      const input = document.getElementById('site-pass-input');
-      if (Date.now() < gateLockUntil) {
-        errEl.textContent = 'Too many attempts — wait a moment.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-      const val = (input.value || '').trim();
-      if (!val) return;
-      const digest = await sha256Hex(SITE_SALT + val);
-      input.value = '';
-      if (digest === SITE_HASH) {
-        gateFailCount = 0;
-        errEl.classList.add('hidden');
-        state.siteUnlocked = true;
-        try { sessionStorage.setItem('svara_site_unlocked_v2', '1'); } catch (e) {}
-        document.getElementById('site-lock-screen').classList.add('hidden');
-      } else {
-        gateFailCount += 1;
-        if (gateFailCount >= 3) gateLockUntil = Date.now() + 5000;
-        errEl.textContent = 'Incorrect password.';
-        errEl.classList.remove('hidden');
-      }
-    }
-
-    document.getElementById('btn-site-unlock').addEventListener('click', handleSiteUnlock);
-    document.getElementById('site-pass-input').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') handleSiteUnlock();
-    });
-    if (state.siteUnlocked) {
-      document.getElementById('site-lock-screen').classList.add('hidden');
-    }
+    try { sessionStorage.removeItem('svara_site_unlocked_v2'); } catch (_) {}
 
     document.getElementById('btn-yt-minimize').addEventListener('click', () => {
       document.getElementById('yt-player-wrap').classList.toggle('hidden');
@@ -6701,11 +6606,32 @@
           </div>
           ${designHtml}
         </div>
+        <div class="p-3.5 rounded-2xl subtle-bg border border-soft flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold">Include YouTube</div>
+            <div class="text-[11px] text-mut">Also search and play songs from YouTube</div>
+          </div>
+          <button type="button" onclick="toggleIncludeYouTube()" class="px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition-colors ${state.includeYouTube ? 'accent-bg' : 'surface border border-soft text-sec'}">${state.includeYouTube ? 'ON' : 'OFF'}</button>
+        </div>
+
         ${window.SvaraPro && typeof window.SvaraPro.renderSettingsExtrasHtml === 'function' ? window.SvaraPro.renderSettingsExtrasHtml() : ''}
         <div class="text-[11px] text-mut text-center pt-1">Svara Web • Private on-device personalization</div>
       `;
     }
     window.renderSettingsModalBody = renderSettingsModalBody;
+
+    window.toggleIncludeYouTube = function() {
+      state.includeYouTube = !state.includeYouTube;
+      saveStorage('svara_include_youtube', state.includeYouTube);
+      state.catalogMode = 'all';
+      state.languageTracks = {};
+      if (typeof searchCache !== 'undefined' && searchCache.clear) searchCache.clear();
+      if (typeof lastCompletedSearchKey !== 'undefined') lastCompletedSearchKey = '';
+      renderSettingsModalBody();
+      if (state.view === 'search' && state.searchQuery) runSearch(state.searchQuery, { immediate: true, force: true });
+      else renderCurrentView();
+      showToast(state.includeYouTube ? 'YouTube results ON' : 'YouTube results OFF');
+    };
 
     window.openSettingsModal = function() {
       renderSettingsModalBody();
