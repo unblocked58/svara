@@ -312,17 +312,19 @@
     if (data && Array.isArray(data.albums)) {
       remoteSyncState = 'live';
       const local = loadLocalAlbums();
+      const myUid = getProfile().userId;
+      const remoteIds = new Set();
       const byId = new Map(local.map(a => [a.id, a]));
       for (const remoteRaw of data.albums) {
         const remote = normalizeAlbumRecord({ ...remoteRaw, isPublic: true }, 'remote');
         if (!remote) continue;
+        remoteIds.add(remote.id);
         const existing = byId.get(remote.id);
         if (existing) {
           // Merge local user's own rating if remote hasn't reflected it yet
-          const uid = getProfile().userId;
           const mergedRatings = { ...(remote.ratings || {}) };
-          if (existing.ratings && existing.ratings[uid] && !mergedRatings[uid]) {
-            mergedRatings[uid] = existing.ratings[uid];
+          if (existing.ratings && existing.ratings[myUid] && !mergedRatings[myUid]) {
+            mergedRatings[myUid] = existing.ratings[myUid];
           }
           const stats = computeRatingStats(mergedRatings, remote.ratingAvg, remote.ratingCount);
           byId.set(remote.id, {
@@ -336,6 +338,12 @@
           });
         } else {
           byId.set(remote.id, remote);
+        }
+      }
+      // Prune previously cached remote albums from other users that were deleted or made private
+      for (const [id, alb] of byId.entries()) {
+        if (alb.source === 'remote' && alb.creatorId !== myUid && !remoteIds.has(id)) {
+          byId.delete(id);
         }
       }
       saveLocalAlbums(Array.from(byId.values()));
