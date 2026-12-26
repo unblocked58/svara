@@ -55,14 +55,19 @@
         if (design.vizStyle) root.setAttribute('data-viz-style', design.vizStyle);
         if (design.npBackdrop) root.setAttribute('data-np-backdrop', design.npBackdrop);
         root.setAttribute('data-np-source', design.showSourceLabel === false ? 'hide' : 'show');
+        var bf = JSON.parse(localStorage.getItem('svara_beta_ferrofluid_v2') || '{}') || {};
+        root.setAttribute('data-beta-ferrofluid', bf.enabled === true ? 'on' : 'off');
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=20261225f" />
+  <link rel="stylesheet" href="./styles.css?v=20261226i" />
   <link rel="stylesheet" href="./customize.css?v=20261225f" />
   <link rel="stylesheet" href="./pro-features.css?v=20261225f" />
-  <script src="./albums.js?v=20261225f"></script>
-  <script src="./customize.js?v=20261225f"></script>
+  <link rel="stylesheet" href="./ferrofluid.css?v=20261226i" />
+  <script src="./community-albums.js?v=20261226h"></script>
+  <script src="./albums.js?v=20261226i"></script>
+  <script src="./customize.js?v=20261226i"></script>
+  <script src="./ferrofluid.js?v=20261226h"></script>
   <script src="./beta-ai.js?v=20261225f"></script>
   <script src="./pro-features.js?v=20261225f"></script>
 </head>
@@ -113,6 +118,10 @@
           <i data-lucide="library" class="w-4 h-4"></i>
           <span>Your Library</span>
           <span class="ml-auto text-[11px] text-mut">4</span>
+        </button>
+        <button data-nav="albums" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left">
+          <i data-lucide="disc-3" class="w-4 h-4"></i>
+          <span>Albums</span>
         </button>
         <button data-nav="liked" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left">
           <i data-lucide="heart" class="w-4 h-4"></i>
@@ -237,6 +246,7 @@
         <button data-nav="search" class="nav-btn-mobile px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">Search</button>
         <button data-nav="languages" class="nav-btn-mobile px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">Languages</button>
         <button data-nav="library" class="nav-btn-mobile px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">Library</button>
+        <button data-nav="albums" class="nav-btn-mobile px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">Albums</button>
       </div>
 
       <!-- Scrollable View Container + Optional Queue Drawer -->
@@ -249,7 +259,7 @@
         <!-- Up Next Queue Drawer -->
         <div id="queue-drawer-backdrop" onclick="toggleQueueDrawer(false)" aria-hidden="true"></div>
         <aside id="queue-drawer" class="hidden w-72 lg:w-80 border-l border-soft surface flex-col shrink-0 overflow-hidden">
-          <div class="p-4 border-b border-soft flex items-center justify-between gap-2">
+          <div class="px-4 pt-1.5 pb-3 border-b border-soft flex items-center justify-between gap-2">
             <div class="min-w-0">
               <h3 class="font-semibold text-sm">Up Next Queue</h3>
               <p class="text-xs text-mut" id="queue-subtitle">0 tracks queued</p>
@@ -273,7 +283,7 @@
         <!-- Smart AI Right-Side Drawer (Beta) -->
         <div id="ai-drawer-backdrop" onclick="toggleAiDrawer(false)" aria-hidden="true"></div>
         <aside id="ai-drawer" aria-label="Smart AI Song Finder" class="surface">
-          <div class="p-4 border-b border-soft flex items-center justify-between gap-2 shrink-0 ai-stagger" style="--ai-delay: 40ms;">
+          <div class="px-4 pt-1.5 pb-3 border-b border-soft flex items-center justify-between gap-2 shrink-0 ai-stagger" style="--ai-delay: 40ms;">
             <div class="flex items-center gap-2.5 min-w-0">
               <div class="w-8 h-8 rounded-xl accent-soft-bg flex items-center justify-center shrink-0">
                 <i data-lucide="sparkles" class="w-4 h-4 text-[var(--accent)]"></i>
@@ -290,6 +300,8 @@
               <i data-lucide="x" class="w-4 h-4"></i>
             </button>
           </div>
+
+          <div id="beta-ferrofluid-slot" class="px-3.5 pt-3 shrink-0 ai-stagger" style="--ai-delay: 65ms;"></div>
 
           <div class="p-3.5 border-b border-soft space-y-2.5 shrink-0 ai-stagger" style="--ai-delay: 90ms;">
             <form id="ai-search-form" class="flex items-center gap-1.5">
@@ -911,6 +923,16 @@
       isMuted: false,
       likedTracks: loadStorage('svara_likes', []),
       recentTracks: loadStorage('svara_recent', []),
+      albumsTab: 'featured',
+      albumsScope: 'all',
+      albumsQuery: '',
+      albumsFilterOpen: false,
+      albumsShowAllSingers: false,
+      albumsSort: 'count',
+      activeAlbumKey: null,
+      customAlbums: loadStorage('svara_custom_albums', []),
+      customAlbumTracks: {},
+      albumFetchLoading: false,
       playlists: loadStorage('svara_playlists', [
         { id: 'pl-morning', name: 'Morning Chai & Acoustic', trackIds: [], tracks: [] },
         { id: 'pl-evening', name: 'Evening Unwind', trackIds: [], tracks: [] }
@@ -4818,6 +4840,8 @@
             ${renderTrackRows(state.recentTracks, 'recentList')}
           </div>
         `;
+      } else if (state.view === 'albums') {
+        container.innerHTML = renderAlbumsViewHtml();
       } else if (state.view === 'playlist') {
         const pl = state.playlists.find(p => p.id === state.activePlaylistId) || state.playlists[0];
         container.innerHTML = `
@@ -5707,6 +5731,37 @@
       if (e.target.id === 'timer-modal') document.getElementById('timer-modal').classList.add('hidden');
     });
 
+    // Read-only helper for Beta Ferrofluid Glass visualizer when playing via Web Audio
+    window.__svaraPeekWebAudioLevels = function() {
+      if (!analyserNode || !state.isPlaying || !audioCtx || audioCtx.state !== 'running') return null;
+      const n = analyserNode.frequencyBinCount;
+      if (!n) return null;
+      if (!window._svaraPeekBuf || window._svaraPeekBuf.length !== n) {
+        window._svaraPeekBuf = new Uint8Array(n);
+      }
+      const arr = window._svaraPeekBuf;
+      analyserNode.getByteFrequencyData(arr);
+      let bass = 0, mid = 0, treble = 0;
+      const bEnd = Math.min(n, Math.max(4, Math.floor(n * 0.08)));
+      const mEnd = Math.min(n, Math.max(bEnd + 2, Math.floor(n * 0.35)));
+      const tEnd = Math.min(n, Math.max(mEnd + 2, Math.floor(n * 0.78)));
+      for (let i = 1; i < bEnd; i++) bass += arr[i];
+      for (let i = bEnd; i < mEnd; i++) mid += arr[i];
+      for (let i = mEnd; i < tEnd; i++) treble += arr[i];
+      const bAvg = bEnd > 1 ? bass / ((bEnd - 1) * 255) : 0;
+      const mAvg = mEnd > bEnd ? mid / ((mEnd - bEnd) * 255) : 0;
+      const tAvg = tEnd > mEnd ? treble / ((tEnd - mEnd) * 255) : 0;
+      const bands = [];
+      for (let k = 0; k < 8; k++) {
+        const s0 = Math.floor((k / 8) * (tEnd - 1)) + 1;
+        const s1 = Math.max(s0 + 1, Math.floor(((k + 1) / 8) * (tEnd - 1)) + 1);
+        let sum = 0, cnt = 0;
+        for (let j = s0; j < s1 && j < n; j++) { sum += arr[j]; cnt++; }
+        bands.push(cnt ? sum / (cnt * 255) : 0);
+      }
+      return { bass: bAvg, mid: mAvg, treble: tAvg, rms: (bAvg + mAvg + tAvg) / 3, peak: Math.max(0, bAvg - 0.35) * 1.4, bands };
+    };
+
     // Full-Screen Now Playing + Live Visualizer Canvas
     function startVisualizer() {
       stopVisualizer();
@@ -6197,12 +6252,14 @@
       }
 
       if (next) {
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+          document.activeElement.blur();
+        }
+        if (window.SvaraFerrofluid && typeof window.SvaraFerrofluid.mountBetaCard === 'function') {
+          window.SvaraFerrofluid.mountBetaCard();
+        }
         renderSessionTasteCard();
         if (!aiLastQuery) renderAiEmptyState();
-        setTimeout(() => {
-          const inp = document.getElementById('ai-search-input');
-          if (inp && state.aiOpen) inp.focus();
-        }, 160);
       }
       if (window.lucide) lucide.createIcons();
     }
@@ -6582,6 +6639,7 @@
         <div class="space-y-0.5 pt-2 border-t border-soft">
           <div class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-mut">Your Music</div>
           ${navItem('library', 'library', 'Library')}
+          ${navItem('albums', 'disc-3', 'Albums')}
           ${navItem('liked', 'heart', 'Liked Songs', state.likedTracks.length)}
           ${navItem('recent', 'history', 'Recently Played', state.recentTracks.length)}
         </div>
@@ -6642,7 +6700,12 @@
       state.sidebarOpen = next;
       const drawer = document.getElementById('left-sidebar');
       const backdrop = document.getElementById('left-sidebar-backdrop');
-      if (next) renderLeftSidebar();
+      if (next) {
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+          document.activeElement.blur();
+        }
+        renderLeftSidebar();
+      }
       if (drawer) drawer.classList.toggle('is-open', next);
       if (backdrop) backdrop.classList.toggle('is-open', next);
     };
@@ -6673,10 +6736,15 @@
       const body = document.getElementById('settings-modal-body');
       if (!body) return;
       const activeTheme = APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0];
+      const usernameHtml = (window.SvaraCommunity && typeof window.SvaraCommunity.renderUsernameSettingsCardHtml === 'function')
+        ? window.SvaraCommunity.renderUsernameSettingsCardHtml()
+        : '';
       const designHtml = (window.SvaraCustomize && typeof window.SvaraCustomize.renderDesignControlsHtml === 'function')
         ? window.SvaraCustomize.renderDesignControlsHtml({ playerOnly: false })
         : '';
       body.innerHTML = `
+        ${usernameHtml}
+
         <div class="p-3.5 rounded-2xl subtle-bg border border-soft space-y-2">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-semibold">App Design &amp; Theme</span>
@@ -6693,7 +6761,7 @@
         </div>
 
         ${window.SvaraPro && typeof window.SvaraPro.renderSettingsExtrasHtml === 'function' ? window.SvaraPro.renderSettingsExtrasHtml() : ''}
-        <div class="text-[11px] text-mut text-center pt-1">Svara Web • Private on-device personalization</div>
+        <div class="text-[11px] text-mut text-center pt-1">Svara Web v2.5.0 • Private on-device personalization</div>
       `;
     }
     window.renderSettingsModalBody = renderSettingsModalBody;
@@ -6775,6 +6843,209 @@
         showToast('Play a few songs first to personalize Made For You');
       }
     };
+    // =========================================================================
+    // SMART ALBUMS & COMMUNITY ADAPTER (Web Parity with Android)
+    // =========================================================================
+    function getAlbumBackIconSvg(sizeClass = 'w-4 h-4') {
+      return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>`;
+    }
+
+    function getAlbumPlayIconSvg(sizeClass = 'w-3.5 h-3.5') {
+      return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+    }
+
+    function collectAlbumSourceTracks(scope = state.albumsScope) {
+      const lists = [state.likedTracks || [], state.recentTracks || []];
+      (state.playlists || []).forEach(pl => { if (pl && Array.isArray(pl.tracks)) lists.push(pl.tracks); });
+      if (scope !== 'library') {
+        Object.values(state.languageTracks || {}).forEach(arr => { if (Array.isArray(arr)) lists.push(arr); });
+        Object.values(state.latestTracks || {}).forEach(arr => { if (Array.isArray(arr)) lists.push(arr); });
+        if (Array.isArray(state.searchResults)) lists.push(state.searchResults);
+        Object.values(state.customAlbumTracks || {}).forEach(arr => { if (Array.isArray(arr)) lists.push(arr); });
+      }
+      const combined = [];
+      lists.forEach(arr => { for (const t of arr) { if (t && t.id && t.title) combined.push(t); } });
+      return { tracks: dedupeTracks(combined) };
+    }
+    window.collectAlbumSourceTracks = collectAlbumSourceTracks;
+
+    function buildSmartAlbums(scope = state.albumsScope) {
+      const { tracks } = collectAlbumSourceTracks(scope);
+      const communityAlbums = (window.SvaraCommunity && typeof window.SvaraCommunity.loadLocalAlbums === 'function')
+        ? window.SvaraCommunity.loadLocalAlbums()
+        : [];
+      const albums = (window.SvaraAlbums && typeof window.SvaraAlbums.buildSmartAlbumsFromTracks === 'function')
+        ? window.SvaraAlbums.buildSmartAlbumsFromTracks({
+            tracks,
+            likedTracks: state.likedTracks || [],
+            recentTracks: state.recentTracks || [],
+            downloads: [],
+            playlists: state.playlists || [],
+            customAlbums: state.customAlbums || [],
+            customAlbumTracks: state.customAlbumTracks || {},
+            communityAlbums,
+            defaultArt: DEFAULT_ART,
+            sortMode: state.albumsSort || 'count',
+            dedupeTracksFn: dedupeTracks
+          })
+        : [];
+      window._smartAlbumsMap = new Map(albums.map(a => [a.key, a]));
+      return { albums, sourceTrackCount: tracks.length };
+    }
+
+    function renderAlbumsViewHtml() {
+      const { albums } = buildSmartAlbums(state.albumsScope);
+      if (window.SvaraAlbums && typeof window.SvaraAlbums.renderAlbumsView === 'function') {
+        return window.SvaraAlbums.renderAlbumsView({
+          state,
+          albums,
+          renderTrackRows,
+          defaultArt: DEFAULT_ART,
+          backIconSvg: getAlbumBackIconSvg('w-3.5 h-3.5'),
+          playIconSvg: getAlbumPlayIconSvg('w-3.5 h-3.5')
+        });
+      }
+      return '<div class="p-8 text-center rounded-2xl subtle-bg text-xs text-sec">Loading albums…</div>';
+    }
+
+    window.toggleAlbumsFilter = function() {
+      state.albumsFilterOpen = !state.albumsFilterOpen;
+      if (!state.albumsFilterOpen) state.albumsQuery = '';
+      renderCurrentView();
+      if (state.albumsFilterOpen) setTimeout(() => document.getElementById('albums-filter-input')?.focus(), 40);
+    };
+
+    window.setAlbumsTab = function(tab) {
+      state.albumsTab = tab || 'featured';
+      state.albumsShowAllSingers = false;
+      state.activeAlbumKey = null;
+      renderCurrentView();
+      if (state.albumsTab === 'community' && window.SvaraCommunity && typeof window.SvaraCommunity.syncPublicAlbums === 'function') {
+        window.SvaraCommunity.syncPublicAlbums(true).then(res => {
+          if (res && res.status === 'live' && state.view === 'albums') renderCurrentView();
+        }).catch(() => {});
+      }
+    };
+
+    window.setAlbumsScope = function(scope) {
+      state.albumsScope = scope === 'library' ? 'library' : 'all';
+      state.activeAlbumKey = null;
+      renderCurrentView();
+    };
+
+    window.setAlbumsSort = function(sort) {
+      state.albumsSort = sort || 'count';
+      renderCurrentView();
+    };
+
+    let albumsFilterDebounce = null;
+    window.setAlbumsQuery = function(val) {
+      state.albumsQuery = val || '';
+      clearTimeout(albumsFilterDebounce);
+      albumsFilterDebounce = setTimeout(() => {
+        const activeId = document.activeElement && document.activeElement.id;
+        const pos = activeId === 'albums-filter-input' ? document.activeElement.selectionStart : null;
+        renderCurrentView();
+        if (activeId === 'albums-filter-input') {
+          const el = document.getElementById('albums-filter-input');
+          if (el) { el.focus(); if (pos !== null) try { el.setSelectionRange(pos, pos); } catch (_) {} }
+        }
+      }, 180);
+    };
+
+    window.openSmartAlbum = function(key) {
+      if (!key) return;
+      state.activeAlbumKey = key;
+      state.view = 'albums';
+      updateNavActive();
+      renderCurrentView();
+      const scroller = document.getElementById('main-scroll');
+      if (scroller) scroller.scrollTop = 0;
+    };
+
+    window.closeSmartAlbum = function() {
+      state.activeAlbumKey = null;
+      renderCurrentView();
+    };
+
+    window.playSmartAlbum = function(key, ev) {
+      if (ev) ev.stopPropagation();
+      const alb = window._smartAlbumsMap && window._smartAlbumsMap.get(key);
+      if (alb && alb.tracks.length) playTrackList(alb.tracks, 0);
+    };
+
+    window.shuffleSmartAlbum = function(key) {
+      const alb = window._smartAlbumsMap && window._smartAlbumsMap.get(key);
+      if (alb && alb.tracks.length) playTrackList(shuffleArray(alb.tracks), 0);
+    };
+
+    window.saveSmartAlbumAsPlaylist = function(key) {
+      const alb = window._smartAlbumsMap && window._smartAlbumsMap.get(key);
+      if (!alb || !alb.tracks.length) return;
+      const baseName = `${alb.title}`;
+      const exists = state.playlists.some(p => String(p.name || '').toLowerCase() === baseName.toLowerCase());
+      const finalName = exists ? `${baseName} (${alb.categoryLabel})` : baseName;
+      const tracks = dedupeTracks(alb.tracks);
+      state.playlists.push({
+        id: `pl-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        name: finalName,
+        trackIds: tracks.map(t => t.id),
+        tracks
+      });
+      saveStorage('svara_playlists', state.playlists);
+      renderSidebarPlaylists();
+      showToast(`Saved "${finalName}" (${tracks.length} songs) to Playlists`);
+    };
+
+    window.fetchMoreForSmartAlbum = async function(key) {
+      const alb = window._smartAlbumsMap && window._smartAlbumsMap.get(key);
+      if (!alb || state.albumFetchLoading) return;
+      state.albumFetchLoading = true;
+      renderCurrentView();
+      try {
+        const q = alb.searchQuery || alb.title;
+        const [saavnRes, ytTracks] = await Promise.all([
+          fetchJioSaavnTracks(q, alb.category === 'language' ? alb.title : 'Global', 1, 25).catch(() => ({ tracks: [] })),
+          fetchTracksFromYouTube(q, alb.category === 'language' ? alb.title : 'Global').catch(() => [])
+        ]);
+        const fresh = [...(saavnRes.tracks || []), ...(ytTracks || [])];
+        if (alb.isCommunity && alb.communityId && window.SvaraCommunity && typeof window.SvaraCommunity.appendTracksToAlbum === 'function') {
+          const prevCount = alb.tracks.length;
+          const updated = window.SvaraCommunity.appendTracksToAlbum(alb.communityId, fresh);
+          const added = updated ? Math.max(0, updated.tracks.length - prevCount) : 0;
+          showToast(added > 0 ? `Added ${added} song${added === 1 ? '' : 's'} to "${alb.title}"` : `Album "${alb.title}" is already up to date`);
+        } else {
+          const prev = (state.customAlbumTracks && state.customAlbumTracks[key]) || [];
+          const merged = dedupeTracks([...prev, ...fresh]);
+          state.customAlbumTracks[key] = merged;
+          const added = Math.max(0, merged.length - alb.tracks.length);
+          showToast(added > 0 ? `Added ${added} song${added === 1 ? '' : 's'} to "${alb.title}"` : `Album "${alb.title}" is already up to date`);
+        }
+      } catch (e) {
+        showToast('Could not fetch more songs right now');
+      } finally {
+        state.albumFetchLoading = false;
+        renderCurrentView();
+      }
+    };
+
+    window.openCreateCustomAlbumModal = function() {
+      if (window.SvaraCommunity && typeof window.SvaraCommunity.openCreateAlbumModal === 'function') {
+        window.SvaraCommunity.openCreateAlbumModal();
+        return;
+      }
+    };
+
+    window.deleteCustomAlbum = function(customId) {
+      if (!customId) return;
+      state.customAlbums = (state.customAlbums || []).filter(c => c.id !== customId);
+      saveStorage('svara_custom_albums', state.customAlbums);
+      if (state.customAlbumTracks) delete state.customAlbumTracks[`custom:${customId}`];
+      state.activeAlbumKey = null;
+      renderCurrentView();
+      showToast('Custom album removed');
+    };
+
     window.handleTrackEnded = handleTrackEnded;
     window.openAddToPlaylistForTrack = showAddToPlaylistDialog;
 
@@ -6797,10 +7068,14 @@
       if (typeof native.getAppIcon === 'function') {
         native.getAppIcon().then(res => {
           if (res && res.style && APP_ICON_THEMES.some(x => x.id === res.style)) {
+            const changed = state.appIcon !== res.style;
             state.appIcon = res.style;
             saveStorage('svara_app_icon', res.style);
             applyBrandIconTheme();
-            if (state.view === 'library') renderCurrentView();
+            if (window.SvaraCustomize && typeof window.SvaraCustomize.refreshOpenSheets === 'function') {
+              window.SvaraCustomize.refreshOpenSheets();
+            }
+            if (changed) renderCurrentView();
           }
         }).catch(() => {});
       }
@@ -6822,6 +7097,9 @@
     })();
 
     if (window.SvaraCustomize) window.SvaraCustomize.applyAll(state.appIcon);
+    if (window.SvaraCommunity && typeof window.SvaraCommunity.syncPublicAlbums === 'function') {
+      window.SvaraCommunity.syncPublicAlbums(false).catch(() => {});
+    }
     loadLanguageTracks('all', { fresh: true });
     loadLatestReleases('all', { force: true, silent: true });
   </script>

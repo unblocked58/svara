@@ -1,6 +1,6 @@
 // =========================================================================
-// Svara Design Customization Controller
-// Syncs App Colors + Full-Screen Player + Android App Icon + Widgets 1:1.
+// Svara Design Customization Controller (Web)
+// Syncs App Colors + Full-Screen Player + Logo 1:1.
 // =========================================================================
 (function (root) {
   'use strict';
@@ -97,16 +97,17 @@
     html.setAttribute('data-np-backdrop', prefs.npBackdrop);
     html.setAttribute('data-np-source', prefs.showSourceLabel ? 'show' : 'hide');
 
-    // Sync Android Chrome / status-bar theme-color meta tag
     const meta = doc.querySelector('meta[name="theme-color"]');
     if (meta) {
       const isDark = html.classList.contains('dark');
       meta.setAttribute('content', isDark ? THEME_META[style].darkBg : THEME_META[style].lightBg);
     }
 
-    // Refresh motion.js ambient glow base colors & themed placeholder art immediately
     if (typeof root.svaraRefreshAmbientTheme === 'function') {
       root.svaraRefreshAmbientTheme();
+    }
+    if (root.SvaraFerrofluid && typeof root.SvaraFerrofluid.syncTheme === 'function') {
+      root.SvaraFerrofluid.syncTheme();
     }
     refreshPlaceholderImages(style);
   }
@@ -124,7 +125,6 @@
     prefs = { ...DEFAULT_PREFS };
     savePrefs();
 
-    // Also reset theme palette, dark mode, audio/pro prefs, album prefs, EQ & playback speed
     const doc = root.document;
     if (doc && doc.documentElement) {
       doc.documentElement.classList.add('dark');
@@ -207,7 +207,7 @@
       <div class="space-y-4">
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-mut">Color &amp; App Icon Theme</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-mut">Color &amp; Theme</div>
             <button type="button" onclick="document.getElementById('btn-theme-toggle')?.click(); window.SvaraCustomize.refreshOpenSheets();" class="cz-chip py-1 px-2.5 text-[11px]">${isDark ? 'Dark' : 'Light'}</button>
           </div>
           <div class="grid grid-cols-5 gap-2">
@@ -257,12 +257,14 @@
   }
 
   function refreshOpenSheets() {
-    const pBody = root.document && root.document.getElementById('player-customize-body');
-    const pModal = root.document && root.document.getElementById('player-customize-modal');
+    const doc = root.document;
+    if (!doc) return;
+    const pBody = doc.getElementById('player-customize-body');
+    const pModal = doc.getElementById('player-customize-modal');
     if (pBody && pModal && !pModal.classList.contains('hidden')) {
       pBody.innerHTML = renderDesignControlsHtml({ playerOnly: true });
     }
-    const sModal = root.document && root.document.getElementById('settings-modal');
+    const sModal = doc.getElementById('settings-modal');
     if (sModal && !sModal.classList.contains('hidden') && typeof root.renderSettingsModalBody === 'function') {
       root.renderSettingsModalBody();
     }

@@ -447,7 +447,7 @@
   #ai-drawer-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 54;
+    z-index: 67;
     background: rgba(15, 23, 42, 0.32);
     backdrop-filter: blur(2px);
     opacity: 0;
@@ -510,7 +510,7 @@
       top: 0;
       right: 0;
       bottom: 0;
-      z-index: 55;
+      z-index: 68;
       width: min(92vw, 360px);
       transform: translateX(104%);
       box-shadow: -12px 0 36px rgba(15, 23, 42, 0.2);
@@ -676,7 +676,7 @@
     bottom: 0;
     width: min(84vw, 310px);
     z-index: 59;
-    padding-top: calc(12px + var(--safe-top));
+    padding-top: calc(4px + var(--safe-top));
     padding-left: var(--safe-left);
     padding-bottom: calc(16px + var(--safe-bottom));
     transform: translateX(-100%);
@@ -776,3 +776,59 @@
     object-fit: cover;
     display: block;
   }
+
+/* Calm Albums Page: Underline Tabs, Artist Circles & Soft Mood Tiles */
+.calm-album-tabs {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  border-bottom: 1px solid var(--border-soft);
+  padding: 0 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.calm-album-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.calm-album-tab {
+  position: relative;
+  padding: 10px 2px 11px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+  transition: color 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.calm-album-tab.is-active {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.calm-album-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.calm-artist-avatar {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  border: 1px solid var(--border-soft);
+}
+
+.calm-mood-tile {
+  background: linear-gradient(135deg, var(--bg-subtle) 0%, rgba(var(--ambient-rgb, 116, 181, 135), 0.12) 100%);
+  border: 1px solid var(--border-soft);
+}
+
+html:not(.dark) .calm-mood-tile {
+  background: linear-gradient(135deg, var(--bg-surface) 0%, rgba(var(--ambient-rgb, 62, 107, 75), 0.09) 100%);
+}
