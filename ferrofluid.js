@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Svara. All Rights Reserved.
+// Proprietary software — unauthorized copying, redistribution, or reuse prohibited.
 // =========================================================================
 // Svara Ferrofluid Chamber (Beta) — Shared Android & Web Acoustic Physics
 // Zero-gravity backlit glass chamber + ink-black magnetic ferrofluid driven
@@ -8,6 +10,8 @@
 //     (bass -> core (1,1)/(2,1), mid -> satellites (2,2)/(3,1), treble -> (3,3)/(4,2))
 //   - Traveling acoustic pressure wavefronts on beat onsets (finite wave speed c_s)
 //     so inner core reacts first, outer droplets slightly later
+//   - Exact circle-circle wave collision physics & constructive interference
+//     where bass wavefronts collide with laptop mouse or phone touch waves
 //   - Secondary Bjerknes acoustic coupling between oscillating droplets
 //     (in-phase attraction / out-of-phase repulsion) + surface tension cohesion
 //   - Stokes viscous drag (a ~ -v / R) & capillary surface wobble harmonics
@@ -19,11 +23,42 @@
   'use strict';
 
   const STORAGE_KEY = 'svara_beta_ferrofluid_v2';
-  const DEFAULT_STATE = { enabled: false, glass: 65 }; // OFF on basic start; glass 20..90
+  const DEFAULT_STATE = { enabled: false, glass: 65, touchWaves: true }; // OFF on basic start; glass 20..90
   const BLOB_COUNT = 10;    // 4 heavy core + 4 satellite + 2 agile treble droplets
   const SPECK_COUNT = 6;    // 6 fine suspended harmonic micro-droplets
-  const MAX_WAVEFRONTS = 8; // Full edge-to-edge expanding bass & cursor wavefronts
+  const MAX_WAVEFRONTS = 8; // Full edge-to-edge expanding bass, mouse, touch & collision wavefronts
+  const MAX_COLLISIONS = 4; // Active wave-wave collision splash hotspots
   const SPEED_OF_SOUND = 1.28; // Acoustic wave propagation speed (UV units / sec)
+
+  // Computes exact 2D circle-circle intersection points where two expanding wavefronts collide.
+  function findWaveIntersections(a, b) {
+    if (!a || !b) return [];
+    const r1 = Number(a.r) || 0;
+    const r2 = Number(b.r) || 0;
+    const a1 = Number(a.amp) || 0;
+    const a2 = Number(b.amp) || 0;
+    if (r1 <= 0.02 || r2 <= 0.02 || a1 <= 0.05 || a2 <= 0.05) return [];
+    const dx = (Number(b.ox) || 0) - (Number(a.ox) || 0);
+    const dy = (Number(b.oy) || 0) - (Number(a.oy) || 0);
+    const d = Math.hypot(dx, dy);
+    if (d < 0.02 || d >= r1 + r2 || d <= Math.abs(r1 - r2)) return [];
+    const aDist = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+    const hSq = r1 * r1 - aDist * aDist;
+    if (hSq < 0) return [];
+    const h = Math.sqrt(hSq);
+    const ux = dx / d;
+    const uy = dy / d;
+    const mx = (Number(a.ox) || 0) + aDist * ux;
+    const my = (Number(a.oy) || 0) + aDist * uy;
+    const energy = clamp(a1 * a2 * 1.35, 0, 1.4);
+    if (h < 0.008) {
+      return [{ x: mx, y: my, nx: ux, ny: uy, energy }];
+    }
+    return [
+      { x: mx + h * (-uy), y: my + h * ux, nx: -uy, ny: ux, energy },
+      { x: mx - h * (-uy), y: my - h * ux, nx: uy, ny: -ux, energy }
+    ];
+  }
 
   function clamp(v, lo, hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -159,9 +194,11 @@
     return {
       blobs,
       specks,
-      waveFronts: [], // { r, amp } expanding at SPEED_OF_SOUND
+      waveFronts: [], // { r, amp, maxR, ox, oy, kind } expanding at SPEED_OF_SOUND
+      collisions: [], // { x, y, r, amp } active bass x mouse/touch collision hotspots
       lastWaveSpawnAt: -10,
       lastMouseWaveAt: -10,
+      lastCollisionSpawnAt: -10,
       bassWaveSeq: 0,
       rippleAmp: 0.005,
       bassEnv: 0,
@@ -245,34 +282,39 @@
       }
     }
 
-    // Subtle cursor-origin wave ring when moving mouse on laptop/desktop web
-    const ptrSpeed = (pointer && pointer.active) ? Math.hypot(pointer.vx || 0, pointer.vy || 0) : 0;
-    if (pointer && pointer.active && pointer.mode === 'mouse' && ptrSpeed > 0.16 && (t - (world.lastMouseWaveAt || -10)) > 0.17) {
+    // Hand touch & laptop mouse wave ring when dragging or moving across the glass (optional toggle)
+    const allowTouchWaves = !(opts && opts.touchWaves === false);
+    const ptrSpeed = (allowTouchWaves && pointer && pointer.active) ? Math.hypot(pointer.vx || 0, pointer.vy || 0) : 0;
+    const isInteractivePtr = Boolean(allowTouchWaves && pointer && pointer.active && (pointer.mode === 'mouse' || pointer.mode === 'touch'));
+    if (isInteractivePtr && ptrSpeed > 0.14 && (t - (world.lastMouseWaveAt || -10)) > 0.17) {
       world.lastMouseWaveAt = t;
       world.waveFronts.push({
-        r: 0.015,
-        amp: clamp(0.28 + ptrSpeed * 0.28, 0.28, 0.85),
-        maxR: maxChamberR * 0.75,
+        r: 0.018,
+        amp: clamp(0.34 + ptrSpeed * 0.30, 0.34, 0.92),
+        maxR: maxChamberR * 0.85,
         ox: clamp(Number(pointer.x) || 0, -halfW, halfW),
         oy: clamp(Number(pointer.y) || 0, minY, maxY),
-        kind: 'mouse'
+        kind: pointer.mode === 'touch' ? 'touch' : 'mouse'
       });
       if (world.waveFronts.length > MAX_WAVEFRONTS) {
-        const dropIdx = world.waveFronts.findIndex(wf => wf.kind === 'mouse');
+        const dropIdx = world.waveFronts.findIndex(wf => wf.kind === 'collision' || wf.kind === 'mouse' || wf.kind === 'touch');
         world.waveFronts.splice(dropIdx >= 0 ? dropIdx : 0, 1);
       }
     }
 
-    // Advance expanding acoustic & mouse wavefronts across the FULL chamber before fading out
+    // Advance expanding acoustic, mouse/touch & collision wavefronts across the FULL chamber
     let leadWaveR = 0;
     let leadWaveA = 0;
     for (let w = world.waveFronts.length - 1; w >= 0; w--) {
       const wf = world.waveFronts[w];
       const limitR = Number(wf.maxR) || maxChamberR;
-      const waveSpeed = wf.kind === 'mouse' ? SPEED_OF_SOUND * 0.78 : SPEED_OF_SOUND * (0.95 + (world.bassEnv || 0) * 0.25);
+      const isPtrWave = wf.kind === 'mouse' || wf.kind === 'touch';
+      const waveSpeed = wf.kind === 'collision'
+        ? SPEED_OF_SOUND * 0.95
+        : (isPtrWave ? SPEED_OF_SOUND * 0.82 : SPEED_OF_SOUND * (0.95 + (world.bassEnv || 0) * 0.25));
       wf.r += waveSpeed * dt;
       // Gentle absorption so bass waves stay visible all the way to the screen edges; fade gracefully in final 30%
-      const decayRate = wf.kind === 'mouse' ? 1.85 : 0.62;
+      const decayRate = wf.kind === 'collision' ? 2.4 : (isPtrWave ? 1.35 : 0.62);
       wf.amp *= Math.exp(-decayRate * dt);
       const progress = wf.r / Math.max(0.5, limitR);
       if (progress > 0.72) {
@@ -284,6 +326,59 @@
       }
       if (wf.r > limitR || wf.amp < 0.025) {
         world.waveFronts.splice(w, 1);
+      }
+    }
+
+    // Exact wave-wave collision physics: bass wavefronts colliding with mouse or hand-touch wavefronts
+    if (!Array.isArray(world.collisions)) world.collisions = [];
+    for (let c = world.collisions.length - 1; c >= 0; c--) {
+      const col = world.collisions[c];
+      col.r += SPEED_OF_SOUND * 0.65 * dt;
+      col.amp *= Math.exp(-3.4 * dt);
+      if (col.amp < 0.03) world.collisions.splice(c, 1);
+    }
+    const collisionImpulses = [];
+    for (let i = 0; i < world.waveFronts.length; i++) {
+      const wa = world.waveFronts[i];
+      if (wa.kind !== 'bass') continue;
+      for (let j = 0; j < world.waveFronts.length; j++) {
+        const wb = world.waveFronts[j];
+        if (wb.kind !== 'mouse' && wb.kind !== 'touch') continue;
+        const pts = findWaveIntersections(wa, wb);
+        if (!pts.length) continue;
+        // Energy scattering: slight damping as colliding waves exchange momentum
+        wa.amp *= Math.exp(-0.28 * dt);
+        wb.amp *= Math.exp(-0.36 * dt);
+        for (let k = 0; k < pts.length; k++) {
+          const pt = pts[k];
+          if (pt.energy < 0.09) continue;
+          collisionImpulses.push(pt);
+          const existing = world.collisions.find(c => Math.hypot(c.x - pt.x, c.y - pt.y) < 0.14);
+          if (existing) {
+            existing.amp = Math.max(existing.amp, clamp(pt.energy, 0, 1.0));
+          } else {
+            world.collisions.push({ x: pt.x, y: pt.y, r: 0.018, amp: clamp(pt.energy, 0, 1.0) });
+            if (world.collisions.length > MAX_COLLISIONS) world.collisions.shift();
+          }
+        }
+        // Spawn a secondary Huygens collision splash ripple at the primary intersection point
+        const leadPt = pts[0];
+        if (leadPt && leadPt.energy > 0.18 && (t - (world.lastCollisionSpawnAt || -10)) > 0.28) {
+          world.lastCollisionSpawnAt = t;
+          world.rippleAmp = clamp(world.rippleAmp + 0.018 * leadPt.energy, 0.004, 0.095);
+          world.waveFronts.push({
+            r: 0.016,
+            amp: clamp(0.32 + leadPt.energy * 0.48, 0.32, 0.90),
+            maxR: 0.58,
+            ox: clamp(leadPt.x, -halfW, halfW),
+            oy: clamp(leadPt.y, minY, maxY),
+            kind: 'collision'
+          });
+          if (world.waveFronts.length > MAX_WAVEFRONTS) {
+            const dropIdx = world.waveFronts.findIndex(wf => wf.kind === 'collision');
+            world.waveFronts.splice(dropIdx >= 0 ? dropIdx : 0, 1);
+          }
+        }
       }
     }
     world.activeWaveRadius = leadWaveR;
@@ -370,19 +465,33 @@
         }
       }
 
-      // Interactive pointer/touch magnetic dipole swirl (laptop mouse attracts & wakes fluid gently)
+      // Transfer splash impulse to ferrofluid blobs near bass x mouse/touch wave collisions
+      for (let c = 0; c < collisionImpulses.length; c++) {
+        const col = collisionImpulses[c];
+        const cdx = b.x - col.x;
+        const cdy = b.y - col.y;
+        const cDist = Math.sqrt(cdx * cdx + cdy * cdy) || 0.04;
+        if (cDist < 0.36) {
+          const cFalloff = 1 - cDist / 0.36;
+          const splash = col.energy * cFalloff * 3.8 * b.mass;
+          fx += ((cdx / cDist) * 0.7 + col.nx * 0.3) * splash;
+          fy += ((cdy / cDist) * 0.7 + col.ny * 0.3) * splash;
+        }
+      }
+
+      // Interactive pointer/touch magnetic dipole swirl (laptop mouse & hand touch sculpt waves smoothly)
       if (pointer && pointer.active) {
         const dx = b.x - pointer.x;
         const dy = b.y - pointer.y;
         const distSq = dx * dx + dy * dy;
-        const maxRange = pointer.mode === 'mouse' ? 0.46 : 0.28;
+        const maxRange = (pointer.mode === 'mouse' || pointer.mode === 'touch') ? 0.46 : 0.28;
         if (distSq < maxRange && distSq > 0.0004) {
           const dist = Math.sqrt(distSq);
           const maxR = Math.sqrt(maxRange);
           const influence = 1 - dist / maxR;
           const pStrength = pointer.strength !== undefined ? clamp(Number(pointer.strength) || 0, 0, 1) : 1;
-          const radialSign = pointer.mode === 'mouse' ? -0.95 : 0.65; // magnet pull on laptop mouse
-          const swirlGain = pointer.mode === 'mouse' ? 2.45 : 1.9;
+          const radialSign = pointer.mode === 'mouse' ? -0.95 : 0.65;
+          const swirlGain = pointer.mode === 'mouse' ? 2.45 : 2.15;
           fx += (pointer.vx * swirlGain + (dx / dist) * radialSign * pStrength) * influence * b.mass;
           fy += (pointer.vy * swirlGain + (dy / dist) * radialSign * pStrength) * influence * b.mass;
         }
@@ -507,7 +616,8 @@
       const parsed = JSON.parse(raw);
       return {
         enabled: Boolean(parsed && parsed.enabled === true),
-        glass: clamp(Number(parsed && parsed.glass) || DEFAULT_STATE.glass, 20, 90)
+        glass: clamp(Number(parsed && parsed.glass) || DEFAULT_STATE.glass, 20, 90),
+        touchWaves: parsed && parsed.touchWaves === false ? false : true
       };
     } catch (_) {
       return { ...DEFAULT_STATE };
@@ -519,7 +629,8 @@
       if (root.localStorage) {
         root.localStorage.setItem(STORAGE_KEY, JSON.stringify({
           enabled: Boolean(st.enabled),
-          glass: clamp(Math.round(Number(st.glass) || DEFAULT_STATE.glass), 20, 90)
+          glass: clamp(Math.round(Number(st.glass) || DEFAULT_STATE.glass), 20, 90),
+          touchWaves: st.touchWaves !== false
         }));
       }
     } catch (_) {}
@@ -552,9 +663,11 @@
     uniform float uWaveA;
     uniform vec2 uPointer;
     uniform float uPointerStrength;
-    uniform vec4 uWaves[${MAX_WAVEFRONTS}]; // x = radius, y = amp, zw = origin xy
-    uniform vec4 uBlobs[${BLOB_COUNT}];       // xy = pos, z = radius, w = stretchY
-    uniform vec3 uSpecks[${SPECK_COUNT}];     // xy = pos, z = radius
+    uniform vec4 uWaves[${MAX_WAVEFRONTS}];       // x = radius, y = amp, zw = origin xy
+    uniform float uWaveKinds[${MAX_WAVEFRONTS}];  // 0 = bass, 1 = mouse/touch, 2 = collision
+    uniform vec4 uCollisions[${MAX_COLLISIONS}];  // xy = pos, z = radius, w = amp
+    uniform vec4 uBlobs[${BLOB_COUNT}];           // xy = pos, z = radius, w = stretchY
+    uniform vec3 uSpecks[${SPECK_COUNT}];         // xy = pos, z = radius
 
     float smin(float a, float b, float k) {
       float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
@@ -579,11 +692,20 @@
         d = i == 0 ? bi : smin(d, bi, i < 4 ? blendBase : blendBase * 0.72);
       }
 
-      // Subtle magnetic meniscus bulge under moving laptop mouse cursor
+      // Subtle magnetic meniscus bulge under moving laptop mouse cursor or touch finger
       if (uPointerStrength > 0.02) {
         float pDist = length(p - uPointer);
         float pull = exp(-(pDist * pDist) / 0.060) * uPointerStrength * 0.022;
         d -= pull;
+      }
+
+      // Localized meniscus ripple dimple where bass wave & mouse/touch wave collide
+      for (int c = 0; c < ${MAX_COLLISIONS}; c++) {
+        vec4 col = uCollisions[c];
+        if (col.w > 0.02) {
+          float cd = length(p - col.xy);
+          d -= sin((cd - col.z) * 42.0) * exp(-(cd * cd) / 0.025) * col.w * 0.008;
+        }
       }
 
       float sd = 10.0;
@@ -609,21 +731,42 @@
       float backlight = exp(-rDist * rDist * 1.15) * (0.76 + uRms * 0.20 + uBass * 0.14 + uPeak * 0.10);
       float glassSheen = smoothstep(0.45, -0.25, p.x * 0.65 - p.y * 0.85 + sin(uTime * 0.16) * 0.06);
 
-      // Propagating bass & cursor wave rings expanding full edge-to-edge without clustering at center
-      float acousticRing = 0.0;
+      // Wave superposition + constructive interference where bass waves collide with mouse/touch waves
+      float bassField = 0.0;
+      float ptrField = 0.0;
+      float colField = 0.0;
       for (int w = 0; w < ${MAX_WAVEFRONTS}; w++) {
         vec4 wf = uWaves[w];
         if (wf.y > 0.01) {
           float wd = abs(length(p - wf.zw) - wf.x);
-          acousticRing += exp(-(wd * wd) / 0.0055) * wf.y * 0.28;
+          float ring = exp(-(wd * wd) / 0.0055) * wf.y;
+          float kind = uWaveKinds[w];
+          if (kind < 0.5) bassField += ring;
+          else if (kind < 1.5) ptrField += ring;
+          else colField += ring * 1.15;
         }
       }
+      // Caustic flash rings at exact circle-circle collision hotspots
+      float splashFlash = 0.0;
+      for (int c = 0; c < ${MAX_COLLISIONS}; c++) {
+        vec4 col = uCollisions[c];
+        if (col.w > 0.02) {
+          float cd = length(p - col.xy);
+          float coreGlow = exp(-(cd * cd) / 0.016) * col.w;
+          float ringDistC = abs(cd - col.z);
+          float splashRing = exp(-(ringDistC * ringDistC) / 0.0022) * col.w;
+          splashFlash += (coreGlow * 0.38 + splashRing * 0.62);
+        }
+      }
+      float interference = min(1.5, bassField * ptrField * 2.2);
+      float acousticRing = (bassField * 0.28) + (ptrField * 0.26) + (colField * 0.32) + (interference * 0.55) + (splashFlash * 0.42);
       // Gentle traveling bass wave across the whole glass chamber (no harsh center pulsing)
       float bassWave = (0.5 + 0.5 * sin(rDist * 10.5 - uBassPhase * 1.4)) * exp(-rDist * 0.45) * uBass * uMag * 0.085;
       float cursorGlow = exp(-dot(p - uPointer, p - uPointer) / 0.09) * uPointerStrength * 0.18;
 
       chamberCol += vec3(1.0) * glassSheen * (uIsDark > 0.5 ? 0.08 : 0.15);
       chamberCol += mix(uPrimary, vec3(1.0), 0.45) * (acousticRing + bassWave + cursorGlow);
+      chamberCol += vec3(1.0, 0.98, 0.94) * (interference * 0.28 + splashFlash * 0.24);
 
       float chamberAlpha = clamp(mix(0.74, 0.24, uGlass) * (0.55 + 0.45 * backlight), 0.12, 0.80);
 
@@ -698,6 +841,8 @@
   const blobUniformBuf = new Float32Array(BLOB_COUNT * 4);
   const speckUniformBuf = new Float32Array(SPECK_COUNT * 3);
   const waveUniformBuf = new Float32Array(MAX_WAVEFRONTS * 4);
+  const waveKindUniformBuf = new Float32Array(MAX_WAVEFRONTS);
+  const collisionUniformBuf = new Float32Array(MAX_COLLISIONS * 4);
 
   function getChamberBounds() {
     const minDim = Math.max(200, Math.min(viewW, viewH));
@@ -806,6 +951,8 @@
         uPointer: context.getUniformLocation(prog, 'uPointer'),
         uPointerStrength: context.getUniformLocation(prog, 'uPointerStrength'),
         uWaves: context.getUniformLocation(prog, 'uWaves'),
+        uWaveKinds: context.getUniformLocation(prog, 'uWaveKinds'),
+        uCollisions: context.getUniformLocation(prog, 'uCollisions'),
         uBlobs: context.getUniformLocation(prog, 'uBlobs'),
         uSpecks: context.getUniformLocation(prog, 'uSpecks')
       };
@@ -922,10 +1069,23 @@
       for (let w = 0; w < world.waveFronts.length; w++) {
         const wf = world.waveFronts[w];
         if (wf && wf.amp > 0.04) {
-          ctx2d.strokeStyle = rgbCss(mixRgb(curPrimaryRgb, [255, 255, 255], 0.4), wf.amp * 0.22);
-          ctx2d.lineWidth = 2;
+          const isCol = wf.kind === 'collision';
+          ctx2d.strokeStyle = rgbCss(mixRgb(curPrimaryRgb, [255, 255, 255], isCol ? 0.8 : 0.4), wf.amp * (isCol ? 0.34 : 0.22));
+          ctx2d.lineWidth = isCol ? 2.5 : 2;
           ctx2d.beginPath();
           ctx2d.arc(toPxX(wf.ox || 0), toPxY(wf.oy || 0), wf.r * minDim, 0, Math.PI * 2);
+          ctx2d.stroke();
+        }
+      }
+    }
+    if (Array.isArray(world.collisions)) {
+      for (let c = 0; c < world.collisions.length; c++) {
+        const col = world.collisions[c];
+        if (col && col.amp > 0.04) {
+          ctx2d.strokeStyle = rgbCss([255, 250, 240], col.amp * 0.45);
+          ctx2d.lineWidth = 2;
+          ctx2d.beginPath();
+          ctx2d.arc(toPxX(col.x), toPxY(col.y), col.r * minDim, 0, Math.PI * 2);
           ctx2d.stroke();
         }
       }
@@ -964,7 +1124,7 @@
     pointerState.x += (pointerState.tx - pointerState.x) * ptrFollow;
     pointerState.y += (pointerState.ty - pointerState.y) * ptrFollow;
     const idleAgeMs = nowMs - (pointerState.lastMoveMs || 0);
-    const targetPtrStr = (pointerState.active && (pointerState.mode !== 'mouse' || idleAgeMs < 1400)) ? 1 : 0;
+    const targetPtrStr = (cfg.touchWaves && pointerState.active && (pointerState.mode !== 'mouse' || idleAgeMs < 1400)) ? 1 : 0;
     const ptrRate = targetPtrStr > pointerState.strength ? 10.0 : 2.6;
     pointerState.strength += (targetPtrStr - pointerState.strength) * (1 - Math.exp(-ptrRate * clamp(dt, 0.004, 0.08)));
 
@@ -976,7 +1136,8 @@
       halfW: bounds.halfW,
       minY: bounds.minY,
       maxY: bounds.maxY,
-      pointer: pointerState,
+      pointer: cfg.touchWaves ? pointerState : null,
+      touchWaves: cfg.touchWaves,
       scrollImpulse: pendingScrollImpulse
     });
     pendingScrollImpulse = 0;
@@ -1009,6 +1170,7 @@
         speckUniformBuf[i * 3 + 2] = s.r;
       }
       waveUniformBuf.fill(0);
+      waveKindUniformBuf.fill(0);
       if (Array.isArray(world.waveFronts)) {
         for (let w = 0; w < Math.min(MAX_WAVEFRONTS, world.waveFronts.length); w++) {
           const wf = world.waveFronts[w];
@@ -1016,6 +1178,17 @@
           waveUniformBuf[w * 4 + 1] = wf.amp || 0;
           waveUniformBuf[w * 4 + 2] = wf.ox || 0;
           waveUniformBuf[w * 4 + 3] = wf.oy || 0;
+          waveKindUniformBuf[w] = wf.kind === 'collision' ? 2 : ((wf.kind === 'mouse' || wf.kind === 'touch') ? 1 : 0);
+        }
+      }
+      collisionUniformBuf.fill(0);
+      if (Array.isArray(world.collisions)) {
+        for (let c = 0; c < Math.min(MAX_COLLISIONS, world.collisions.length); c++) {
+          const col = world.collisions[c];
+          collisionUniformBuf[c * 4 + 0] = col.x || 0;
+          collisionUniformBuf[c * 4 + 1] = col.y || 0;
+          collisionUniformBuf[c * 4 + 2] = col.r || 0;
+          collisionUniformBuf[c * 4 + 3] = col.amp || 0;
         }
       }
 
@@ -1040,6 +1213,8 @@
       gl.uniform2f(uniforms.uPointer, pointerState.x, pointerState.y);
       gl.uniform1f(uniforms.uPointerStrength, pointerState.strength);
       gl.uniform4fv(uniforms.uWaves, waveUniformBuf);
+      gl.uniform1fv(uniforms.uWaveKinds, waveKindUniformBuf);
+      gl.uniform4fv(uniforms.uCollisions, collisionUniformBuf);
       gl.uniform4fv(uniforms.uBlobs, blobUniformBuf);
       gl.uniform3fv(uniforms.uSpecks, speckUniformBuf);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -1119,6 +1294,32 @@
     doc.querySelectorAll('.beta-ferro-glass-slider').forEach((el) => {
       if (String(el.value) !== String(cfg.glass)) el.value = String(cfg.glass);
     });
+    doc.querySelectorAll('.beta-ferro-touch-toggle').forEach((btn) => {
+      btn.classList.toggle('is-on', Boolean(cfg.touchWaves));
+      btn.setAttribute('aria-checked', String(Boolean(cfg.touchWaves)));
+    });
+  }
+
+  function setTouchWaves(next) {
+    cfg.touchWaves = Boolean(next);
+    if (!cfg.touchWaves) {
+      pointerState.active = false;
+      pointerState.strength = 0;
+      pointerState.vx = 0;
+      pointerState.vy = 0;
+      if (Array.isArray(world.waveFronts)) {
+        world.waveFronts = world.waveFronts.filter(wf => wf && wf.kind === 'bass');
+      }
+      world.collisions = [];
+    }
+    saveState(cfg);
+    syncDomControls();
+    if (cfg.enabled && prefersReducedMotion()) renderFrame(0.016);
+    if (typeof root.svaraHaptic === 'function') root.svaraHaptic(6);
+  }
+
+  function toggleTouchWaves() {
+    setTouchWaves(!cfg.touchWaves);
   }
 
   function setEnabled(next) {
@@ -1169,6 +1370,13 @@
             <span>Tinted glow</span>
             <span>Clear glass</span>
           </div>
+          <div class="flex items-center justify-between gap-2.5 pt-2 mt-2 border-t border-soft">
+            <div class="min-w-0">
+              <div class="text-[11px] font-medium text-sec truncate">Touch &amp; mouse waves</div>
+              <div class="text-[10px] text-mut leading-snug">Ripples &amp; bass collisions on tap, drag, or cursor</div>
+            </div>
+            <button type="button" role="switch" aria-checked="${Boolean(cfg.touchWaves)}" aria-label="Toggle touch and mouse waves" onclick="window.SvaraFerrofluid.toggleTouchWaves()" class="cz-toggle beta-ferro-touch-toggle shrink-0 ${cfg.touchWaves ? 'is-on' : ''}"></button>
+          </div>
         </div>
       </div>
     `;
@@ -1215,8 +1423,44 @@
         y: (viewH * 0.5 - clientY) / minDim
       };
     };
+    const spawnTapRipple = (clientX, clientY, isMouse) => {
+      if (!cfg.enabled || !cfg.touchWaves || !viewW || !viewH) return;
+      const p = toUv(clientX, clientY);
+      const bounds = getChamberBounds();
+      const maxChamberR = Math.hypot(bounds.halfW, Math.max(Math.abs(bounds.minY), Math.abs(bounds.maxY))) + 0.35;
+      if (!Array.isArray(world.waveFronts)) world.waveFronts = [];
+      world.waveFronts.push({
+        r: 0.02,
+        amp: isMouse ? 0.52 : 0.62,
+        maxR: maxChamberR * 0.85,
+        ox: clamp(p.x, -bounds.halfW, bounds.halfW),
+        oy: clamp(p.y, bounds.minY, bounds.maxY),
+        kind: isMouse ? 'mouse' : 'touch'
+      });
+      if (world.waveFronts.length > MAX_WAVEFRONTS) {
+        const dropIdx = world.waveFronts.findIndex(wf => wf.kind === 'collision' || wf.kind === 'mouse' || wf.kind === 'touch');
+        world.waveFronts.splice(dropIdx >= 0 ? dropIdx : 0, 1);
+      }
+      world.rippleAmp = clamp(world.rippleAmp + 0.015, 0.004, 0.095);
+    };
+    doc.addEventListener('pointerdown', (e) => {
+      if (!cfg.enabled || !cfg.touchWaves || !viewW || !viewH) return;
+      const nowMs = root.performance ? root.performance.now() : Date.now();
+      const p = toUv(e.clientX, e.clientY);
+      const isMouse = e.pointerType === 'mouse' || (!e.pointerType && root.matchMedia && root.matchMedia('(pointer: fine)').matches);
+      pointerState.active = true;
+      pointerState.mode = isMouse ? 'mouse' : 'touch';
+      pointerState.x = p.x;
+      pointerState.y = p.y;
+      pointerState.tx = p.x;
+      pointerState.ty = p.y;
+      pointerState.lastX = p.x;
+      pointerState.lastY = p.y;
+      pointerState.lastMoveMs = nowMs;
+      spawnTapRipple(e.clientX, e.clientY, isMouse);
+    }, { passive: true });
     doc.addEventListener('pointermove', (e) => {
-      if (!cfg.enabled || !viewW || !viewH) return;
+      if (!cfg.enabled || !cfg.touchWaves || !viewW || !viewH) return;
       const nowMs = root.performance ? root.performance.now() : Date.now();
       const p = toUv(e.clientX, e.clientY);
       const isMouse = e.pointerType === 'mouse' || (!e.pointerType && root.matchMedia && root.matchMedia('(pointer: fine)').matches);
@@ -1298,12 +1542,17 @@
     DEFAULT_STATE,
     BLOB_COUNT,
     SPECK_COUNT,
+    MAX_WAVEFRONTS,
+    MAX_COLLISIONS,
     SPEED_OF_SOUND,
     init,
     toggle,
     setEnabled,
     setGlass,
+    setTouchWaves,
+    toggleTouchWaves,
     isEnabled: () => cfg.enabled,
+    isTouchWavesEnabled: () => Boolean(cfg.touchWaves),
     getGlass: () => cfg.glass,
     isWebGLActive: () => useWebGL,
     pushLevels,
@@ -1315,6 +1564,7 @@
     mixRgb,
     smoothAudioFrame,
     computeAcousticModePotential,
+    findWaveIntersections,
     createPhysicsBodies,
     stepFluidPhysics
   };
