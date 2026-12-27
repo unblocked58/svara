@@ -1464,7 +1464,7 @@
             <span class="text-[10px] text-mut">${escapeHtmlSafe(syncNote)}</span>
           </div>
           ${pubAlbums.length ? `
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3.5 gap-y-5">
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-x-3.5 gap-y-5">
               ${pubAlbums.map(renderAlbumCardHtml).join('')}
             </div>
           ` : `
@@ -1504,7 +1504,7 @@
               <h2 class="text-sm font-semibold">Public Community Albums</h2>
               <button type="button" onclick="setAlbumsTab('community')" class="text-xs font-medium text-[var(--accent)]">See all</button>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3.5 gap-y-5">
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-x-3.5 gap-y-5">
               ${publicTop.map(renderAlbumCardHtml).join('')}
             </div>
           </section>
@@ -1517,7 +1517,7 @@
               <h2 class="text-sm font-semibold">Smart Mix Editions</h2>
               <span class="text-[10px] font-medium text-mut">Auto-curated</span>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3.5 gap-y-5">
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-x-3.5 gap-y-5">
               ${smartMixes.map(renderAlbumCardHtml).join('')}
             </div>
           </section>
@@ -1543,7 +1543,7 @@
               <h2 class="text-sm font-semibold">Movies &amp; Albums</h2>
               ${movies.length > topMovies.length ? `<button type="button" onclick="setAlbumsTab('movie')" class="text-xs font-medium text-[var(--accent)]">See all</button>` : ''}
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3.5 gap-y-5">
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-x-3.5 gap-y-5">
               ${topMovies.map(renderAlbumCardHtml).join('')}
             </div>
           </section>
@@ -1556,7 +1556,7 @@
               <h2 class="text-sm font-semibold">Moods</h2>
               <button type="button" onclick="setAlbumsTab('more')" class="text-xs font-medium text-[var(--accent)]">More</button>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2.5">
               ${topMoods.map(renderMoodTileHtml).join('')}
             </div>
           </section>
@@ -1567,7 +1567,7 @@
         sections.push(`
           <section class="space-y-3">
             <h2 class="text-sm font-semibold px-0.5">Your Collections</h2>
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3.5 gap-y-5">
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-x-3.5 gap-y-5">
               ${savedCustom.slice(0, 6).map(renderAlbumCardHtml).join('')}
             </div>
           </section>
@@ -1587,7 +1587,7 @@
 
       bodyHtml = visible.length ? `
         <div class="space-y-5 pt-1">
-          <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-x-3 gap-y-5">
+          <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10 gap-x-3 gap-y-5">
             ${visible.map(a => renderSingerAvatarHtml(a, false)).join('')}
           </div>
           ${hiddenCount > 0 ? `
@@ -1609,7 +1609,7 @@
 
       bodyHtml = visible.length ? `
         <div class="space-y-5 pt-1">
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3.5 gap-y-5">
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-x-3.5 gap-y-5">
             ${visible.map(renderAlbumCardHtml).join('')}
           </div>
           ${hiddenCount > 0 ? `
