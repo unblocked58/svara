@@ -252,7 +252,7 @@
 
       <!-- Scrollable View Container + Optional Queue Drawer -->
       <div class="flex-1 flex min-h-0 overflow-hidden">
-        <main id="main-scroll" class="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-4 md:py-6 space-y-6">
+        <main id="main-scroll" class="flex-1 overflow-y-auto px-3 sm:px-4 py-3 md:py-4 space-y-6">
           <!-- Dynamic View Content -->
           <div id="view-container" class="w-full space-y-7 pb-6"></div>
         </main>
@@ -337,7 +337,7 @@
   </div>
 
   <!-- Persistent Bottom Player Bar -->
-  <footer class="border-t border-soft surface px-4 sm:px-6 lg:px-10 xl:px-12 py-2.5 md:py-3 shrink-0 z-30">
+  <footer class="border-t border-soft surface px-3 sm:px-4 py-2.5 md:py-3 shrink-0 z-30">
     <div class="w-full flex flex-col md:flex-row items-center justify-between gap-2 md:gap-4">
 
       <!-- Track Info -->
@@ -4418,9 +4418,9 @@
                   </div>
                   <button type="button" onclick="playMadeForYouMix()" class="px-3 py-1.5 rounded-full accent-bg text-xs font-medium shrink-0">Play Mix</button>
                 </div>
-                <div class="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
+                <div class="flex gap-3 overflow-x-auto pb-1 no-scrollbar -mx-3 sm:-mx-4 px-3 sm:px-4 scroll-px-3 sm:scroll-px-4">
                   ${personal.slice(0, 8).map((t, idx) => `
-                    <button type="button" onclick="playTrackList(window._madeForYouTracks, ${idx})" class="shrink-0 w-36 surface border border-soft rounded-2xl p-2.5 text-left space-y-2">
+                    <button type="button" onclick="playTrackList(window._madeForYouTracks, ${idx})" class="shrink-0 w-36 sm:w-40 lg:w-44 surface border border-soft rounded-2xl p-2.5 text-left space-y-2">
                       <div class="aspect-square rounded-xl overflow-hidden subtle-bg">
                         <img src="${t.art || DEFAULT_ART}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" class="w-full h-full object-cover" />
                       </div>
@@ -4458,9 +4458,9 @@
                   </button>
                 </div>
                 ${latestList.length ? `
-                  <div class="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+                  <div class="flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-3 sm:-mx-4 px-3 sm:px-4 scroll-px-3 sm:scroll-px-4">
                     ${latestList.map((t, idx) => `
-                      <button type="button" onclick="playTrackList(state.latestTracks['${latestKey}'], ${idx})" class="group shrink-0 w-36 surface border border-soft rounded-2xl p-2.5 text-left hover:shadow-md transition-all space-y-2">
+                      <button type="button" onclick="playTrackList(state.latestTracks['${latestKey}'], ${idx})" class="group shrink-0 w-36 sm:w-40 lg:w-44 surface border border-soft rounded-2xl p-2.5 text-left hover:shadow-md transition-all space-y-2">
                         <div class="relative aspect-square rounded-xl overflow-hidden subtle-bg">
                           <img src="${t.art || DEFAULT_ART}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                           <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/65 text-white text-[9px] font-semibold">${escapeHtml(t.year || (t.isYouTube ? 'YT' : 'New'))}</span>
@@ -4521,9 +4521,9 @@
               </div>
               <button onclick="clearRecentTracks()" class="text-xs font-medium text-mut hover:text-[var(--warm)] transition-colors">Clear</button>
             </div>
-            <div class="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+            <div class="flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-3 sm:-mx-4 px-3 sm:px-4 scroll-px-3 sm:scroll-px-4">
               ${state.recentTracks.slice(0, 12).map((t, idx) => `
-                <button onclick="playTrackList(state.recentTracks, ${idx})" class="group shrink-0 w-36 surface border border-soft rounded-2xl p-2.5 text-left hover:shadow-md transition-all space-y-2">
+                <button onclick="playTrackList(state.recentTracks, ${idx})" class="group shrink-0 w-36 sm:w-40 lg:w-44 surface border border-soft rounded-2xl p-2.5 text-left hover:shadow-md transition-all space-y-2">
                   <div class="relative aspect-square rounded-xl overflow-hidden subtle-bg">
                     <img src="${t.art || DEFAULT_ART}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                     <div class="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full accent-bg flex items-center justify-center shadow opacity-0 group-hover:opacity-100 transition-opacity">
