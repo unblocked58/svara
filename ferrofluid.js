@@ -22,7 +22,7 @@
   const DEFAULT_STATE = { enabled: false, glass: 65 }; // OFF on basic start; glass 20..90
   const BLOB_COUNT = 10;    // 4 heavy core + 4 satellite + 2 agile treble droplets
   const SPECK_COUNT = 6;    // 6 fine suspended harmonic micro-droplets
-  const MAX_WAVEFRONTS = 4; // Expanding circular sound-pressure wavefronts
+  const MAX_WAVEFRONTS = 8; // Full edge-to-edge expanding bass & cursor wavefronts
   const SPEED_OF_SOUND = 1.28; // Acoustic wave propagation speed (UV units / sec)
 
   function clamp(v, lo, hi) {
@@ -162,6 +162,7 @@
       waveFronts: [], // { r, amp } expanding at SPEED_OF_SOUND
       lastWaveSpawnAt: -10,
       lastMouseWaveAt: -10,
+      bassWaveSeq: 0,
       rippleAmp: 0.005,
       bassEnv: 0,
       bassPhase: 0,
@@ -204,12 +205,16 @@
     world.magnetCharge += (targetMag - world.magnetCharge) * (1 - Math.exp(-magRate * dt));
     const mag = world.magnetCharge;
 
-    // Spectral flux / onset detection -> spawn expanding acoustic pressure wavefronts
+    // Dynamic chamber corner distance so waves ALWAYS expand full edge-to-edge on phones AND laptops
+    const maxChamberR = Math.hypot(halfW, Math.max(Math.abs(minY), Math.abs(maxY))) + 0.35;
+
+    // Spectral flux / onset detection (separate sharp transients from sustained continuous bass!)
     const peakJump = Math.max(0, peak - world.prevPeak);
     const bassJump = Math.max(0, bass - world.prevBass);
     world.prevPeak = world.prevPeak * 0.72 + peak * 0.28;
     world.prevBass = world.prevBass * 0.76 + bass * 0.24;
-    const beatKick = playing ? clamp(peakJump * 3.1 + bassJump * 2.8 + Math.max(0, bass - 0.32) * 0.65 + Math.max(0, peak - 0.30) * 0.75, 0, 1.35) : 0;
+    const onsetKick = playing ? clamp(peakJump * 3.0 + bassJump * 2.8, 0, 1.35) : 0;
+    const beatKick = playing ? clamp(onsetKick + Math.max(0, bass - 0.38) * 0.35 + Math.max(0, peak - 0.34) * 0.45, 0, 1.35) : 0;
 
     // Fast-attack, smooth-release bass envelope & bass-driven wave phase for crisp vibration sync
     const bassTarget = playing ? clamp(bass * 1.15 + bassJump * 1.8 + peak * 0.25, 0, 1.25) : 0;
@@ -218,16 +223,26 @@
     world.bassPhase = (world.bassPhase || 0) + dt * (playing ? (2.2 + world.bassEnv * 11.5) : 1.0);
 
     if (!Array.isArray(world.waveFronts)) world.waveFronts = [];
-    if (playing && beatKick > 0.22 && (t - (world.lastWaveSpawnAt || -10)) > 0.22) {
+    const sinceLastBass = t - (world.lastWaveSpawnAt || -10);
+    // Spawn on genuine beat onset (>= 0.38s apart) OR a steady full-wave cadence (>= 0.85s apart) during sustained continuous bass
+    const shouldSpawnOnset = onsetKick > 0.24 && sinceLastBass >= 0.38;
+    const shouldSpawnSustained = (bass > 0.42 || rms > 0.50) && sinceLastBass >= 0.85;
+    if (playing && (shouldSpawnOnset || shouldSpawnSustained)) {
       world.lastWaveSpawnAt = t;
+      world.bassWaveSeq = (world.bassWaveSeq || 0) + 1;
+      const coreBlob = world.blobs[world.bassWaveSeq % 4] || { x: 0, y: 0 };
       world.waveFronts.push({
-        r: 0.02,
-        amp: clamp(0.45 + beatKick * 0.75, 0.45, 1.25),
-        ox: 0,
-        oy: 0,
+        r: 0.03,
+        amp: clamp(0.55 + Math.max(onsetKick, bass * 0.75) * 0.65, 0.55, 1.25),
+        maxR: maxChamberR,
+        ox: clamp(coreBlob.x * 0.85, -halfW * 0.45, halfW * 0.45),
+        oy: clamp(coreBlob.y * 0.85, minY * 0.45, maxY * 0.45),
         kind: 'bass'
       });
-      if (world.waveFronts.length > MAX_WAVEFRONTS) world.waveFronts.shift();
+      if (world.waveFronts.length > MAX_WAVEFRONTS) {
+        const dropIdx = world.waveFronts.findIndex(wf => wf.kind === 'mouse');
+        world.waveFronts.splice(dropIdx >= 0 ? dropIdx : 0, 1);
+      }
     }
 
     // Subtle cursor-origin wave ring when moving mouse on laptop/desktop web
@@ -237,26 +252,37 @@
       world.waveFronts.push({
         r: 0.015,
         amp: clamp(0.28 + ptrSpeed * 0.28, 0.28, 0.85),
+        maxR: maxChamberR * 0.75,
         ox: clamp(Number(pointer.x) || 0, -halfW, halfW),
         oy: clamp(Number(pointer.y) || 0, minY, maxY),
         kind: 'mouse'
       });
-      if (world.waveFronts.length > MAX_WAVEFRONTS) world.waveFronts.shift();
+      if (world.waveFronts.length > MAX_WAVEFRONTS) {
+        const dropIdx = world.waveFronts.findIndex(wf => wf.kind === 'mouse');
+        world.waveFronts.splice(dropIdx >= 0 ? dropIdx : 0, 1);
+      }
     }
 
-    // Advance expanding acoustic & mouse wavefronts at finite SPEED_OF_SOUND
+    // Advance expanding acoustic & mouse wavefronts across the FULL chamber before fading out
     let leadWaveR = 0;
     let leadWaveA = 0;
     for (let w = world.waveFronts.length - 1; w >= 0; w--) {
       const wf = world.waveFronts[w];
-      const waveSpeed = wf.kind === 'mouse' ? SPEED_OF_SOUND * 0.78 : SPEED_OF_SOUND * (1.0 + (world.bassEnv || 0) * 0.28);
+      const limitR = Number(wf.maxR) || maxChamberR;
+      const waveSpeed = wf.kind === 'mouse' ? SPEED_OF_SOUND * 0.78 : SPEED_OF_SOUND * (0.95 + (world.bassEnv || 0) * 0.25);
       wf.r += waveSpeed * dt;
-      wf.amp *= Math.exp((wf.kind === 'mouse' ? -2.35 : -1.55) * dt); // Viscous acoustic absorption in carrier oil
+      // Gentle absorption so bass waves stay visible all the way to the screen edges; fade gracefully in final 30%
+      const decayRate = wf.kind === 'mouse' ? 1.85 : 0.62;
+      wf.amp *= Math.exp(-decayRate * dt);
+      const progress = wf.r / Math.max(0.5, limitR);
+      if (progress > 0.72) {
+        wf.amp *= Math.exp(-4.2 * dt);
+      }
       if (wf.amp > leadWaveA) {
         leadWaveA = wf.amp;
         leadWaveR = wf.r;
       }
-      if (wf.r > 1.55 || wf.amp < 0.03) {
+      if (wf.r > limitR || wf.amp < 0.025) {
         world.waveFronts.splice(w, 1);
       }
     }
@@ -583,17 +609,17 @@
       float backlight = exp(-rDist * rDist * 1.15) * (0.76 + uRms * 0.20 + uBass * 0.14 + uPeak * 0.10);
       float glassSheen = smoothstep(0.45, -0.25, p.x * 0.65 - p.y * 0.85 + sin(uTime * 0.16) * 0.06);
 
-      // Propagating bass & cursor wave rings synced to beat transients and mouse movement
+      // Propagating bass & cursor wave rings expanding full edge-to-edge without clustering at center
       float acousticRing = 0.0;
       for (int w = 0; w < ${MAX_WAVEFRONTS}; w++) {
         vec4 wf = uWaves[w];
         if (wf.y > 0.01) {
           float wd = abs(length(p - wf.zw) - wf.x);
-          acousticRing += exp(-(wd * wd) / 0.0036) * wf.y * 0.26;
+          acousticRing += exp(-(wd * wd) / 0.0055) * wf.y * 0.28;
         }
       }
-      // Subtle continuous bass-vibration standing wave shimmer behind the liquid
-      float bassWave = (0.5 + 0.5 * sin(rDist * 18.0 - uBassPhase * 2.1)) * exp(-rDist * 1.25) * uBass * uMag * 0.12;
+      // Gentle traveling bass wave across the whole glass chamber (no harsh center pulsing)
+      float bassWave = (0.5 + 0.5 * sin(rDist * 10.5 - uBassPhase * 1.4)) * exp(-rDist * 0.45) * uBass * uMag * 0.085;
       float cursorGlow = exp(-dot(p - uPointer, p - uPointer) / 0.09) * uPointerStrength * 0.18;
 
       chamberCol += vec3(1.0) * glassSheen * (uIsDark > 0.5 ? 0.08 : 0.15);
