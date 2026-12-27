@@ -1946,7 +1946,9 @@
     // 6. LIVE MULTI-LANGUAGE MUSIC FETCH (JioSaavn + Audius + Radio + YouTube)
     // =========================================================================
     const WORKER_BASE = 'https://svara-yt.grandhi-12103606.workers.dev';
-    const SAAVN_DIRECT_API = 'https://saavn.sumit.co/api/search/songs';
+    const SAAVN_GLOBAL_SEARCH_API = `${WORKER_BASE}/saavn/search`;
+    const SAAVN_ALBUM_API = `${WORKER_BASE}/saavn/albums`;
+    const SAAVN_SONG_API = `${WORKER_BASE}/saavn/songs`;
     const AUDIUS_DIRECT_API = 'https://api.audius.co/v1/tracks/search';
 
     function mapAudiusItem(item, languageLabel) {
@@ -2003,7 +2005,7 @@
             throw new Error(`Unexpected Audius response${json?.kind ? ` (${json.kind})` : ''}`);
           }
           return json.data
-            .filter(item => item.id && item.duration >= 60 && item.is_streamable !== false)
+            .filter(item => item.id && item.duration >= 60 && item.is_streamable !== false && !item.is_stream_gated && !(item.access && item.access.stream === false))
             .map(item => mapAudiusItem(item, languageLabel));
         } catch (err) {
           linked.cleanup();
@@ -2311,36 +2313,30 @@
     };
 
     async function fetchJioSaavnSinglePage(query, languageLabel = 'Global', page = 1, limit = 40, externalSignal = null) {
-      const endpoints = [
-        { url: `${WORKER_BASE}/saavn?q=${encodeURIComponent(query)}&limit=${limit}&page=${page}`, timeoutMs: 4500 },
-        { url: `${SAAVN_DIRECT_API}?query=${encodeURIComponent(query)}&limit=${limit}&page=${page}`, timeoutMs: 5500 }
-      ];
-      for (const ep of endpoints) {
+      if (externalSignal && externalSignal.aborted) return { tracks: [], total: 0, page, hasMore: false };
+      const url = `${WORKER_BASE}/saavn?q=${encodeURIComponent(query)}&limit=${limit}&page=${page}`;
+      const linked = makeLinkedSignal(externalSignal, 8000);
+      try {
+        const res = await fetch(url, { signal: linked.signal, cache: 'no-store' });
+        linked.cleanup();
+        if (!res.ok) throw new Error(`Saavn HTTP ${res.status}`);
+        const json = await res.json();
+        const data = json?.data || {};
+        const results = Array.isArray(data.results) ? data.results : [];
+        const total = Number(data.total) || results.length;
+        const tracks = results.map(t => mapSaavnTrack(t, languageLabel)).filter(t => t.previewUrl);
+        return {
+          tracks: dedupeTracks(tracks),
+          total,
+          page,
+          hasMore: page * limit < total && results.length >= limit
+        };
+      } catch (err) {
+        linked.cleanup();
         if (externalSignal && externalSignal.aborted) return { tracks: [], total: 0, page, hasMore: false };
-        const linked = makeLinkedSignal(externalSignal, ep.timeoutMs);
-        const url = ep.url;
-        try {
-          const res = await fetch(url, { signal: linked.signal, cache: 'no-store' });
-          linked.cleanup();
-          if (!res.ok) throw new Error(`Saavn HTTP ${res.status}`);
-          const json = await res.json();
-          const data = json?.data || {};
-          const results = Array.isArray(data.results) ? data.results : [];
-          const total = Number(data.total) || results.length;
-          const tracks = results.map(t => mapSaavnTrack(t, languageLabel)).filter(t => t.previewUrl);
-          return {
-            tracks: dedupeTracks(tracks),
-            total,
-            page,
-            hasMore: page * limit < total && results.length >= limit
-          };
-        } catch (err) {
-          linked.cleanup();
-          if (externalSignal && externalSignal.aborted) return { tracks: [], total: 0, page, hasMore: false };
-          console.warn('[Svara] JioSaavn endpoint failed:', err);
-        }
+        console.warn('[Svara] JioSaavn endpoint failed:', err);
+        throw err;
       }
-      return { tracks: [], total: 0, page, hasMore: false };
     }
 
 
@@ -3837,7 +3833,15 @@
           await Promise.allSettled([saavnPromise, audPromise]);
           if (searchAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
 
-          const finalTracks = rankSearchResults([...saavnData.tracks, ...audTracks], q);
+          let ytFallbackTracks = [];
+          if ((saavnErr || saavnData.tracks.length === 0) && state.includeYouTube) {
+            try {
+              ytFallbackTracks = await fetchTracksFromYouTube(q, 'Search', myCtrl.signal);
+            } catch (_) {}
+            if (searchAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
+          }
+
+          const finalTracks = rankSearchResults([...saavnData.tracks, ...audTracks, ...ytFallbackTracks], q);
           if (finalTracks.length === 0 && saavnErr) throw saavnErr;
           state.searchResults = finalTracks;
           state.searchPage = saavnData.page || 1;

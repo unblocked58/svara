@@ -161,7 +161,10 @@
       specks,
       waveFronts: [], // { r, amp } expanding at SPEED_OF_SOUND
       lastWaveSpawnAt: -10,
+      lastMouseWaveAt: -10,
       rippleAmp: 0.005,
+      bassEnv: 0,
+      bassPhase: 0,
       sloshVel: 0,
       slosh: 0,
       prevPeak: 0,
@@ -204,29 +207,56 @@
     // Spectral flux / onset detection -> spawn expanding acoustic pressure wavefronts
     const peakJump = Math.max(0, peak - world.prevPeak);
     const bassJump = Math.max(0, bass - world.prevBass);
-    world.prevPeak = world.prevPeak * 0.76 + peak * 0.24;
-    world.prevBass = world.prevBass * 0.80 + bass * 0.20;
-    const beatKick = playing ? clamp(peakJump * 2.8 + bassJump * 2.0 + Math.max(0, peak - 0.34) * 0.7, 0, 1.25) : 0;
+    world.prevPeak = world.prevPeak * 0.72 + peak * 0.28;
+    world.prevBass = world.prevBass * 0.76 + bass * 0.24;
+    const beatKick = playing ? clamp(peakJump * 3.1 + bassJump * 2.8 + Math.max(0, bass - 0.32) * 0.65 + Math.max(0, peak - 0.30) * 0.75, 0, 1.35) : 0;
+
+    // Fast-attack, smooth-release bass envelope & bass-driven wave phase for crisp vibration sync
+    const bassTarget = playing ? clamp(bass * 1.15 + bassJump * 1.8 + peak * 0.25, 0, 1.25) : 0;
+    const bassRate = bassTarget > (world.bassEnv || 0) ? 26.0 : 5.2;
+    world.bassEnv = (world.bassEnv || 0) + (bassTarget - (world.bassEnv || 0)) * (1 - Math.exp(-bassRate * dt));
+    world.bassPhase = (world.bassPhase || 0) + dt * (playing ? (2.2 + world.bassEnv * 11.5) : 1.0);
 
     if (!Array.isArray(world.waveFronts)) world.waveFronts = [];
-    if (playing && beatKick > 0.26 && (t - (world.lastWaveSpawnAt || -10)) > 0.28) {
+    if (playing && beatKick > 0.22 && (t - (world.lastWaveSpawnAt || -10)) > 0.22) {
       world.lastWaveSpawnAt = t;
-      world.waveFronts.push({ r: 0.02, amp: clamp(0.35 + beatKick * 0.7, 0.35, 1.2) });
+      world.waveFronts.push({
+        r: 0.02,
+        amp: clamp(0.45 + beatKick * 0.75, 0.45, 1.25),
+        ox: 0,
+        oy: 0,
+        kind: 'bass'
+      });
       if (world.waveFronts.length > MAX_WAVEFRONTS) world.waveFronts.shift();
     }
 
-    // Advance expanding acoustic wavefronts at finite SPEED_OF_SOUND
+    // Subtle cursor-origin wave ring when moving mouse on laptop/desktop web
+    const ptrSpeed = (pointer && pointer.active) ? Math.hypot(pointer.vx || 0, pointer.vy || 0) : 0;
+    if (pointer && pointer.active && pointer.mode === 'mouse' && ptrSpeed > 0.16 && (t - (world.lastMouseWaveAt || -10)) > 0.17) {
+      world.lastMouseWaveAt = t;
+      world.waveFronts.push({
+        r: 0.015,
+        amp: clamp(0.28 + ptrSpeed * 0.28, 0.28, 0.85),
+        ox: clamp(Number(pointer.x) || 0, -halfW, halfW),
+        oy: clamp(Number(pointer.y) || 0, minY, maxY),
+        kind: 'mouse'
+      });
+      if (world.waveFronts.length > MAX_WAVEFRONTS) world.waveFronts.shift();
+    }
+
+    // Advance expanding acoustic & mouse wavefronts at finite SPEED_OF_SOUND
     let leadWaveR = 0;
     let leadWaveA = 0;
     for (let w = world.waveFronts.length - 1; w >= 0; w--) {
       const wf = world.waveFronts[w];
-      wf.r += SPEED_OF_SOUND * dt;
-      wf.amp *= Math.exp(-1.65 * dt); // Viscous acoustic absorption in carrier oil
+      const waveSpeed = wf.kind === 'mouse' ? SPEED_OF_SOUND * 0.78 : SPEED_OF_SOUND * (1.0 + (world.bassEnv || 0) * 0.28);
+      wf.r += waveSpeed * dt;
+      wf.amp *= Math.exp((wf.kind === 'mouse' ? -2.35 : -1.55) * dt); // Viscous acoustic absorption in carrier oil
       if (wf.amp > leadWaveA) {
         leadWaveA = wf.amp;
         leadWaveR = wf.r;
       }
-      if (wf.r > 1.45 || wf.amp < 0.03) {
+      if (wf.r > 1.55 || wf.amp < 0.03) {
         world.waveFronts.splice(w, 1);
       }
     }
@@ -239,7 +269,11 @@
     // Resonator chamber slosh inertia (from scrolling/swiping)
     world.sloshVel += (scrollImpulse * 2.1 - world.slosh * 11.5 - world.sloshVel * 2.8) * dt;
     world.slosh = clamp(world.slosh + world.sloshVel * dt, -0.32, 0.32);
-    world.rippleAmp = Math.max(0.004, world.rippleAmp * Math.exp(-2.6 * dt) + beatKick * 0.022);
+    world.rippleAmp = clamp(
+      Math.max(0.004, world.rippleAmp * Math.exp(-3.4 * dt) + beatKick * 0.034 + (world.bassEnv || 0) * dt * 0.14),
+      0.004,
+      0.085
+    );
 
     // 1. Acoustic standing-wave forces, traveling wavefront radiation pressure,
     //    neutral buoyancy harmonic anchors, Stokes drag & pointer swirl
@@ -252,12 +286,14 @@
       const bandLevel = b.kind === 'core' ? bass : (b.kind === 'sat' ? mid : treble);
       b.oscPhase = (b.oscPhase || 0) + dt * (b.oscFreq * (0.45 + mag * 1.15 + bandLevel * 0.8));
 
-      // Volume-responsive harmonic breathing (monopole radial mode)
+      // Volume-responsive harmonic breathing (monopole radial mode synced sharply to bass vibrations)
+      const bEnv = world.bassEnv || 0;
       const monopoleAmp = b.kind === 'core'
-        ? (bass * 0.22 + peak * 0.12)
-        : (b.kind === 'sat' ? (mid * 0.20 + bass * 0.10) : (treble * 0.24));
+        ? (bEnv * 0.30 + bass * 0.16 + peak * 0.16)
+        : (b.kind === 'sat' ? (mid * 0.22 + bEnv * 0.18) : (treble * 0.26 + bEnv * 0.10));
       const idleBreath = Math.sin(b.oscPhase * 0.45 + b.phase) * 0.025;
-      b.r = b.baseR * (1 + idleBreath + monopoleAmp * mag * (0.7 + 0.3 * Math.sin(b.oscPhase)));
+      const bassBeatMod = b.kind === 'core' ? (0.78 + 0.22 * Math.sin((world.bassPhase || 0) + b.phase)) : (0.7 + 0.3 * Math.sin(b.oscPhase));
+      b.r = b.baseR * (1 + idleBreath + monopoleAmp * mag * bassBeatMod);
 
       // Standing-wave eigenmode potential (Chladni / cavity acoustics)
       const mode = computeAcousticModePotential(b.x, b.y, t, levels, mag);
@@ -288,31 +324,41 @@
       fx += (-b.y) * streamStrength;
       fy += (b.x) * streamStrength;
 
-      // Traveling acoustic wavefront radiation pressure (finite wave speed: inner blobs hit first!)
-      const distC = Math.sqrt(b.x * b.x + b.y * b.y) || 0.04;
+      // Traveling acoustic / mouse wavefront radiation pressure (finite wave speed from wave origin!)
       for (let w = 0; w < world.waveFronts.length; w++) {
         const wf = world.waveFronts[w];
+        const wdx = b.x - (Number(wf.ox) || 0);
+        const wdy = b.y - (Number(wf.oy) || 0);
+        const distC = Math.sqrt(wdx * wdx + wdy * wdy) || 0.04;
         const dr = distC - wf.r;
-        const bandWidth = 0.085;
+        const bandWidth = wf.kind === 'mouse' ? 0.10 : 0.095;
         const pulse = Math.exp(-(dr * dr) / (2 * bandWidth * bandWidth));
         if (pulse > 0.04) {
-          const atten = wf.amp / (1 + 2.0 * distC);
-          const radialForce = pulse * atten * (b.kind === 'drop' ? 4.8 : (b.kind === 'sat' ? 3.1 : 1.7)) * b.mass;
-          fx += (b.x / distC) * radialForce;
-          fy += (b.y / distC) * radialForce;
+          const atten = wf.amp / (1 + 1.85 * distC);
+          const kindScale = wf.kind === 'mouse'
+            ? 2.6
+            : (b.kind === 'drop' ? 5.2 : (b.kind === 'sat' ? 3.5 : 2.3));
+          const radialForce = pulse * atten * kindScale * b.mass;
+          fx += (wdx / distC) * radialForce;
+          fy += (wdy / distC) * radialForce;
         }
       }
 
-      // Interactive pointer/touch magnetic dipole swirl
+      // Interactive pointer/touch magnetic dipole swirl (laptop mouse attracts & wakes fluid gently)
       if (pointer && pointer.active) {
         const dx = b.x - pointer.x;
         const dy = b.y - pointer.y;
         const distSq = dx * dx + dy * dy;
-        if (distSq < 0.28 && distSq > 0.0004) {
+        const maxRange = pointer.mode === 'mouse' ? 0.46 : 0.28;
+        if (distSq < maxRange && distSq > 0.0004) {
           const dist = Math.sqrt(distSq);
-          const influence = (1 - dist / 0.53);
-          fx += (pointer.vx * 1.9 + (dx / dist) * 0.65) * influence * b.mass;
-          fy += (pointer.vy * 1.9 + (dy / dist) * 0.65) * influence * b.mass;
+          const maxR = Math.sqrt(maxRange);
+          const influence = 1 - dist / maxR;
+          const pStrength = pointer.strength !== undefined ? clamp(Number(pointer.strength) || 0, 0, 1) : 1;
+          const radialSign = pointer.mode === 'mouse' ? -0.95 : 0.65; // magnet pull on laptop mouse
+          const swirlGain = pointer.mode === 'mouse' ? 2.45 : 1.9;
+          fx += (pointer.vx * swirlGain + (dx / dist) * radialSign * pStrength) * influence * b.mass;
+          fy += (pointer.vy * swirlGain + (dy / dist) * radialSign * pStrength) * influence * b.mass;
         }
       }
 
@@ -390,14 +436,26 @@
       const mode = computeAcousticModePotential(s.x, s.y, t, levels, mag);
       let sx = (tx - s.x) * (2.6 + mag * 3.0) + mode.fx * 1.4;
       let sy = (ty - s.y) * (2.6 + mag * 3.0) + mode.fy * 1.4;
-      const distS = Math.sqrt(s.x * s.x + s.y * s.y) || 0.04;
       for (let w = 0; w < world.waveFronts.length; w++) {
         const wf = world.waveFronts[w];
+        const wdx = s.x - (Number(wf.ox) || 0);
+        const wdy = s.y - (Number(wf.oy) || 0);
+        const distS = Math.sqrt(wdx * wdx + wdy * wdy) || 0.04;
         const dr = distS - wf.r;
-        const pulse = Math.exp(-(dr * dr) / (2 * 0.075 * 0.075));
+        const pulse = Math.exp(-(dr * dr) / (2 * 0.085 * 0.085));
         if (pulse > 0.05) {
-          sx += (s.x / distS) * pulse * wf.amp * 2.5;
-          sy += (s.y / distS) * pulse * wf.amp * 2.5;
+          sx += (wdx / distS) * pulse * wf.amp * 2.8;
+          sy += (wdy / distS) * pulse * wf.amp * 2.8;
+        }
+      }
+      if (pointer && pointer.active && pointer.mode === 'mouse') {
+        const pdx = s.x - pointer.x;
+        const pdy = s.y - pointer.y;
+        const pDist = Math.sqrt(pdx * pdx + pdy * pdy) || 0.05;
+        if (pDist < 0.55) {
+          const pinf = (1 - pDist / 0.55) * (pointer.strength !== undefined ? clamp(Number(pointer.strength) || 0, 0, 1) : 1);
+          sx += (pointer.vx * 1.8 - (pdx / pDist) * 0.8) * pinf;
+          sy += (pointer.vy * 1.8 - (pdy / pDist) * 0.8) * pinf;
         }
       }
       const damp = Math.exp(-2.1 * dt);
@@ -454,6 +512,7 @@
     uniform vec2 uRes;
     uniform float uTime;
     uniform float uBass;
+    uniform float uBassPhase;
     uniform float uRms;
     uniform float uPeak;
     uniform vec3 uPrimary;
@@ -465,8 +524,11 @@
     uniform float uMag;
     uniform float uWaveR;
     uniform float uWaveA;
-    uniform vec4 uBlobs[${BLOB_COUNT}];   // xy = pos, z = radius, w = stretchY
-    uniform vec3 uSpecks[${SPECK_COUNT}]; // xy = pos, z = radius
+    uniform vec2 uPointer;
+    uniform float uPointerStrength;
+    uniform vec4 uWaves[${MAX_WAVEFRONTS}]; // x = radius, y = amp, zw = origin xy
+    uniform vec4 uBlobs[${BLOB_COUNT}];       // xy = pos, z = radius, w = stretchY
+    uniform vec3 uSpecks[${SPECK_COUNT}];     // xy = pos, z = radius
 
     float smin(float a, float b, float k) {
       float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
@@ -474,17 +536,28 @@
     }
 
     float fluidField(vec2 p, out float speckField) {
-      // Zero-gravity floating metaball field with viscous smin bridges & capillary harmonics
-      float blendBase = mix(0.090, 0.074, uMag) + uPeak * 0.030;
+      // Zero-gravity floating metaball field with viscous smin bridges & bass-synced capillary harmonics
+      float blendBase = mix(0.090, 0.072, uMag) + uPeak * 0.036 + uBass * 0.020;
+      float bassOsc = uBass * uMag;
       float d = 10.0;
       for (int i = 0; i < ${BLOB_COUNT}; i++) {
         vec4 b = uBlobs[i];
         vec2 dp = p - b.xy;
-        dp.y /= max(0.76, min(1.36, b.w));
+        dp.y /= max(0.74, min(1.38, b.w));
         float ang = atan(dp.y, dp.x);
-        float capWave = sin(ang * 3.0 + uTime * (1.6 + float(i) * 0.25)) * (0.002 + uRipple * 0.16 * uMag);
+        float harmonic3 = sin(ang * 3.0 + uBassPhase * (0.95 + float(i) * 0.14) + uTime * 0.9);
+        float harmonic5 = cos(ang * 5.0 - uBassPhase * (1.35 + float(i) * 0.11));
+        float capAmp = 0.002 + uRipple * 0.34 * uMag + bassOsc * (i < 4 ? 0.015 : 0.010);
+        float capWave = (harmonic3 * 0.68 + harmonic5 * 0.32) * capAmp;
         float bi = length(dp) - (b.z + capWave);
         d = i == 0 ? bi : smin(d, bi, i < 4 ? blendBase : blendBase * 0.72);
+      }
+
+      // Subtle magnetic meniscus bulge under moving laptop mouse cursor
+      if (uPointerStrength > 0.02) {
+        float pDist = length(p - uPointer);
+        float pull = exp(-(pDist * pDist) / 0.060) * uPointerStrength * 0.022;
+        d -= pull;
       }
 
       float sd = 10.0;
@@ -507,15 +580,24 @@
       vec3 chamberCol = mix(warmHigh, deepLow, smoothstep(0.0, 1.0, gradY));
 
       float rDist = length(p - vec2(0.0, uSlosh * 0.08));
-      float backlight = exp(-rDist * rDist * 1.15) * (0.76 + uRms * 0.20 + uPeak * 0.08);
+      float backlight = exp(-rDist * rDist * 1.15) * (0.76 + uRms * 0.20 + uBass * 0.14 + uPeak * 0.10);
       float glassSheen = smoothstep(0.45, -0.25, p.x * 0.65 - p.y * 0.85 + sin(uTime * 0.16) * 0.06);
 
-      // Subtle propagating sound-pressure wavefront ring behind the floating liquid
-      float ringDist = abs(rDist - uWaveR);
-      float acousticRing = exp(-(ringDist * ringDist) / 0.0028) * uWaveA * 0.22;
+      // Propagating bass & cursor wave rings synced to beat transients and mouse movement
+      float acousticRing = 0.0;
+      for (int w = 0; w < ${MAX_WAVEFRONTS}; w++) {
+        vec4 wf = uWaves[w];
+        if (wf.y > 0.01) {
+          float wd = abs(length(p - wf.zw) - wf.x);
+          acousticRing += exp(-(wd * wd) / 0.0036) * wf.y * 0.26;
+        }
+      }
+      // Subtle continuous bass-vibration standing wave shimmer behind the liquid
+      float bassWave = (0.5 + 0.5 * sin(rDist * 18.0 - uBassPhase * 2.1)) * exp(-rDist * 1.25) * uBass * uMag * 0.12;
+      float cursorGlow = exp(-dot(p - uPointer, p - uPointer) / 0.09) * uPointerStrength * 0.18;
 
       chamberCol += vec3(1.0) * glassSheen * (uIsDark > 0.5 ? 0.08 : 0.15);
-      chamberCol += mix(uPrimary, vec3(1.0), 0.45) * acousticRing;
+      chamberCol += mix(uPrimary, vec3(1.0), 0.45) * (acousticRing + bassWave + cursorGlow);
 
       float chamberAlpha = clamp(mix(0.74, 0.24, uGlass) * (0.55 + 0.45 * backlight), 0.12, 0.80);
 
@@ -583,12 +665,13 @@
   let lastNativeAnalysisState = null;
 
   let world = createPhysicsBodies();
-  let pointerState = { active: false, x: 0, y: 0, vx: 0, vy: 0, lastX: 0, lastY: 0 };
+  let pointerState = { active: false, mode: 'mouse', x: 0, y: 0, tx: 0, ty: 0, vx: 0, vy: 0, lastX: 0, lastY: 0, strength: 0, lastMoveMs: 0 };
   let pendingScrollImpulse = 0;
   let lastScrollTop = 0;
 
   const blobUniformBuf = new Float32Array(BLOB_COUNT * 4);
   const speckUniformBuf = new Float32Array(SPECK_COUNT * 3);
+  const waveUniformBuf = new Float32Array(MAX_WAVEFRONTS * 4);
 
   function getChamberBounds() {
     const minDim = Math.max(200, Math.min(viewW, viewH));
@@ -682,6 +765,7 @@
         uRes: context.getUniformLocation(prog, 'uRes'),
         uTime: context.getUniformLocation(prog, 'uTime'),
         uBass: context.getUniformLocation(prog, 'uBass'),
+        uBassPhase: context.getUniformLocation(prog, 'uBassPhase'),
         uRms: context.getUniformLocation(prog, 'uRms'),
         uPeak: context.getUniformLocation(prog, 'uPeak'),
         uPrimary: context.getUniformLocation(prog, 'uPrimary'),
@@ -693,6 +777,9 @@
         uMag: context.getUniformLocation(prog, 'uMag'),
         uWaveR: context.getUniformLocation(prog, 'uWaveR'),
         uWaveA: context.getUniformLocation(prog, 'uWaveA'),
+        uPointer: context.getUniformLocation(prog, 'uPointer'),
+        uPointerStrength: context.getUniformLocation(prog, 'uPointerStrength'),
+        uWaves: context.getUniformLocation(prog, 'uWaves'),
         uBlobs: context.getUniformLocation(prog, 'uBlobs'),
         uSpecks: context.getUniformLocation(prog, 'uSpecks')
       };
@@ -805,12 +892,24 @@
     const toPxX = (ux) => viewW * 0.5 + ux * minDim;
     const toPxY = (uy) => viewH * 0.5 - uy * minDim;
 
-    if (world.activeWaveAmp > 0.05) {
-      ctx2d.strokeStyle = rgbCss(mixRgb(curPrimaryRgb, [255, 255, 255], 0.4), world.activeWaveAmp * 0.18);
-      ctx2d.lineWidth = 2;
-      ctx2d.beginPath();
-      ctx2d.arc(viewW * 0.5, viewH * 0.5, world.activeWaveRadius * minDim, 0, Math.PI * 2);
-      ctx2d.stroke();
+    if (Array.isArray(world.waveFronts)) {
+      for (let w = 0; w < world.waveFronts.length; w++) {
+        const wf = world.waveFronts[w];
+        if (wf && wf.amp > 0.04) {
+          ctx2d.strokeStyle = rgbCss(mixRgb(curPrimaryRgb, [255, 255, 255], 0.4), wf.amp * 0.22);
+          ctx2d.lineWidth = 2;
+          ctx2d.beginPath();
+          ctx2d.arc(toPxX(wf.ox || 0), toPxY(wf.oy || 0), wf.r * minDim, 0, Math.PI * 2);
+          ctx2d.stroke();
+        }
+      }
+    }
+    if (pointerState.strength > 0.04) {
+      const pg = ctx2d.createRadialGradient(toPxX(pointerState.x), toPxY(pointerState.y), 2, toPxX(pointerState.x), toPxY(pointerState.y), minDim * 0.22);
+      pg.addColorStop(0, rgbCss(mixRgb(curPrimaryRgb, [255, 255, 255], 0.35), pointerState.strength * 0.22));
+      pg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx2d.fillStyle = pg;
+      ctx2d.fillRect(0, 0, viewW, viewH);
     }
 
     ctx2d.fillStyle = `rgba(10, 12, 14, ${(0.92 - curGlass * 0.2).toFixed(2)})`;
@@ -834,6 +933,15 @@
     const playing = isMusicPlaying();
     smoothLevels = smoothAudioFrame(smoothLevels, sampleTargetLevels(nowMs, playing), dt);
 
+    // Smooth laptop mouse tracking & natural decay once cursor rests
+    const ptrFollow = 1 - Math.exp(-14.0 * clamp(dt, 0.004, 0.08));
+    pointerState.x += (pointerState.tx - pointerState.x) * ptrFollow;
+    pointerState.y += (pointerState.ty - pointerState.y) * ptrFollow;
+    const idleAgeMs = nowMs - (pointerState.lastMoveMs || 0);
+    const targetPtrStr = (pointerState.active && (pointerState.mode !== 'mouse' || idleAgeMs < 1400)) ? 1 : 0;
+    const ptrRate = targetPtrStr > pointerState.strength ? 10.0 : 2.6;
+    pointerState.strength += (targetPtrStr - pointerState.strength) * (1 - Math.exp(-ptrRate * clamp(dt, 0.004, 0.08)));
+
     const bounds = getChamberBounds();
     stepFluidPhysics(world, dt, {
       playing,
@@ -846,8 +954,9 @@
       scrollImpulse: pendingScrollImpulse
     });
     pendingScrollImpulse = 0;
-    pointerState.vx *= 0.8;
-    pointerState.vy *= 0.8;
+    const vDecay = Math.exp(-7.5 * clamp(dt, 0.004, 0.08));
+    pointerState.vx *= vDecay;
+    pointerState.vy *= vDecay;
 
     const theme = readThemeTarget();
     const cLerp = 1 - Math.exp(-3.6 * clamp(dt, 0.004, 0.08));
@@ -873,6 +982,16 @@
         speckUniformBuf[i * 3 + 1] = s.y;
         speckUniformBuf[i * 3 + 2] = s.r;
       }
+      waveUniformBuf.fill(0);
+      if (Array.isArray(world.waveFronts)) {
+        for (let w = 0; w < Math.min(MAX_WAVEFRONTS, world.waveFronts.length); w++) {
+          const wf = world.waveFronts[w];
+          waveUniformBuf[w * 4 + 0] = wf.r || 0;
+          waveUniformBuf[w * 4 + 1] = wf.amp || 0;
+          waveUniformBuf[w * 4 + 2] = wf.ox || 0;
+          waveUniformBuf[w * 4 + 3] = wf.oy || 0;
+        }
+      }
 
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -880,6 +999,7 @@
       gl.uniform2f(uniforms.uRes, canvas.width, canvas.height);
       gl.uniform1f(uniforms.uTime, timeSec);
       gl.uniform1f(uniforms.uBass, smoothLevels.bass);
+      gl.uniform1f(uniforms.uBassPhase, world.bassPhase || 0);
       gl.uniform1f(uniforms.uRms, smoothLevels.rms);
       gl.uniform1f(uniforms.uPeak, smoothLevels.peak);
       gl.uniform3f(uniforms.uPrimary, curPrimaryRgb[0] / 255, curPrimaryRgb[1] / 255, curPrimaryRgb[2] / 255);
@@ -891,6 +1011,9 @@
       gl.uniform1f(uniforms.uMag, world.magnetCharge);
       gl.uniform1f(uniforms.uWaveR, world.activeWaveRadius || 0);
       gl.uniform1f(uniforms.uWaveA, world.activeWaveAmp || 0);
+      gl.uniform2f(uniforms.uPointer, pointerState.x, pointerState.y);
+      gl.uniform1f(uniforms.uPointerStrength, pointerState.strength);
+      gl.uniform4fv(uniforms.uWaves, waveUniformBuf);
       gl.uniform4fv(uniforms.uBlobs, blobUniformBuf);
       gl.uniform3fv(uniforms.uSpecks, speckUniformBuf);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -1068,19 +1191,34 @@
     };
     doc.addEventListener('pointermove', (e) => {
       if (!cfg.enabled || !viewW || !viewH) return;
+      const nowMs = root.performance ? root.performance.now() : Date.now();
       const p = toUv(e.clientX, e.clientY);
+      const isMouse = e.pointerType === 'mouse' || (!e.pointerType && root.matchMedia && root.matchMedia('(pointer: fine)').matches);
       if (pointerState.active) {
-        pointerState.vx = clamp((p.x - pointerState.lastX) * 18, -2.5, 2.5);
-        pointerState.vy = clamp((p.y - pointerState.lastY) * 18, -2.5, 2.5);
+        pointerState.vx = clamp((p.x - pointerState.lastX) * 20, -2.8, 2.8);
+        pointerState.vy = clamp((p.y - pointerState.lastY) * 20, -2.8, 2.8);
+      } else {
+        pointerState.x = p.x;
+        pointerState.y = p.y;
       }
       pointerState.active = true;
-      pointerState.x = p.x;
-      pointerState.y = p.y;
+      pointerState.mode = isMouse ? 'mouse' : 'touch';
+      pointerState.tx = p.x;
+      pointerState.ty = p.y;
       pointerState.lastX = p.x;
       pointerState.lastY = p.y;
+      pointerState.lastMoveMs = nowMs;
     }, { passive: true });
-    doc.addEventListener('pointerup', () => { pointerState.active = false; }, { passive: true });
+    doc.addEventListener('pointerup', (e) => {
+      if (!e || e.pointerType !== 'mouse') pointerState.active = false;
+    }, { passive: true });
     doc.addEventListener('pointerleave', () => { pointerState.active = false; }, { passive: true });
+    doc.addEventListener('mouseout', (e) => {
+      if (!e.relatedTarget && !e.toElement) pointerState.active = false;
+    }, { passive: true });
+    if (root.addEventListener) {
+      root.addEventListener('blur', () => { pointerState.active = false; }, { passive: true });
+    }
 
     const scroller = doc.getElementById('main-scroll');
     if (scroller) {
