@@ -20,10 +20,12 @@
     maxParticipants: DEFAULT_MAX,
     selectedCapacity: DEFAULT_MAX,
     tab: 'host',
+    pendingJoinCode: '',
     error: ''
   };
 
   let activeSocket = null;
+  let initialized = false;
 
   function getPartyBaseUrl() {
     return String(root.SVARA_PARTY_URL || DEFAULT_PARTY_URL).replace(/\/+$/, '');
@@ -51,8 +53,23 @@
     return `${Math.max(0, Number(count) || 0)}/${clampCapacity(max)}`;
   }
 
+  function sanitizeCode(raw) {
+    return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  }
+
+  function parsePartyCodeFromLocation(loc = root.location) {
+    if (!loc) return '';
+    const hash = String(loc.hash || '');
+    const hMatch = hash.match(/party=([A-Za-z0-9]{4,8})/i);
+    if (hMatch) return sanitizeCode(hMatch[1]);
+    const search = String(loc.search || '');
+    const sMatch = search.match(/[?&]party=([A-Za-z0-9]{4,8})/i);
+    if (sMatch) return sanitizeCode(sMatch[1]);
+    return '';
+  }
+
   function getInviteUrl(code = partyState.code) {
-    const clean = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    const clean = sanitizeCode(code);
     if (!clean) return PUBLIC_WEB_URL;
     const loc = root.location;
     const isCapacitorOrLocal = !loc || loc.protocol === 'capacitor:' || loc.hostname === 'localhost' || loc.hostname === '127.0.0.1';
@@ -61,7 +78,7 @@
   }
 
   function renderBanner() {
-    if (!root.document) return;
+    if (!root.document || !root.document.body) return;
     let banner = root.document.getElementById('svara-party-banner');
     if (!partyState.active) {
       if (banner) banner.remove();
@@ -87,7 +104,7 @@
   }
 
   function renderModal() {
-    if (!root.document) return;
+    if (!root.document || !root.document.body) return;
     let backdrop = root.document.getElementById('svara-party-modal');
     if (!backdrop) {
       backdrop = root.document.createElement('div');
@@ -123,7 +140,7 @@
           </div>
         ` : `
           <div class="space-y-3">
-            <input id="party-join-code" type="text" maxlength="8" placeholder="Enter room code" class="w-full px-3 py-2 rounded-xl subtle-bg text-sm uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
+            <input id="party-join-code" type="text" maxlength="8" value="${partyState.pendingJoinCode || ''}" placeholder="Enter room code" class="w-full px-3 py-2 rounded-xl subtle-bg text-sm uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
             <button type="button" onclick="window.SvaraParty.joinRoomFromInput()" class="w-full py-2.5 rounded-xl accent-bg text-xs font-semibold">Join Party</button>
           </div>
         `}
@@ -132,7 +149,13 @@
     `;
   }
 
-  function openModal() {
+  function openModal(opts = {}) {
+    if (opts && opts.tab) {
+      partyState.tab = opts.tab === 'join' ? 'join' : 'host';
+    }
+    if (opts && opts.code) {
+      partyState.pendingJoinCode = sanitizeCode(opts.code);
+    }
     partyState.error = '';
     renderModal();
     const el = root.document && root.document.getElementById('svara-party-modal');
@@ -232,7 +255,7 @@
   }
 
   async function joinRoom(code, opts = {}) {
-    const clean = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    const clean = sanitizeCode(code);
     if (!clean) {
       partyState.error = 'Enter a valid room code';
       renderModal();
@@ -267,6 +290,7 @@
     partyState.code = clean;
     partyState.count = Math.min(max, current + (opts.isHostReconnect ? 0 : 1));
     partyState.maxParticipants = max;
+    partyState.pendingJoinCode = '';
     partyState.error = '';
     closeModal();
     renderBanner();
@@ -276,7 +300,7 @@
 
   function joinRoomFromInput() {
     const inp = root.document && root.document.getElementById('party-join-code');
-    return joinRoom(inp ? inp.value : '');
+    return joinRoom(inp ? inp.value : partyState.pendingJoinCode);
   }
 
   function copyInvite() {
@@ -302,6 +326,36 @@
     renderBanner();
   }
 
+  function bindTriggers() {
+    if (!root.document || typeof root.document.querySelectorAll !== 'function') return;
+    const triggers = root.document.querySelectorAll('#btn-open-party, [data-open-party]');
+    for (let i = 0; i < triggers.length; i++) {
+      const el = triggers[i];
+      if (!el || (el.dataset && el.dataset.partyBound === '1')) continue;
+      if (el.dataset) el.dataset.partyBound = '1';
+      el.addEventListener('click', (e) => {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        openModal();
+      });
+    }
+  }
+
+  function handleDeepLink() {
+    const deepCode = parsePartyCodeFromLocation();
+    if (deepCode) {
+      openModal({ tab: 'join', code: deepCode });
+    }
+  }
+
+  function init() {
+    bindTriggers();
+    handleDeepLink();
+    if (!initialized && typeof root.addEventListener === 'function') {
+      initialized = true;
+      root.addEventListener('hashchange', handleDeepLink);
+    }
+  }
+
   function getState() {
     const copy = Object.assign({}, partyState);
     delete copy.hostSecret;
@@ -314,7 +368,10 @@
     DEFAULT_PARTY_URL,
     clampCapacity,
     formatCapacityLabel,
+    parsePartyCodeFromLocation,
     getInviteUrl,
+    bindTriggers,
+    init,
     openModal,
     closeModal,
     setTab,
@@ -328,6 +385,13 @@
   };
 
   root.SvaraParty = SvaraParty;
+  if (root.document && typeof root.document.addEventListener === 'function') {
+    if (root.document.readyState === 'loading') {
+      root.document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  }
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = SvaraParty;
   }
