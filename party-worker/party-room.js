@@ -2,6 +2,20 @@ const DEFAULT_MAX_PARTICIPANTS = 15;
 const HARD_MAX_PARTICIPANTS = 15;
 const MIN_HOST_PARTICIPANTS = 10;
 
+const ALLOWED_ORIGINS = new Set([
+  'https://unblocked58.github.io',
+  'https://localhost',
+  'capacitor://localhost',
+  'http://localhost',
+  'http://127.0.0.1',
+  'http://localhost:3000',
+  'http://localhost:5173',
+  'http://localhost:8080',
+  'http://127.0.0.1:8080'
+]);
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
 function clampEnvMaxParticipants(env) {
   const raw = env && env.MAX_PARTICIPANTS !== undefined ? Number(env.MAX_PARTICIPANTS) : DEFAULT_MAX_PARTICIPANTS;
   if (!Number.isFinite(raw)) return DEFAULT_MAX_PARTICIPANTS;
@@ -27,15 +41,61 @@ function sanitizeRoomCode(raw) {
   return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 }
 
-function jsonResponse(data, status = 200) {
+function generateRoomCode(length = 6) {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (let i = 0; i < length; i++) {
+    out += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+  }
+  return out;
+}
+
+function generateSecret(byteLen = 24) {
+  const bytes = new Uint8Array(byteLen);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) {
+    out += bytes[i].toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
+function timingSafeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  if (ab.length !== bb.length || ab.length === 0) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.length; i++) {
+    diff |= ab[i] ^ bb[i];
+  }
+  return diff === 0;
+}
+
+function isOriginAllowed(origin) {
+  if (!origin) return true;
+  return ALLOWED_ORIGINS.has(origin);
+}
+
+function corsHeaders(origin) {
+  const headers = {
+    'Content-Type': 'application/json',
+    'Vary': 'Origin',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type'
+  };
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  return headers;
+}
+
+function jsonResponse(data, status = 200, origin = '') {
   return new Response(JSON.stringify(data), {
     status,
-    headers: {
-      'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type'
-    }
+    headers: corsHeaders(origin)
   });
 }
 
@@ -68,10 +128,10 @@ class PartyRoom {
 
   isReconnectingHost(clientId, hostSecret) {
     if (!this.roomConfig) return false;
-    if (hostSecret && this.roomConfig.hostSecret && hostSecret === this.roomConfig.hostSecret) {
+    if (hostSecret && this.roomConfig.hostSecret && timingSafeEqual(hostSecret, this.roomConfig.hostSecret)) {
       return true;
     }
-    if (clientId && this.roomConfig.hostClientId && clientId === this.roomConfig.hostClientId) {
+    if (clientId && this.roomConfig.hostClientId && timingSafeEqual(clientId, this.roomConfig.hostClientId)) {
       return true;
     }
     return false;
@@ -118,8 +178,12 @@ class PartyRoom {
   }
 
   async fetch(request) {
+    const origin = request.headers.get('Origin') || '';
+    if (!isOriginAllowed(origin)) {
+      return jsonResponse({ error: 'Origin not allowed' }, 403, origin);
+    }
     if (request.method === 'OPTIONS') {
-      return jsonResponse({ ok: true }, 204);
+      return jsonResponse({ ok: true }, 204, origin);
     }
     const url = new URL(request.url);
     const path = url.pathname;
@@ -128,10 +192,11 @@ class PartyRoom {
       let body = {};
       try { body = await request.json(); } catch (_) {}
       const maxParticipants = resolveRoomMaxParticipants(this.env, body.maxParticipants);
-      const hostSecret = String(body.hostSecret || cryptoRandomId()).slice(0, 64);
-      const hostClientId = String(body.clientId || '').slice(0, 64);
+      const hostSecret = generateSecret(24);
+      const hostClientId = String(body.clientId || generateSecret(8)).slice(0, 64);
+      const code = sanitizeRoomCode(body.code || '') || generateRoomCode(6);
       this.roomConfig = {
-        code: sanitizeRoomCode(body.code || ''),
+        code,
         hostSecret,
         hostClientId,
         maxParticipants,
@@ -144,7 +209,7 @@ class PartyRoom {
         hostSecret,
         maxParticipants,
         count: this.getActiveCount()
-      });
+      }, 201, origin);
     }
 
     if (request.method === 'GET' && path.endsWith('/info')) {
@@ -156,7 +221,7 @@ class PartyRoom {
         count,
         maxParticipants: max,
         full: count >= max
-      });
+      }, 200, origin);
     }
 
     const clientId = String(url.searchParams.get('clientId') || '').slice(0, 64);
@@ -165,26 +230,25 @@ class PartyRoom {
     if (request.headers.get('Upgrade') === 'websocket') {
       const gate = this.canAcceptParticipant({ clientId, hostSecret });
       if (!gate.allowed) {
-        return jsonResponse({ error: gate.error, count: gate.count, maxParticipants: gate.max }, 429);
+        return jsonResponse({ error: gate.error, count: gate.count, maxParticipants: gate.max }, 429, origin);
       }
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
       server.accept();
       this.attachSocket(server, {
-        clientId: clientId || cryptoRandomId(),
+        clientId: clientId || generateSecret(8),
         isHost: this.isReconnectingHost(clientId, hostSecret)
       });
       return new Response(null, { status: 101, webSocket: client });
     }
 
-    return jsonResponse({ error: 'Not found' }, 404);
+    return jsonResponse({ error: 'Not found' }, 404, origin);
   }
 
   attachSocket(ws, meta = {}) {
-    const clientId = String(meta.clientId || cryptoRandomId()).slice(0, 64);
+    const clientId = String(meta.clientId || generateSecret(8)).slice(0, 64);
     const isHost = Boolean(meta.isHost);
 
-    // Replace stale socket for same clientId so reconnects don't double-count
     for (const [oldWs, oldMeta] of this.sessions.entries()) {
       if (oldMeta && oldMeta.clientId === clientId && oldWs !== ws) {
         this.sessions.delete(oldWs);
@@ -223,8 +287,18 @@ class PartyRoom {
       } else if (msg.type === 'SYNC_PLAYBACK') {
         const entry = this.sessions.get(ws);
         if (!entry || !entry.isHost) return;
-        if (this.roomConfig) this.roomConfig.playback = msg.playback || null;
-        this.broadcast({ type: 'SYNC_PLAYBACK', playback: msg.playback || null }, ws);
+        const safePlayback = msg.playback && typeof msg.playback === 'object'
+          ? {
+              trackId: msg.playback.trackId || null,
+              title: msg.playback.title || '',
+              artist: msg.playback.artist || '',
+              positionSec: Number(msg.playback.positionSec) || 0,
+              isPlaying: Boolean(msg.playback.isPlaying),
+              updatedAt: Date.now()
+            }
+          : null;
+        if (this.roomConfig) this.roomConfig.playback = safePlayback;
+        this.broadcast({ type: 'SYNC_PLAYBACK', playback: safePlayback }, ws);
       }
     };
 
@@ -251,19 +325,34 @@ class PartyRoom {
   }
 }
 
-function cryptoRandomId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `id-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 const worker = {
   async fetch(request, env) {
-    if (request.method === 'OPTIONS') return jsonResponse({ ok: true }, 204);
+    const origin = request.headers.get('Origin') || '';
+    if (!isOriginAllowed(origin)) {
+      return jsonResponse({ error: 'Origin not allowed' }, 403, origin);
+    }
+    if (request.method === 'OPTIONS') {
+      return jsonResponse({ ok: true }, 204, origin);
+    }
     const url = new URL(request.url);
-    const match = url.pathname.match(/^\/party\/([A-Za-z0-9]{4,8})\/(create|info|ws)$/);
-    if (!match) return jsonResponse({ error: 'Not found' }, 404);
+    if (request.method === 'GET' && url.pathname === '/api/party/health') {
+      return jsonResponse({ ok: true }, 200, origin);
+    }
+    if (request.method === 'POST' && url.pathname === '/api/party/create') {
+      let body = {};
+      try { body = await request.json(); } catch (_) {}
+      const code = sanitizeRoomCode(body.code || '') || generateRoomCode(6);
+      const id = env.PARTY_ROOMS.idFromName(code);
+      const stub = env.PARTY_ROOMS.get(id);
+      const forwardReq = new Request(new URL(`/api/party/${code}/create`, url.origin), {
+        method: 'POST',
+        headers: request.headers,
+        body: JSON.stringify(Object.assign({}, body, { code }))
+      });
+      return stub.fetch(forwardReq);
+    }
+    const match = url.pathname.match(/^\/(?:api\/)?party\/([A-Za-z0-9]{4,8})\/(create|info|ws)$/);
+    if (!match) return jsonResponse({ error: 'Not found' }, 404, origin);
     const code = sanitizeRoomCode(match[1]);
     const id = env.PARTY_ROOMS.idFromName(code);
     const stub = env.PARTY_ROOMS.get(id);
@@ -272,12 +361,16 @@ const worker = {
 };
 
 export {
+  ALLOWED_ORIGINS,
   DEFAULT_MAX_PARTICIPANTS,
   HARD_MAX_PARTICIPANTS,
   MIN_HOST_PARTICIPANTS,
   clampEnvMaxParticipants,
   resolveRoomMaxParticipants,
   roomFullMessage,
+  isOriginAllowed,
+  timingSafeEqual,
+  generateRoomCode,
   PartyRoom
 };
 export default worker;

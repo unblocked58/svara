@@ -12,6 +12,10 @@ secrets*.json
 .DS_Store
 Thumbs.db
 *.log
+*.apk
+*.bak
+*.tmp
+.wrangler/
 node_modules/
 .vscode/
 .idea/

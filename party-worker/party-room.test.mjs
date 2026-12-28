@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import worker, {
   DEFAULT_MAX_PARTICIPANTS,
   HARD_MAX_PARTICIPANTS,
   clampEnvMaxParticipants,
   resolveRoomMaxParticipants,
   roomFullMessage,
+  isOriginAllowed,
+  timingSafeEqual,
+  generateRoomCode,
   PartyRoom
 } from './party-room.js';
 
@@ -51,14 +54,41 @@ test('PartyRoom capacity defaults to 15 and clamps env override strictly to 1..1
   assert.equal(resolveRoomMaxParticipants({}, 5), 10);
 });
 
+test('Origin allowlist, timingSafeEqual, and crypto room code generation', async () => {
+  assert.equal(isOriginAllowed('https://unblocked58.github.io'), true);
+  assert.equal(isOriginAllowed('https://localhost'), true);
+  assert.equal(isOriginAllowed('capacitor://localhost'), true);
+  assert.equal(isOriginAllowed('https://unblocked58.github.io.evil.com'), false);
+  assert.equal(isOriginAllowed('https://evil.example'), false);
+
+  assert.equal(timingSafeEqual('abc123', 'abc123'), true);
+  assert.equal(timingSafeEqual('abc123', 'abc124'), false);
+  assert.equal(timingSafeEqual('abc123', 'abc1234'), false);
+  assert.equal(timingSafeEqual('', ''), false);
+
+  const code = generateRoomCode(6);
+  assert.match(code, /^[A-Z0-9]{6}$/);
+
+  const healthRes = await worker.fetch(new Request('https://party.local/api/party/health'), {});
+  assert.equal(healthRes.status, 200);
+  assert.deepEqual(await healthRes.json(), { ok: true });
+
+  const evilRes = await worker.fetch(new Request('https://party.local/api/party/health', {
+    headers: { Origin: 'https://unblocked58.github.io.evil.com' }
+  }), {});
+  assert.equal(evilRes.status, 403);
+});
+
 test('PartyRoom rejects joins above capacity with sanitized message and allows reconnecting host', async () => {
   const room = new PartyRoom({}, { MAX_PARTICIPANTS: '15' });
-  await room.fetch(new Request('https://party.local/party/ABCD12/create', {
+  const createRes = await room.fetch(new Request('https://party.local/api/party/ABCD12/create', {
     method: 'POST',
-    body: JSON.stringify({ code: 'ABCD12', maxParticipants: 10, clientId: 'host-1', hostSecret: 'sec-1' })
+    body: JSON.stringify({ code: 'ABCD12', maxParticipants: 10, clientId: 'host-1' })
   }));
-
-  assert.equal(room.getMaxParticipants(), 10);
+  assert.equal(createRes.status, 201);
+  const created = await createRes.json();
+  assert.equal(created.maxParticipants, 10);
+  assert.ok(created.hostSecret && created.hostSecret.length >= 16);
 
   const hostWs = createMockSocket();
   room.attachSocket(hostWs, { clientId: 'host-1', isHost: true });
@@ -68,8 +98,7 @@ test('PartyRoom rejects joins above capacity with sanitized message and allows r
   }
   assert.equal(room.getActiveCount(), 10);
 
-  // New guest should be rejected with HTTP 429 on upgrade and WS ERROR on JOIN
-  const rejRes = await room.fetch(new Request('https://party.local/party/ABCD12/ws?clientId=guest-10', {
+  const rejRes = await room.fetch(new Request('https://party.local/api/party/ABCD12/ws?clientId=guest-10', {
     headers: { Upgrade: 'websocket' }
   }));
   assert.equal(rejRes.status, 429);
@@ -77,9 +106,7 @@ test('PartyRoom rejects joins above capacity with sanitized message and allows r
   assert.equal(rejBody.error, roomFullMessage(10));
   assert.equal(rejBody.error, 'Room is full (max 10 listeners)');
 
-  const lateWs = createMockSocket();
-  lateWs.emitMessage({ type: 'JOIN', clientId: 'guest-10' });
-  const gateHostSecret = room.canAcceptParticipant({ clientId: 'host-new-tab', hostSecret: 'sec-1' });
+  const gateHostSecret = room.canAcceptParticipant({ clientId: 'host-new-tab', hostSecret: created.hostSecret });
   assert.equal(gateHostSecret.allowed, true);
   const gateSameHostId = room.canAcceptParticipant({ clientId: 'host-1' });
   assert.equal(gateSameHostId.allowed, true);

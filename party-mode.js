@@ -3,17 +3,43 @@
 
   const DEFAULT_MAX = 15;
   const CAPACITY_OPTIONS = [10, 12, 15];
+  const DEFAULT_PARTY_URL = 'https://svara-party-worker.grandhi-12103606.workers.dev';
+  const PUBLIC_WEB_URL = 'https://unblocked58.github.io/svara/';
+
+  if (!root.SVARA_PARTY_URL) {
+    root.SVARA_PARTY_URL = DEFAULT_PARTY_URL;
+  }
 
   const partyState = {
     active: false,
     isHost: false,
     code: '',
+    hostSecret: '',
+    clientId: '',
     count: 0,
     maxParticipants: DEFAULT_MAX,
     selectedCapacity: DEFAULT_MAX,
     tab: 'host',
     error: ''
   };
+
+  let activeSocket = null;
+
+  function getPartyBaseUrl() {
+    return String(root.SVARA_PARTY_URL || DEFAULT_PARTY_URL).replace(/\/+$/, '');
+  }
+
+  function getClientId() {
+    if (partyState.clientId) return partyState.clientId;
+    const bytes = new Uint8Array(8);
+    if (root.crypto && typeof root.crypto.getRandomValues === 'function') {
+      root.crypto.getRandomValues(bytes);
+      partyState.clientId = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    } else {
+      partyState.clientId = `c-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+    return partyState.clientId;
+  }
 
   function clampCapacity(val) {
     const n = Number(val);
@@ -23,6 +49,15 @@
 
   function formatCapacityLabel(count = partyState.count, max = partyState.maxParticipants) {
     return `${Math.max(0, Number(count) || 0)}/${clampCapacity(max)}`;
+  }
+
+  function getInviteUrl(code = partyState.code) {
+    const clean = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    if (!clean) return PUBLIC_WEB_URL;
+    const loc = root.location;
+    const isCapacitorOrLocal = !loc || loc.protocol === 'capacitor:' || loc.hostname === 'localhost' || loc.hostname === '127.0.0.1';
+    const base = isCapacitorOrLocal ? PUBLIC_WEB_URL : `${loc.origin}${loc.pathname}`;
+    return `${base}#party=${clean}`;
   }
 
   function renderBanner() {
@@ -44,7 +79,10 @@
         <span class="font-semibold text-[var(--accent)]">Party ${partyState.code}</span>
         <span class="text-mut tabular-nums" data-party-capacity>${formatCapacityLabel()} listeners</span>
       </div>
-      <button type="button" onclick="window.SvaraParty.leaveRoom()" class="px-2.5 py-1 rounded-lg subtle-bg text-xs font-medium text-sec hover:text-[var(--warm)]">Leave</button>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="window.SvaraParty.copyInvite()" class="px-2.5 py-1 rounded-lg subtle-bg text-xs font-medium text-sec hover:text-[var(--text-primary)]">Invite</button>
+        <button type="button" onclick="window.SvaraParty.leaveRoom()" class="px-2.5 py-1 rounded-lg subtle-bg text-xs font-medium text-sec hover:text-[var(--warm)]">Leave</button>
+      </div>
     `;
   }
 
@@ -117,25 +155,105 @@
     renderModal();
   }
 
-  function createRoom() {
+  function connectSocket(code, isHost) {
+    if (typeof root.WebSocket !== 'function') return;
+    if (activeSocket) {
+      try { activeSocket.close(1000, 'Switching room'); } catch (_) {}
+      activeSocket = null;
+    }
+    const base = getPartyBaseUrl().replace(/^http/, 'ws');
+    const qs = new URLSearchParams({ clientId: getClientId() });
+    if (isHost && partyState.hostSecret) qs.set('hostSecret', partyState.hostSecret);
+    try {
+      const ws = new root.WebSocket(`${base}/api/party/${code}/ws?${qs.toString()}`);
+      activeSocket = ws;
+      ws.addEventListener('message', (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'ROOM_STATE' || msg.type === 'PARTICIPANTS') {
+            partyState.count = Number(msg.count) || partyState.count;
+            if (msg.maxParticipants) partyState.maxParticipants = clampCapacity(msg.maxParticipants);
+            renderBanner();
+          } else if (msg.type === 'ERROR') {
+            partyState.error = msg.message || 'Could not join room';
+            if (msg.code === 'ROOM_FULL') {
+              partyState.active = false;
+              renderBanner();
+              openModal();
+            }
+          }
+        } catch (_) {}
+      });
+      ws.addEventListener('close', () => {
+        if (activeSocket === ws) activeSocket = null;
+      });
+    } catch (_) {}
+  }
+
+  async function createRoom() {
+    const clientId = getClientId();
+    const maxParticipants = partyState.selectedCapacity;
+    if (typeof root.fetch === 'function') {
+      try {
+        const res = await root.fetch(`${getPartyBaseUrl()}/api/party/create`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ maxParticipants, clientId })
+        });
+        const data = await res.json();
+        if (!res.ok || !data || !data.code) {
+          partyState.error = (data && data.error) || 'Could not start Party room';
+          renderModal();
+          return null;
+        }
+        partyState.active = true;
+        partyState.isHost = true;
+        partyState.code = data.code;
+        partyState.hostSecret = data.hostSecret || '';
+        partyState.count = Math.max(1, Number(data.count) || 1);
+        partyState.maxParticipants = clampCapacity(data.maxParticipants || maxParticipants);
+        partyState.error = '';
+        closeModal();
+        renderBanner();
+        connectSocket(data.code, true);
+        return { code: data.code, maxParticipants: partyState.maxParticipants };
+      } catch (_) {}
+    }
     const code = Math.random().toString(36).slice(2, 8).toUpperCase();
     partyState.active = true;
     partyState.isHost = true;
     partyState.code = code;
     partyState.count = 1;
-    partyState.maxParticipants = partyState.selectedCapacity;
+    partyState.maxParticipants = maxParticipants;
     partyState.error = '';
     closeModal();
     renderBanner();
-    return { code, maxParticipants: partyState.maxParticipants };
+    return { code, maxParticipants };
   }
 
-  function joinRoom(code, opts = {}) {
+  async function joinRoom(code, opts = {}) {
     const clean = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
     if (!clean) {
       partyState.error = 'Enter a valid room code';
       renderModal();
       return false;
+    }
+    if (typeof root.fetch === 'function' && !opts.skipNetwork) {
+      try {
+        const infoRes = await root.fetch(`${getPartyBaseUrl()}/api/party/${clean}/info`);
+        if (infoRes.ok) {
+          const info = await infoRes.json();
+          if (info && info.full && !opts.isHostReconnect) {
+            const max = clampCapacity(info.maxParticipants || DEFAULT_MAX);
+            partyState.error = `Room is full (max ${max} listeners)`;
+            renderModal();
+            return false;
+          }
+          if (info && info.maxParticipants) {
+            opts = Object.assign({}, opts, { maxParticipants: info.maxParticipants, count: info.count });
+          }
+        }
+      } catch (_) {}
     }
     const max = clampCapacity(opts.maxParticipants || DEFAULT_MAX);
     const current = Number(opts.count) || 1;
@@ -152,6 +270,7 @@
     partyState.error = '';
     closeModal();
     renderBanner();
+    connectSocket(clean, partyState.isHost);
     return true;
   }
 
@@ -160,24 +279,42 @@
     return joinRoom(inp ? inp.value : '');
   }
 
+  function copyInvite() {
+    const url = getInviteUrl();
+    if (root.navigator && root.navigator.clipboard && typeof root.navigator.clipboard.writeText === 'function') {
+      root.navigator.clipboard.writeText(url).catch(() => {});
+    }
+    if (typeof root.showToast === 'function') root.showToast(`Party link copied: ${partyState.code}`);
+    return url;
+  }
+
   function leaveRoom() {
+    if (activeSocket) {
+      try { activeSocket.close(1000, 'Left party'); } catch (_) {}
+      activeSocket = null;
+    }
     partyState.active = false;
     partyState.isHost = false;
     partyState.code = '';
+    partyState.hostSecret = '';
     partyState.count = 0;
     partyState.error = '';
     renderBanner();
   }
 
   function getState() {
-    return Object.assign({}, partyState);
+    const copy = Object.assign({}, partyState);
+    delete copy.hostSecret;
+    return copy;
   }
 
   const SvaraParty = {
     DEFAULT_MAX,
     CAPACITY_OPTIONS,
+    DEFAULT_PARTY_URL,
     clampCapacity,
     formatCapacityLabel,
+    getInviteUrl,
     openModal,
     closeModal,
     setTab,
@@ -185,6 +322,7 @@
     createRoom,
     joinRoom,
     joinRoomFromInput,
+    copyInvite,
     leaveRoom,
     getState
   };
