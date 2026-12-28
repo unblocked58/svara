@@ -229,7 +229,7 @@ class PartyRoom {
         hostSecret,
         hostClientId,
         maxParticipants,
-        allowGuestControl: Boolean(body.allowGuestControl),
+        allowGuestControl: body.allowGuestControl !== undefined ? Boolean(body.allowGuestControl) : true,
         createdAt: Date.now(),
         playback: body.playback || null
       };

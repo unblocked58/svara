@@ -19,7 +19,7 @@
     count: 0,
     maxParticipants: DEFAULT_MAX,
     selectedCapacity: DEFAULT_MAX,
-    allowGuestControl: false,
+    allowGuestControl: true,
     tab: 'host',
     pendingJoinCode: '',
     lastPlayback: null,
@@ -398,10 +398,12 @@
       const a = getAudioEl();
       if (a && a.paused && !a.getAttribute('src')) {
         a.muted = true;
+        a.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
         const p = a.play();
         if (p && typeof p.then === 'function') {
-          p.then(() => { a.pause(); a.muted = false; }).catch(() => { a.muted = false; });
+          p.then(() => { a.pause(); a.removeAttribute('src'); a.muted = false; }).catch(() => { a.removeAttribute('src'); a.muted = false; });
         } else {
+          a.removeAttribute('src');
           a.muted = false;
         }
       }
@@ -472,7 +474,7 @@
       const modal = root.document && root.document.getElementById('svara-party-modal');
       if (modal && modal.classList.contains('is-open')) renderModal();
     } finally {
-      setTimeout(() => { suppressSyncBroadcast = false; }, 180);
+      setTimeout(() => { suppressSyncBroadcast = false; }, 600);
     }
   }
 
