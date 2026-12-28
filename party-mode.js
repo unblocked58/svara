@@ -695,17 +695,20 @@
       try {
         const infoRes = await root.fetch(`${getPartyBaseUrl()}/api/party/${clean}/info`);
         if (!infoRes.ok) {
+          openModal({ tab: 'join', code: clean });
           partyState.error = 'Could not verify room — try again';
           renderModal();
           return false;
         }
         const info = await infoRes.json();
         if (!info || !info.exists) {
+          openModal({ tab: 'join', code: clean });
           partyState.error = `Room "${clean}" not found — check the code`;
           renderModal();
           return false;
         }
         if (info.full && !opts.isHostReconnect) {
+          openModal({ tab: 'join', code: clean });
           const max = clampCapacity(info.maxParticipants || DEFAULT_MAX);
           partyState.error = `Room is full (max ${max} listeners)`;
           renderModal();
@@ -715,6 +718,7 @@
           opts = Object.assign({}, opts, { maxParticipants: info.maxParticipants, count: info.count });
         }
       } catch (_) {
+        openModal({ tab: 'join', code: clean });
         partyState.error = 'Network error — could not reach Party server';
         renderModal();
         return false;
