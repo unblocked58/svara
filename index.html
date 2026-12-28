@@ -64,7 +64,9 @@
   <link rel="stylesheet" href="./styles.css?v=20261226i" />
   <link rel="stylesheet" href="./customize.css?v=20261225f" />
   <link rel="stylesheet" href="./pro-features.css?v=20261225f" />
-  <link rel="stylesheet" href="./ferrofluid.css?v=20261226i" />
+  <link rel="stylesheet" href="./ferrofluid.css?v=20261227a" />
+  <script src="./elastic-search.js?v=20261228a"></script>
+  <script src="./smart-search.js?v=20261228a"></script>
   <script src="./community-albums.js?v=20261226j"></script>
   <script src="./albums.js?v=20261226i"></script>
   <script src="./customize.js?v=20261226i"></script>
@@ -170,7 +172,7 @@
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
 
       <!-- Top Header -->
-      <header id="app-header" class="border-b border-soft surface px-3 sm:px-4 md:px-6 py-2 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 gap-y-2 sm:gap-3 shrink-0 z-30">
+      <header id="app-header" class="relative border-b border-soft surface px-3 sm:px-4 md:px-6 py-2 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 gap-y-2 sm:gap-3 shrink-0 z-40">
         <!-- Mobile Brand (opens Left Sidebar Drawer) -->
         <button id="btn-open-sidebar" type="button" onclick="toggleLeftSidebar()" aria-label="Open Svara menu" class="flex md:hidden items-center gap-2 shrink-0 order-1 rounded-xl pr-1.5 py-0.5 hover:bg-[var(--bg-hover)] active:scale-95 transition-all">
           <div class="svara-brand-icon w-8 h-8 rounded-lg accent-bg flex items-center justify-center shadow-sm">
@@ -910,6 +912,7 @@
       searchFromCache: false,
       searchSort: 'best', // 'best' | 'short' | 'long' | 'title'
       searchLangFilter: 'all',
+      searchSourceFilter: 'all', // 'all' | 'youtube' | 'jiosaavn' | 'audius'
       recentSearches: loadStorage('svara_recent_searches', []),
       languageTracks: {},
       languageMeta: {},
@@ -2174,6 +2177,9 @@
 
     function dedupeTracks(tracks) {
       if (!Array.isArray(tracks)) return [];
+      if (window.SvaraSmartSearch && typeof window.SvaraSmartSearch.dedupeTracks === 'function') {
+        return window.SvaraSmartSearch.dedupeTracks(tracks);
+      }
       const result = [];
       const seenIds = new Set();
       const byTitle = new Map();
@@ -2286,6 +2292,10 @@
     }
 
     function cleanMusicQuery(raw = '') {
+      if (window.SvaraSmartSearch && typeof window.SvaraSmartSearch.parseQueryIntent === 'function') {
+        const cleaned = window.SvaraSmartSearch.parseQueryIntent(decodeHtmlEntities(raw)).cleanedQuery;
+        if (cleaned) return cleaned;
+      }
       return decodeHtmlEntities(raw)
         .replace(/\|.*$/, '')
         .replace(/[\(\[][^\)\]]*(official|video|audio|lyric|lyrical|full\s*song|4k|hd|mv|teaser|trailer|status|feat\.?|ft\.?)[^\)\]]*[\)\]]/gi, '')
@@ -2431,7 +2441,8 @@
           previewUrl: `https://www.youtube.com/watch?v=${directId}`,
           isYouTube: true,
           isFullTrack: true,
-          isAmbient: false
+          isAmbient: false,
+          source: 'YouTube'
         }];
       }
 
@@ -2786,6 +2797,12 @@
 
     function rankSearchResults(tracks, query) {
       const unique = dedupeTracks(tracks);
+      if (window.SvaraSmartSearch && typeof window.SvaraSmartSearch.rankResults === 'function') {
+        const recent = Array.isArray(state && state.recentTracks) ? state.recentTracks : [];
+        const recentArtists = recent.map(t => t && t.artist).filter(Boolean).slice(0, 12);
+        const recentLanguages = recent.map(t => t && t.language).filter(Boolean).slice(0, 8);
+        return window.SvaraSmartSearch.rankResults(query, unique, { recentArtists, recentLanguages });
+      }
       const qRawNorm = stripDiacritics(normalizeBaseTitle(query));
       const qNorm = phoneticNormalize(query);
       const qCompact = qNorm.replace(/\s+/g, '');
@@ -2882,8 +2899,8 @@
         score += getTasteBoost(t);
 
         // Prefer full direct playable audio over YouTube when relevance & originality are close
-        if (!t.isYouTube && t.previewUrl) score += 16;
-        if (t.source === 'JioSaavn') score += 8;
+        if (!t.isYouTube && t.previewUrl) score += state.includeYouTube ? 6 : 16;
+        if (t.source === 'JioSaavn') score += state.includeYouTube ? 4 : 8;
         return score;
       };
 
@@ -3226,6 +3243,10 @@
     window.setCatalogMode = function(mode) {
       if (state.catalogMode === mode) return;
       state.catalogMode = mode;
+      state.searchSourceFilter = 'all';
+      if (mode === 'youtube' && window.SvaraPro && typeof window.SvaraPro.getProPrefs === 'function' && window.SvaraPro.getProPrefs().searchSubFilter === 'full') {
+        window.SvaraPro.setProPref('searchSubFilter', 'all');
+      }
       if (state.view === 'search' && state.searchQuery) {
         runSearch(state.searchQuery, { immediate: true, force: true });
       } else if (state.activeQuickPick) {
@@ -3429,7 +3450,8 @@
     const SEARCH_CACHE_TTL_MS = 2 * 60 * 1000;
 
     function getSearchCacheKey(mode, q) {
-      return `${mode}:${stripDiacritics(normalizeSearchInput(q)).toLowerCase()}`;
+      const ytFlag = mode === 'all' ? (state.includeYouTube ? 'yt1:' : 'yt0:') : '';
+      return `${mode}:${ytFlag}${stripDiacritics(normalizeSearchInput(q)).toLowerCase()}`;
     }
 
     function setSearchCache(key, entry) {
@@ -3537,11 +3559,34 @@
         }
       }
 
-      // 3. Instant local track matches (phonetic + typo-tolerant)
+      // 3. Instant local track matches via SvaraElastic (0ms inverted index + edge n-gram)
       if (qPhon.length >= 2) {
-        const localHits = getLocalTrackIndex()
-          .filter(t => (state.catalogMode !== 'youtube' || t.isYouTube) && textMatchesQueryFuzzy(`${t.title || ''} ${t.artist || ''} ${t.album || ''}`, q))
-          .slice(0, 3);
+        let localHits = [];
+        if (window.SvaraElastic && typeof window.SvaraElastic.createIndex === 'function') {
+          const allLocal = getLocalTrackIndex();
+          const sig = `${allLocal.length}:${(state.likedTracks || []).length}:${(state.recentTracks || []).length}`;
+          if (!window._svaraElasticIndex || window._svaraElasticSig !== sig) {
+            window._svaraElasticIndex = window.SvaraElastic.createIndex();
+            window._svaraElasticIndex.addDocuments(allLocal);
+            window._svaraElasticSig = sig;
+          }
+          localHits = window._svaraElasticIndex
+            .search(q, { limit: 6, fuzzy: true })
+            .map(r => r.doc)
+            .filter(t => t && (state.catalogMode !== 'youtube' || t.isYouTube))
+            .slice(0, 3);
+          if (localHits.length < 3) {
+            const extra = window._svaraElasticIndex
+              .suggest(q, 6)
+              .map(r => r.doc)
+              .filter(t => t && (state.catalogMode !== 'youtube' || t.isYouTube) && !localHits.includes(t));
+            localHits = localHits.concat(extra).slice(0, 3);
+          }
+        } else {
+          localHits = getLocalTrackIndex()
+            .filter(t => (state.catalogMode !== 'youtube' || t.isYouTube) && textMatchesQueryFuzzy(`${t.title || ''} ${t.artist || ''} ${t.album || ''}`, q))
+            .slice(0, 3);
+        }
         localHits.forEach(t => {
           const tk = `${phoneticCompact(t.title)}:${phoneticCompact(String(t.artist || '').split(/,|&/)[0])}`;
           seenTrackKeys.add(tk);
@@ -3705,8 +3750,20 @@
       renderCurrentView();
     };
 
+    window.setSearchSourceFilter = function(src) {
+      state.searchSourceFilter = src || 'all';
+      renderCurrentView();
+    };
+
     function getFilteredSortedSearchResults() {
       let list = Array.isArray(state.searchResults) ? [...state.searchResults] : [];
+      if (state.searchSourceFilter === 'youtube') {
+        list = list.filter(t => Boolean(t.isYouTube || t.source === 'YouTube'));
+      } else if (state.searchSourceFilter === 'jiosaavn') {
+        list = list.filter(t => t.source === 'JioSaavn');
+      } else if (state.searchSourceFilter === 'audius') {
+        list = list.filter(t => t.source === 'Audius');
+      }
       if (state.searchLangFilter && state.searchLangFilter !== 'all') {
         list = list.filter(t => String(t.language || '').toLowerCase() === state.searchLangFilter.toLowerCase());
       }
@@ -3767,6 +3824,7 @@
       updateNavActive();
       state.apiError = null;
       state.searchLangFilter = 'all';
+      if (!options.keepSourceFilter) state.searchSourceFilter = 'all';
 
       const cached = searchCache.get(cacheKey);
       if (!options.force && cached && (Date.now() - cached.at < SEARCH_CACHE_TTL_MS)) {
@@ -3795,16 +3853,18 @@
       renderCurrentView();
 
       try {
-        // Progressive streaming search in 'all' mode: paint JioSaavn immediately, then merge Audius silently (YouTube only runs when explicitly selected).
+        // Progressive streaming search in 'all' mode: paint JioSaavn immediately, then merge Audius & YouTube (when enabled) in parallel.
         if (state.catalogMode === 'all' && !extractYouTubeId(q)) {
           let saavnData = { tracks: [], hasMore: false, page: 1, total: 0 };
           let audTracks = [];
+          let ytTracks = [];
           let saavnErr = null;
+          let ytErr = null;
           let paintedFirst = false;
 
           const mergeAndRender = (isFinal) => {
             if (searchAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
-            const merged = rankSearchResults([...saavnData.tracks, ...audTracks], q);
+            const merged = rankSearchResults([...saavnData.tracks, ...audTracks, ...ytTracks], q);
             if (merged.length > 0 || isFinal) {
               state.searchResults = merged;
               state.searchPage = saavnData.page || 1;
@@ -3831,19 +3891,20 @@
             })
             .catch(() => {});
 
-          await Promise.allSettled([saavnPromise, audPromise]);
+          const ytPromise = state.includeYouTube
+            ? fetchTracksFromYouTube(q, 'Search', myCtrl.signal)
+                .then(list => {
+                  ytTracks = Array.isArray(list) ? list : [];
+                  if (ytTracks.length > 0) mergeAndRender(false);
+                })
+                .catch(err => { ytErr = err; })
+            : Promise.resolve();
+
+          await Promise.allSettled([saavnPromise, audPromise, ytPromise]);
           if (searchAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
 
-          let ytFallbackTracks = [];
-          if ((saavnErr || saavnData.tracks.length === 0) && state.includeYouTube) {
-            try {
-              ytFallbackTracks = await fetchTracksFromYouTube(q, 'Search', myCtrl.signal);
-            } catch (_) {}
-            if (searchAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
-          }
-
-          const finalTracks = rankSearchResults([...saavnData.tracks, ...audTracks, ...ytFallbackTracks], q);
-          if (finalTracks.length === 0 && saavnErr) throw saavnErr;
+          const finalTracks = rankSearchResults([...saavnData.tracks, ...audTracks, ...ytTracks], q);
+          if (finalTracks.length === 0 && (saavnErr || ytErr)) throw (saavnErr || ytErr);
           state.searchResults = finalTracks;
           state.searchPage = saavnData.page || 1;
           state.searchHasMore = !!saavnData.hasMore;
@@ -4140,6 +4201,14 @@
 
       const cleanTracks = dedupeTracks(tracks);
       if (cleanTracks.length === 0) {
+        if (listName.startsWith('searchResults') && state.searchQuery) {
+          const msg = state.catalogMode === 'youtube'
+            ? `No YouTube matches found for "${escapeHtml(state.searchQuery)}".`
+            : (state.includeYouTube
+              ? `No matching songs found across JioSaavn, Audius & YouTube for "${escapeHtml(state.searchQuery)}".`
+              : `No matching songs found for "${escapeHtml(state.searchQuery)}". Try another spelling, YouTube, or Smart AI.`);
+          return `<div class="p-8 text-center rounded-2xl subtle-bg text-sm text-sec">${msg}</div>`;
+        }
         return `<div class="p-8 text-center rounded-2xl subtle-bg text-sm text-sec">No tracks found here yet. Try searching any artist, song, or language above.</div>`;
       }
 
@@ -4166,7 +4235,7 @@
                   <div class="text-xs text-sec truncate">${renderClickableSubtitle(t)}</div>
                 </div>
                 ${t.isYouTube ? `<button onclick="findPlayableAudioByRendered('${listName}', ${idx})" title="Find direct playable audio" class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full accent-soft-bg font-medium shrink-0 hover:opacity-80">Find Audio</button>` : ''}
-                <span class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full shrink-0 font-medium ${t.source === 'JioSaavn' ? 'accent-soft-bg' : 'border border-soft text-mut'}">${escapeHtml(t.source === 'JioSaavn' ? 'Full' : (t.source === 'Audius' ? 'Indie' : (t.source === 'Radio' ? 'Live' : 'YT')))}</span>
+                <span class="${t.isYouTube ? 'inline-block' : 'hidden sm:inline-block'} text-[10px] px-2 py-0.5 rounded-full shrink-0 font-medium ${t.source === 'JioSaavn' || t.isYouTube ? 'accent-soft-bg' : 'border border-soft text-mut'}">${escapeHtml(t.isYouTube ? 'YouTube' : (t.source === 'JioSaavn' ? 'Full' : (t.source === 'Audius' ? 'Indie' : (t.source === 'Radio' ? 'Live' : 'Audio'))))}</span>
                 <span class="hidden md:inline-block text-[11px] px-2 py-0.5 rounded-full subtle-bg text-sec shrink-0">${escapeHtml(t.language || 'Music')}</span>
                 <span class="text-xs text-mut tabular-nums w-10 text-right shrink-0">${t.durationSec ? formatTime(t.durationSec) : (t.source === 'Radio' ? 'LIVE' : '—')}</span>
                 <button onclick="playNextByRendered('${listName}', ${idx})" title="Play next" class="hidden sm:inline-flex p-1.5 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--accent)] transition-all">
@@ -4276,7 +4345,67 @@
     }
 
     function renderSearchFilterPills() {
-      return '';
+      if (state.view !== 'search' || !state.searchQuery) return '';
+      if (state.catalogMode === 'youtube') {
+        return `
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+            <span class="shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold accent-soft-bg border border-[var(--accent)]">YouTube only</span>
+            <button type="button" onclick="setCatalogMode('all')" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-medium subtle-bg border border-soft text-sec hover:bg-[var(--bg-hover)] transition-colors">Back to All Sources</button>
+          </div>
+        `;
+      }
+      const all = Array.isArray(state.searchResults) ? state.searchResults : [];
+      const ytCount = all.filter(t => t.isYouTube || t.source === 'YouTube').length;
+      const saavnCount = all.filter(t => t.source === 'JioSaavn').length;
+      const audCount = all.filter(t => t.source === 'Audius').length;
+      if (!state.includeYouTube && ytCount === 0) return '';
+      const active = state.searchSourceFilter || 'all';
+      const pill = (id, label, count) => `
+        <button type="button" onclick="setSearchSourceFilter('${id}')" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${active === id ? 'accent-soft-bg border-[var(--accent)]' : 'subtle-bg border-soft text-sec hover:bg-[var(--bg-hover)]'}">${label}${typeof count === 'number' ? ` (${count})` : ''}</button>
+      `;
+      return `
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+          ${pill('all', 'All', all.length)}
+          ${saavnCount ? pill('jiosaavn', 'Full Songs', saavnCount) : ''}
+          ${(state.includeYouTube || ytCount) ? pill('youtube', 'YouTube', ytCount) : ''}
+          ${audCount ? pill('audius', 'Indie', audCount) : ''}
+        </div>
+      `;
+    }
+
+    function renderSearchResultsSections(visibleResults) {
+      if (state.isLoading || state.catalogMode !== 'all' || (state.searchSourceFilter && state.searchSourceFilter !== 'all') || !state.includeYouTube) {
+        return renderTrackRows(visibleResults, 'searchResults');
+      }
+      const ytHits = visibleResults.filter(t => t.isYouTube || t.source === 'YouTube');
+      const nonYt = visibleResults.filter(t => !t.isYouTube && t.source !== 'YouTube');
+      if (!ytHits.length) return renderTrackRows(visibleResults, 'searchResults');
+      if (!nonYt.length) {
+        return `<section class="space-y-2.5"><h2 class="text-sm font-semibold text-sec">From YouTube</h2>${renderTrackRows(ytHits, 'searchResultsYt')}</section>`;
+      }
+      const topNonYt = nonYt.slice(0, 4);
+      const restNonYt = nonYt.slice(4);
+      return `
+        <div class="space-y-5">
+          <section class="space-y-2.5">
+            <h2 class="text-sm font-semibold text-sec">Top Matches</h2>
+            ${renderTrackRows(topNonYt, 'searchResultsTop')}
+          </section>
+          <section class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-sec">From YouTube</h2>
+              ${ytHits.length > 5 ? `<button type="button" onclick="setSearchSourceFilter('youtube')" class="text-xs font-medium text-[var(--accent)] hover:underline">See all ${ytHits.length}</button>` : `<span class="text-[11px] text-mut">${ytHits.length} video${ytHits.length === 1 ? '' : 's'}</span>`}
+            </div>
+            ${renderTrackRows(ytHits.slice(0, 5), 'searchResultsYt')}
+          </section>
+          ${restNonYt.length ? `
+            <section class="space-y-2.5">
+              <h2 class="text-sm font-semibold text-sec">More Songs</h2>
+              ${renderTrackRows(restNonYt, 'searchResultsMore')}
+            </section>
+          ` : ''}
+        </div>
+      `;
     }
 
     function renderQuickPicksRow(langId) {
@@ -4560,7 +4689,11 @@
                 <h1 class="text-2xl font-semibold">Search Music</h1>
                 <p class="text-sm text-sec">${state.searchQuery
                   ? `${visibleResults.length} result${visibleResults.length === 1 ? '' : 's'} for "${escapeHtml(state.searchQuery)}"${speedLabel ? ` • ${speedLabel}` : ''}${state.searchLoadingMoreSources ? ' • checking more sources…' : ''}`
-                  : 'Instant search across JioSaavn, Audius & Live Radio (switch to YouTube for YT search)'
+                  : (state.catalogMode === 'youtube'
+                    ? 'Searching YouTube only'
+                    : (state.includeYouTube
+                      ? 'Instant search across JioSaavn, Audius & YouTube'
+                      : 'Instant search across JioSaavn & Audius (turn on YouTube in Settings or tap Search YouTube below)'))
                 }</p>
               </div>
               ${state.searchQuery && visibleResults.length ? `
@@ -4599,7 +4732,7 @@
             ${state.searchQuery ? (
               state.searchQuery.length < 2 && !state.isLoading && !state.searchResults.length
                 ? `<div class="p-6 text-center rounded-2xl subtle-bg text-sm text-sec">Type at least 2 letters or press <kbd class="px-1.5 py-0.5 rounded surface border border-soft text-xs">Enter</kbd> to search.</div>`
-                : renderTrackRows(visibleResults, 'searchResults')
+                : renderSearchResultsSections(visibleResults)
             ) : `
               <div class="space-y-6 pt-1">
                 ${recentSearchList.length ? `
@@ -6135,17 +6268,26 @@
       const q = normalizeSearchInput(rawQuery);
       if (!q || q.length < 3) return '';
       const suggestion = findDidYouMean(q);
+      const isYtMode = state.catalogMode === 'youtube';
+      const ytActive = isYtMode || Boolean(state.includeYouTube);
       return `
         <div class="px-3.5 py-2.5 rounded-2xl surface border border-soft flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-2 text-sec">
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[var(--accent)] shrink-0"></i>
             ${suggestion
               ? `<span>Did you mean <button type="button" data-sug-query="${escapeHtml(suggestion.label)}" onclick="applySearchSuggestion(this.dataset.sugQuery)" class="font-semibold text-[var(--accent)] hover:underline">${escapeHtml(suggestion.label)}</button>?</span>`
-              : `<span>Searching by lyrics or fuzzy spelling?</span>`
+              : (isYtMode
+                ? `<span>No close YouTube matches yet? Try all sources or Smart AI.</span>`
+                : (state.includeYouTube
+                  ? `<span>Searched JioSaavn, Audius &amp; YouTube. Try lyrics or Smart AI.</span>`
+                  : `<span>Searching by lyrics or fuzzy spelling?</span>`))
             }
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            ${state.catalogMode !== 'youtube' ? `<button type="button" onclick="setCatalogMode('youtube')" class="px-2.5 py-1 rounded-full surface border border-soft text-[11px] font-medium text-sec hover:bg-[var(--bg-hover)] transition-colors">Search YouTube</button>` : ''}
+            ${isYtMode
+              ? `<button type="button" onclick="setCatalogMode('all')" class="px-2.5 py-1 rounded-full surface border border-soft text-[11px] font-medium text-sec hover:bg-[var(--bg-hover)] transition-colors">All Sources</button>`
+              : (!ytActive ? `<button type="button" onclick="setCatalogMode('youtube')" class="px-2.5 py-1 rounded-full surface border border-soft text-[11px] font-medium text-sec hover:bg-[var(--bg-hover)] transition-colors">Search YouTube</button>` : '')
+            }
             <button type="button" data-ai-query="${escapeHtml(q)}" onclick="openAiWithQuery(this.dataset.aiQuery)" class="px-2.5 py-1 rounded-full accent-soft-bg text-[11px] font-medium hover:opacity-85 transition-opacity">Try Smart AI</button>
           </div>
         </div>
@@ -6307,39 +6449,52 @@
     function renderAiEmptyState() {
       const box = document.getElementById('ai-results');
       if (!box) return;
+      const ytText = (state.includeYouTube || state.catalogMode === 'youtube') ? ', YouTube' : '';
+      const srcCount = ytText ? '6' : '5';
       box.innerHTML = `
         <div class="space-y-2.5 ai-card-enter">
-          <div class="p-3 rounded-2xl subtle-bg space-y-1.5">
+          <div class="p-3 rounded-2xl subtle-bg border border-soft space-y-1.5">
+            <div class="text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[var(--accent)]"></i>
+              <span>Original Svara Hybrid Ranker</span>
+            </div>
+            <p class="text-[11px] text-sec leading-relaxed">Fuses <strong>${srcCount} free sources</strong> (JioSaavn, Audius${ytText}, LRCLIB, iTunes, MusicBrainz) using BM25, Indic-aware phonetic folding, Damerau-Levenshtein, 8-dim vibe vectors &amp; Reciprocal Rank Fusion.</p>
+          </div>
+          <div class="p-3 rounded-2xl subtle-bg border border-soft space-y-1.5">
             <div class="text-xs font-semibold flex items-center gap-1.5">
               <i data-lucide="music-2" class="w-3.5 h-3.5 text-[var(--accent)]"></i>
-              <span>Lyric-line Finder</span>
+              <span>Try Moods, Similar Songs &amp; Lyrics</span>
             </div>
-            <p class="text-[11px] text-sec leading-relaxed">Type any remembered lyric phrase — matched via lrclib.net and resolved to a playable full song.</p>
+            <p class="text-[11px] text-sec leading-relaxed">Ask naturally like <em>“late night chill hindi”</em>, <em>“songs like Kesariya”</em>, a lyric line, or a misspelled title like <em>samjavargmana</em>.</p>
           </div>
-          <div class="p-3 rounded-2xl subtle-bg space-y-1.5">
-            <div class="text-xs font-semibold flex items-center gap-1.5">
-              <i data-lucide="spell-check" class="w-3.5 h-3.5 text-[var(--accent)]"></i>
-              <span>Trigram Fuzzy &amp; Did You Mean</span>
-            </div>
-            <p class="text-[11px] text-sec leading-relaxed">Finds mangled spellings like <em>samjavargmana</em> or <em>kesryia</em> using 3-letter overlap scoring.</p>
-          </div>
-          <div class="p-3 rounded-2xl subtle-bg space-y-1.5">
+          <div class="p-3 rounded-2xl subtle-bg border border-soft space-y-1.5">
             <div class="text-xs font-semibold flex items-center gap-1.5">
               <i data-lucide="shield-check" class="w-3.5 h-3.5 text-[var(--accent)]"></i>
               <span>Private &amp; Local</span>
             </div>
-            <p class="text-[11px] text-sec leading-relaxed">Runs right in your browser with no API keys, no cookies, and zero saved taste history.</p>
+            <p class="text-[11px] text-sec leading-relaxed">Zero API keys, HTTPS allowlist only, no cookies, polite rate limits, and RAM-only session taste.</p>
           </div>
         </div>
       `;
       if (window.lucide) lucide.createIcons();
     }
 
-    function renderAiResultsHtml(query, { loading = false, lyricLoading = false, didYouMean = null, entries = [], lyricsNote = '' } = {}) {
+    function renderAiResultsHtml(query, { loading = false, lyricLoading = false, didYouMean = null, entries = [], lyricsNote = '', intentLabel = '', activeSources = [] } = {}) {
       const box = document.getElementById('ai-results');
       if (!box) return;
       aiLastTracks = entries;
       const parts = [];
+
+      if (intentLabel || activeSources.length) {
+        parts.push(`
+          <div class="flex items-center justify-between gap-2 px-0.5 ai-card-enter">
+            <div class="flex items-center gap-1.5 min-w-0">
+              ${intentLabel ? `<span class="px-2 py-0.5 rounded-full accent-soft-bg text-[10px] font-semibold shrink-0">${escapeHtml(intentLabel)}</span>` : ''}
+              ${activeSources.length ? `<span class="text-[10px] text-mut truncate">${escapeHtml(activeSources.join(' • '))}</span>` : ''}
+            </div>
+          </div>
+        `);
+      }
 
       if (didYouMean) {
         parts.push(`
@@ -6354,7 +6509,7 @@
         parts.push(`
           <div class="py-10 text-center space-y-2 text-xs text-sec ai-card-enter">
             <div class="w-5 h-5 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin mx-auto"></div>
-            <p>Matching lyrics &amp; fuzzy spellings…</p>
+            <p>Fusing free sources &amp; ranking…</p>
           </div>
         `);
       } else if (!entries.length) {
@@ -6366,17 +6521,23 @@
         `);
       } else {
         if (lyricLoading) {
-          parts.push(`<div class="text-[11px] text-mut flex items-center gap-1.5 px-0.5"><span class="w-2.5 h-2.5 border-[1.5px] border-[var(--accent)] border-t-transparent rounded-full animate-spin inline-block"></span>Checking lyric lines on lrclib.net…</div>`);
+          const extra = (state.includeYouTube || state.catalogMode === 'youtube') ? ', YouTube' : '';
+          parts.push(`<div class="text-[11px] text-mut flex items-center gap-1.5 px-0.5"><span class="w-2.5 h-2.5 border-[1.5px] border-[var(--accent)] border-t-transparent rounded-full animate-spin inline-block"></span>Refining across LRCLIB, iTunes, MusicBrainz${extra}…</div>`);
         } else if (lyricsNote) {
           parts.push(`<div class="text-[11px] text-mut px-0.5">${escapeHtml(lyricsNote)}</div>`);
         }
         parts.push(`<div class="space-y-2">`);
         entries.forEach((item, idx) => {
           const t = item.track;
-          const badgeClass = item.isLyric
+          const isYt = Boolean(t.isYouTube || t.source === 'YouTube');
+          const badgeClass = (isYt || item.isLyric || item.badge === 'Multi-source' || item.badge === 'Verified' || item.badge === 'Similar vibe' || item.badge === 'Mood match')
             ? 'accent-soft-bg'
             : 'border border-soft text-sec';
-          const delay = Math.min(idx * 35, 210);
+          const srcText = isYt ? 'YouTube' : (t.source === 'JioSaavn' ? 'Full' : (t.source || 'Audio'));
+          const srcSuffix = item.sources && item.sources.length > 1
+            ? (item.sources.includes('YouTube') && !isYt ? ' • YT' : ` • ${item.sources.length} src`)
+            : '';
+          const delay = Math.min(idx * 30, 180);
           parts.push(`
             <div class="group p-2.5 rounded-2xl border border-soft hover:bg-[var(--bg-hover)] transition-colors space-y-2 ai-card-enter" style="animation-delay:${delay}ms;">
               <div class="flex items-center gap-2.5 min-w-0">
@@ -6386,7 +6547,7 @@
                   <div class="text-[11px] text-sec truncate">${escapeHtml(t.artist || 'Unknown Artist')}</div>
                   <div class="flex items-center gap-1.5 mt-0.5">
                     <span class="px-1.5 py-0.5 rounded-full text-[9px] font-semibold ${badgeClass}">${escapeHtml(item.badge)}</span>
-                    <span class="text-[10px] text-mut">${escapeHtml(t.source === 'JioSaavn' ? 'Full' : (t.source || 'Audio'))}</span>
+                    <span class="text-[10px] text-mut truncate">${escapeHtml(srcText + srcSuffix)}</span>
                   </div>
                 </div>
               </div>
@@ -6409,7 +6570,8 @@
     }
 
     async function runSmartAiSearch(rawQuery) {
-      const q = normalizeSearchInput(rawQuery);
+      const AI = window.SvaraBetaAI;
+      const q = AI ? AI.sanitizeQuery(rawQuery) : normalizeSearchInput(rawQuery);
       aiLastQuery = q;
       if (!q) {
         if (aiAbortCtrl) { aiAbortCtrl.abort(); aiAbortCtrl = null; }
@@ -6422,72 +6584,85 @@
       const myCtrl = new AbortController();
       aiAbortCtrl = myCtrl;
 
-      const didYouMean = findDidYouMean(q);
-      const qComp = phoneticCompact(q);
+      const intent = AI ? AI.parseIntent(q) : { type: 'fuzzy', label: 'Smart Match', query: q, searchTerms: q, seed: '', language: '', vibes: [], vibeVec: null, checkLyrics: q.length >= 6 };
+      const didYouMean = intent.type === 'fuzzy' ? findDidYouMean(q) : null;
+      const localPool = getLocalTrackIndex();
+      const shouldIncludeYt = Boolean(state.includeYouTube || state.catalogMode === 'youtube');
 
-      const scoreAiTrack = (track) => {
-        const titleTri = trigramSimilarity(track.title || '', q);
-        const artistTri = trigramSimilarity(track.artist || '', q);
-        const albumTri = (!PLACEHOLDER_ALBUMS.has(stripDiacritics(normalizeBaseTitle(track.album || ''))))
-          ? trigramSimilarity(track.album || '', q)
-          : 0;
-        const exactSub = phoneticCompact(track.title || '').includes(qComp) && qComp.length >= 3;
-        const sim = Math.max(titleTri, artistTri * 0.9, albumTri * 0.88, exactSub ? 0.92 : 0);
-        const taste = getTasteBoost(track);
-        return { sim, total: sim * 100 + taste + (track.source === 'JioSaavn' ? 6 : 0) };
-      };
+      const quickLocal = AI
+        ? AI.fuseAndRank({
+            intent,
+            rankedLists: [{ source: 'Local', weight: 1.0, items: localPool }],
+            sessionBoostFn: getTasteBoost,
+            maxResults: 6
+          }).filter(x => x.sim >= 0.34 || x.vibeSim >= 0.45)
+        : [];
 
-      const localMatches = getLocalTrackIndex()
-        .map(t => ({ track: t, ...scoreAiTrack(t) }))
-        .filter(x => x.sim >= 0.34)
-        .sort((a, b) => b.total - a.total)
-        .slice(0, 6)
-        .map(x => ({
-          track: x.track,
-          isLyric: false,
-          badge: `${Math.min(99, Math.round(x.sim * 100))}% match`,
-          snippet: '',
-          total: x.total
-        }));
-
-      const wordCount = q.split(' ').filter(Boolean).length;
-      const shouldCheckLyrics = wordCount >= 2 || q.length >= 6;
       renderAiResultsHtml(q, {
         loading: true,
-        lyricLoading: shouldCheckLyrics && localMatches.length > 0,
+        lyricLoading: true,
         didYouMean,
-        entries: localMatches
+        intentLabel: intent.label,
+        activeSources: quickLocal.length ? ['Local'] : [],
+        entries: quickLocal
       });
 
-      const resolvedById = new Map();
-      localMatches.forEach(item => { if (item.track?.id) resolvedById.set(item.track.id, item); });
+      const primarySearch = intent.seed || intent.searchTerms || q;
+      const preferredLang = (AI && typeof AI.detectPreferredLanguage === 'function')
+        ? AI.detectPreferredLanguage([...(state.likedTracks || []), ...(state.recentTracks || [])])
+        : '';
+      const langLabel = intent.language || preferredLang || 'Smart AI';
+      const saavnQuery = (intent.type === 'mood' && AI && typeof AI.expandMoodQuery === 'function')
+        ? AI.expandMoodQuery(intent, preferredLang)
+        : (intent.type === 'mood' ? `${primarySearch} songs` : primarySearch);
 
-      const saavnPromise = fetchJioSaavnTracks(q, 'Smart AI', 1, 18, myCtrl.signal)
+      const saavnPromise = fetchJioSaavnTracks(saavnQuery, langLabel, 1, 20, myCtrl.signal)
         .then(res => (res && Array.isArray(res.tracks) ? res.tracks : []))
         .catch(() => []);
 
-      const lyricsPromise = shouldCheckLyrics
-        ? searchLyricsSmart(q, myCtrl.signal).then(async hits => {
+      const audiusPromise = (intent.type === 'mood' || intent.type === 'fuzzy')
+        ? fetchFullTracksFromAudius(primarySearch, langLabel, myCtrl.signal).catch(() => [])
+        : Promise.resolve([]);
+
+      const ytPromise = shouldIncludeYt
+        ? fetchTracksFromYouTube(primarySearch, langLabel, myCtrl.signal).catch(() => [])
+        : Promise.resolve([]);
+
+      const resolveMetaToPlayable = async (metaHits, sourceLabel) => {
+        if (myCtrl.signal.aborted || !metaHits.length) return [];
+        const resolved = await Promise.all(metaHits.slice(0, 3).map(async h => {
+          const lookup = `${h.title} ${h.artist}`.trim();
+          try {
+            const res = await fetchJioSaavnTracks(lookup, langLabel, 1, 3, myCtrl.signal);
+            const tracks = (res && Array.isArray(res.tracks)) ? res.tracks : [];
+            const best = tracks.sort((a, b) => {
+              const sa = (AI ? AI.hybridStringSim(a.title, h.title) + AI.hybridStringSim(a.artist, h.artist) : 0);
+              const sb = (AI ? AI.hybridStringSim(b.title, h.title) + AI.hybridStringSim(b.artist, h.artist) : 0);
+              return sb - sa;
+            })[0];
+            return best ? { track: best, metaVerified: true, sourceLabel } : null;
+          } catch (_) {
+            return null;
+          }
+        }));
+        return resolved.filter(Boolean);
+      };
+
+      const lyricsPromise = (AI && intent.checkLyrics)
+        ? AI.searchLrclibMulti(intent.query, myCtrl.signal).then(async hits => {
             if (myCtrl.signal.aborted || !hits.length) return [];
-            const resolved = await Promise.all(hits.map(async h => {
+            const resolved = await Promise.all(hits.slice(0, 3).map(async h => {
               const lookup = `${h.trackName} ${h.artistName}`.trim();
               try {
                 const res = await fetchJioSaavnTracks(lookup, 'Smart AI', 1, 4, myCtrl.signal);
                 const tracks = (res && Array.isArray(res.tracks)) ? res.tracks : [];
                 const best = tracks.sort((a, b) => {
-                  const sa = trigramSimilarity(a.title || '', h.trackName) + trigramSimilarity(a.artist || '', h.artistName);
-                  const sb = trigramSimilarity(b.title || '', h.trackName) + trigramSimilarity(b.artist || '', h.artistName);
+                  const sa = AI.hybridStringSim(a.title, h.trackName) + AI.hybridStringSim(a.artist, h.artistName);
+                  const sb = AI.hybridStringSim(b.title, h.trackName) + AI.hybridStringSim(b.artist, h.artistName);
                   return sb - sa;
                 })[0];
-                if (!best) return null;
-                return {
-                  track: best,
-                  isLyric: true,
-                  badge: 'Lyric match',
-                  snippet: h.snippet || '',
-                  total: 120 + (h.score || 0) + getTasteBoost(best)
-                };
-              } catch (e) {
+                return best ? { track: best, isLyric: true, snippet: h.snippet || '' } : null;
+              } catch (_) {
                 return null;
               }
             }));
@@ -6495,48 +6670,116 @@
           }).catch(() => [])
         : Promise.resolve([]);
 
-      const [saavnTracks, lyricItems] = await Promise.all([saavnPromise, lyricsPromise]);
+      const itunesPromise = (AI && intent.type !== 'radio')
+        ? AI.searchItunesMeta(primarySearch, myCtrl.signal, 5)
+            .then(hits => resolveMetaToPlayable(hits, 'iTunes'))
+            .catch(() => [])
+        : Promise.resolve([]);
+
+      const mbPromise = (AI && (intent.type === 'fuzzy' || intent.type === 'similar'))
+        ? AI.searchMusicBrainzMeta(primarySearch, myCtrl.signal, 4)
+            .then(hits => resolveMetaToPlayable(hits, 'MusicBrainz'))
+            .catch(() => [])
+        : Promise.resolve([]);
+
+      const [saavnTracks, audiusTracks, ytTracks, lyricItems, itunesItems, mbItems] = await Promise.all([
+        saavnPromise, audiusPromise, ytPromise, lyricsPromise, itunesPromise, mbPromise
+      ]);
       if (aiAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
 
-      lyricItems.forEach(item => {
-        if (!item.track?.id) return;
-        resolvedById.set(item.track.id, item);
-      });
-
-      saavnTracks.forEach(t => {
-        if (!t || !t.id || resolvedById.has(t.id)) return;
-        const sc = scoreAiTrack(t);
-        resolvedById.set(t.id, {
-          track: t,
-          isLyric: false,
-          badge: sc.sim >= 0.62 ? `${Math.min(99, Math.round(sc.sim * 100))}% match` : 'Fuzzy match',
-          snippet: '',
-          total: sc.total
-        });
-      });
-
-      // Deduplicate cross-variants while preserving Lyric Match badge
-      const sorted = Array.from(resolvedById.values()).sort((a, b) => b.total - a.total);
-      const seenKeys = new Set();
-      const finalEntries = [];
-      for (const item of sorted) {
-        const key = `${phoneticCompact(item.track.title || '')}:${phoneticCompact(getPrimaryArtist(item.track))}`;
-        if (seenKeys.has(key)) continue;
-        seenKeys.add(key);
-        finalEntries.push(item);
-        if (finalEntries.length >= 10) break;
+      let seedTrack = null;
+      let seedVector = null;
+      if (intent.type === 'similar' && AI) {
+        seedTrack = saavnTracks[0] || ytTracks[0] || (itunesItems[0] && itunesItems[0].track) || (quickLocal[0] && quickLocal[0].track) || null;
+        if (seedTrack) seedVector = AI.buildVibeVector(seedTrack);
       }
 
-      const lyricsNote = lyricItems.length
-        ? `${lyricItems.length} lyric match${lyricItems.length === 1 ? '' : 'es'} resolved to playable audio`
-        : (shouldCheckLyrics ? 'Showing closest phonetic & trigram matches' : '');
+      let expansionArtistTracks = [];
+      let expansionVibeTracks = [];
+      let expansionAudiusTracks = [];
+      if (intent.type === 'similar' && AI && seedTrack) {
+        const vibeWords = AI.topVibeLabels(seedVector, 2).join(' ');
+        const langHint = seedTrack.language || intent.language || '';
+        const seedArtists = String(seedTrack.artist || '').split(/,|&|\bfeat\.?\b|\bft\.?\b/i).map(s => s.trim()).filter(Boolean);
+        const artistQuery = seedArtists.slice(0, 2).join(' ');
+        const artistExpandQ = `${artistQuery} ${langHint} songs`.trim();
+        const vibeExpandQ = `${vibeWords || 'romantic melody'} ${langHint} songs`.trim();
+        const [aRes, vRes, audRes] = await Promise.all([
+          artistQuery
+            ? fetchJioSaavnTracks(artistExpandQ, langHint || 'Smart AI', 1, 16, myCtrl.signal).then(r => (r && Array.isArray(r.tracks) ? r.tracks : [])).catch(() => [])
+            : Promise.resolve([]),
+          vibeExpandQ
+            ? fetchJioSaavnTracks(vibeExpandQ, langHint || 'Smart AI', 1, 16, myCtrl.signal).then(r => (r && Array.isArray(r.tracks) ? r.tracks : [])).catch(() => [])
+            : Promise.resolve([]),
+          fetchFullTracksFromAudius(`${vibeWords || 'chill'} ${langHint}`.trim(), langHint || 'Smart AI', myCtrl.signal).catch(() => [])
+        ]);
+        expansionArtistTracks = aRes;
+        expansionVibeTracks = vRes;
+        expansionAudiusTracks = audRes;
+      }
+      if (aiAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
+
+      const rankedLists = [];
+      const activeSources = [];
+      if (quickLocal.length) { rankedLists.push({ source: 'Local', weight: intent.type === 'similar' ? 0.65 : 0.9, items: quickLocal }); activeSources.push('Local'); }
+      if (saavnTracks.length) { rankedLists.push({ source: 'JioSaavn', weight: intent.type === 'similar' ? 0.55 : 1.25, items: saavnTracks }); activeSources.push('JioSaavn'); }
+      if (expansionArtistTracks.length) { rankedLists.push({ source: 'JioSaavn', weight: 1.5, items: expansionArtistTracks }); if (!activeSources.includes('JioSaavn')) activeSources.push('JioSaavn'); }
+      if (expansionVibeTracks.length) { rankedLists.push({ source: 'VibeMix', weight: 1.35, items: expansionVibeTracks }); if (!activeSources.includes('JioSaavn')) activeSources.push('JioSaavn'); }
+      const mergedAudius = audiusTracks.length ? audiusTracks : expansionAudiusTracks;
+      if (mergedAudius.length) { rankedLists.push({ source: 'Audius', weight: intent.type === 'similar' ? 0.75 : 0.85, items: mergedAudius.slice(0, 12) }); activeSources.push('Audius'); }
+      if (ytTracks.length) { rankedLists.push({ source: 'YouTube', weight: 1.35, items: ytTracks.slice(0, 10) }); activeSources.push('YouTube'); }
+      if (lyricItems.length) { rankedLists.push({ source: 'LRCLIB', weight: 1.8, items: lyricItems }); activeSources.push('LRCLIB'); }
+      if (itunesItems.length) { rankedLists.push({ source: 'iTunes', weight: intent.type === 'similar' ? 0.45 : 1.35, items: itunesItems }); activeSources.push('iTunes'); }
+      if (mbItems.length) { rankedLists.push({ source: 'MusicBrainz', weight: intent.type === 'similar' ? 0.45 : 1.25, items: mbItems }); activeSources.push('MusicBrainz'); }
+
+      let finalEntries = AI
+        ? AI.fuseAndRank({
+            intent,
+            rankedLists,
+            seedVector,
+            seedTrack,
+            sessionBoostFn: getTasteBoost,
+            maxResults: 12
+          })
+        : [];
+
+      // When YouTube is ON, guarantee top matching YouTube hits stay visible in Smart AI even when JioSaavn/iTunes dominate rankings
+      if (shouldIncludeYt && ytTracks.length > 0) {
+        const ytPresent = finalEntries.filter(e => e.track && (e.track.isYouTube || e.track.source === 'YouTube')).length;
+        if (ytPresent < 2) {
+          const usedIds = new Set(finalEntries.map(e => e.track && e.track.id).filter(Boolean));
+          const extraYt = ytTracks
+            .filter(t => t && t.id && !usedIds.has(t.id))
+            .slice(0, 2 - ytPresent)
+            .map(t => ({ track: t, isLyric: false, badge: 'YouTube', snippet: '', sources: ['YouTube'], score: 0, sim: 0.7, vibeSim: 0 }));
+          if (extraYt.length) {
+            const insertAt = Math.min(3, finalEntries.length);
+            finalEntries = [...finalEntries.slice(0, insertAt), ...extraYt, ...finalEntries.slice(insertAt)].slice(0, 14);
+          }
+        }
+      }
+
+      const noteBits = [];
+      if (intent.type === 'similar' && seedTrack) {
+        noteBits.push(`Based on ${formatDisplayTitle(seedTrack.title)}`);
+      }
+      if (lyricItems.length) noteBits.push(`${lyricItems.length} lyric match${lyricItems.length === 1 ? '' : 'es'}`);
+      if (itunesItems.length || mbItems.length || ytTracks.length) noteBits.push(`cross-verified across ${activeSources.length} sources`);
+      if (intent.type === 'similar' && seedVector && AI) {
+        const labels = AI.topVibeLabels(seedVector, 2);
+        if (labels.length) noteBits.push(`vibe: ${labels.join(' + ')}`);
+      }
+
+      const showDidYouMean = (intent.type === 'fuzzy' && didYouMean && !(finalEntries[0] && finalEntries[0].sim >= 0.92)) ? didYouMean : null;
 
       renderAiResultsHtml(q, {
         loading: false,
         lyricLoading: false,
-        didYouMean,
+        didYouMean: showDidYouMean,
+        intentLabel: intent.label,
+        activeSources,
         entries: finalEntries,
-        lyricsNote
+        lyricsNote: noteBits.join(' • ')
       });
     }
 
@@ -6775,6 +7018,7 @@
       state.includeYouTube = !state.includeYouTube;
       saveStorage('svara_include_youtube', state.includeYouTube);
       state.catalogMode = 'all';
+      state.searchSourceFilter = 'all';
       state.languageTracks = {};
       if (typeof searchCache !== 'undefined' && searchCache.clear) searchCache.clear();
       if (typeof lastCompletedSearchKey !== 'undefined') lastCompletedSearchKey = '';
