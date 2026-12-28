@@ -221,3 +221,7 @@ html[data-beta-ferrofluid="on"] #ai-drawer {
 html[data-beta-ferrofluid="on"] #search-suggestions {
   display: none !important;
 }
+
+#search-suggestions {
+  display: none !important;
+}
