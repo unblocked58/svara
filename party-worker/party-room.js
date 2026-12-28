@@ -92,6 +92,13 @@ function corsHeaders(origin) {
   return headers;
 }
 
+function emptyResponse(status = 204, origin = '') {
+  return new Response(null, {
+    status,
+    headers: corsHeaders(origin)
+  });
+}
+
 function jsonResponse(data, status = 200, origin = '') {
   return new Response(JSON.stringify(data), {
     status,
@@ -205,7 +212,7 @@ class PartyRoom {
       return jsonResponse({ error: 'Origin not allowed' }, 403, origin);
     }
     if (request.method === 'OPTIONS') {
-      return jsonResponse({ ok: true }, 204, origin);
+      return emptyResponse(204, origin);
     }
     const url = new URL(request.url);
     const path = url.pathname;
@@ -368,7 +375,7 @@ const worker = {
       return jsonResponse({ error: 'Origin not allowed' }, 403, origin);
     }
     if (request.method === 'OPTIONS') {
-      return jsonResponse({ ok: true }, 204, origin);
+      return emptyResponse(204, origin);
     }
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/api/party/health') {

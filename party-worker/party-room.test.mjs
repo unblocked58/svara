@@ -73,6 +73,13 @@ test('Origin allowlist, timingSafeEqual, and crypto room code generation', async
   assert.equal(healthRes.status, 200);
   assert.deepEqual(await healthRes.json(), { ok: true });
 
+  const optRes = await worker.fetch(new Request('https://party.local/api/party/create', {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://unblocked58.github.io', 'Access-Control-Request-Method': 'POST' }
+  }), {});
+  assert.equal(optRes.status, 204);
+  assert.equal(optRes.headers.get('Access-Control-Allow-Origin'), 'https://unblocked58.github.io');
+
   const evilRes = await worker.fetch(new Request('https://party.local/api/party/health', {
     headers: { Origin: 'https://unblocked58.github.io.evil.com' }
   }), {});
