@@ -229,6 +229,7 @@ class PartyRoom {
         hostSecret,
         hostClientId,
         maxParticipants,
+        allowGuestControl: Boolean(body.allowGuestControl),
         createdAt: Date.now(),
         playback: body.playback || null
       };
@@ -299,6 +300,20 @@ class PartyRoom {
         return;
       }
       if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'PING') {
+        try {
+          ws.send(JSON.stringify({ type: 'PONG', t: Number(msg.t) || 0, serverNow: Date.now() }));
+        } catch (_) {}
+        return;
+      }
+      if (msg.type === 'SET_GUEST_CONTROL') {
+        const entry = this.sessions.get(ws);
+        if (!entry || !entry.isHost || !this.roomConfig) return;
+        this.roomConfig.allowGuestControl = Boolean(msg.allowGuestControl);
+        this.saveRoomConfig();
+        this.broadcast({ type: 'GUEST_CONTROL', allowGuestControl: this.roomConfig.allowGuestControl });
+        return;
+      }
       if (msg.type === 'JOIN') {
         const joinClientId = String(msg.clientId || clientId).slice(0, 64);
         const joinSecret = String(msg.hostSecret || '').slice(0, 64);
@@ -319,7 +334,15 @@ class PartyRoom {
         this.broadcastParticipantCount();
       } else if (msg.type === 'SYNC_PLAYBACK') {
         const entry = this.sessions.get(ws);
-        if (!entry || !entry.isHost) return;
+        const canControl = Boolean(entry && (entry.isHost || (this.roomConfig && this.roomConfig.allowGuestControl)));
+        if (!canControl) return;
+        const rawNext = msg.playback && msg.playback.nextTrack && typeof msg.playback.nextTrack === 'object'
+          ? {
+              trackId: msg.playback.nextTrack.trackId || null,
+              previewUrl: String(msg.playback.nextTrack.previewUrl || '').slice(0, 512)
+            }
+          : null;
+        const now = Date.now();
         const safePlayback = msg.playback && typeof msg.playback === 'object'
           ? {
               trackId: msg.playback.trackId || null,
@@ -334,14 +357,16 @@ class PartyRoom {
               durationSec: Number(msg.playback.durationSec) || 0,
               positionSec: Number(msg.playback.positionSec) || 0,
               isPlaying: Boolean(msg.playback.isPlaying),
-              updatedAt: Date.now()
+              nextTrack: rawNext,
+              senderId: entry.clientId,
+              updatedAt: now
             }
           : null;
         if (this.roomConfig) {
           this.roomConfig.playback = safePlayback;
           this.saveRoomConfig();
         }
-        this.broadcast({ type: 'SYNC_PLAYBACK', playback: safePlayback }, ws);
+        this.broadcast({ type: 'SYNC_PLAYBACK', playback: safePlayback, serverNow: now }, ws);
       }
     };
 
@@ -361,6 +386,8 @@ class PartyRoom {
         type: 'ROOM_STATE',
         count: this.getActiveCount(),
         maxParticipants: this.getMaxParticipants(),
+        allowGuestControl: Boolean(this.roomConfig && this.roomConfig.allowGuestControl),
+        serverNow: Date.now(),
         playback: this.roomConfig ? this.roomConfig.playback : null
       }));
     } catch (_) {}

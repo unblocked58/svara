@@ -117,4 +117,13 @@ test('PartyRoom rejects joins above capacity with sanitized message and allows r
   assert.equal(gateHostSecret.allowed, true);
   const gateSameHostId = room.canAcceptParticipant({ clientId: 'host-1' });
   assert.equal(gateSameHostId.allowed, true);
+
+  // Guest control toggle & PING/PONG
+  hostWs.emitMessage({ type: 'PING', t: 12345 });
+  const pong = hostWs.sent.find((m) => m.type === 'PONG');
+  assert.equal(pong.t, 12345);
+  assert.equal(typeof pong.serverNow, 'number');
+
+  hostWs.emitMessage({ type: 'SET_GUEST_CONTROL', allowGuestControl: true });
+  assert.equal(room.roomConfig.allowGuestControl, true);
 });

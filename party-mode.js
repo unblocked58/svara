@@ -19,10 +19,12 @@
     count: 0,
     maxParticipants: DEFAULT_MAX,
     selectedCapacity: DEFAULT_MAX,
+    allowGuestControl: false,
     tab: 'host',
     pendingJoinCode: '',
     lastPlayback: null,
     audioBlocked: false,
+    rttMs: 0,
     error: ''
   };
 
@@ -30,6 +32,11 @@
   let initialized = false;
   let suppressSyncBroadcast = false;
   let hostHeartbeatTimer = null;
+  let pingTimer = null;
+  let nudgeTimer = null;
+  let clockOffsetMs = 0;
+  let preloadEl = null;
+  let lastPreloadUrl = '';
 
   function getPartyBaseUrl() {
     return String(root.SVARA_PARTY_URL || DEFAULT_PARTY_URL).replace(/\/+$/, '');
@@ -81,6 +88,57 @@
     return `${base}#party=${clean}`;
   }
 
+  function getAudioEl() {
+    return root.audioEl || (root.document && root.document.querySelector('audio')) || null;
+  }
+
+  function preloadNextTrack(nextTrack) {
+    if (!nextTrack || !nextTrack.previewUrl || nextTrack.previewUrl === lastPreloadUrl) return;
+    if (typeof root.Audio !== 'function') return;
+    try {
+      lastPreloadUrl = nextTrack.previewUrl;
+      if (!preloadEl) {
+        preloadEl = new root.Audio();
+        preloadEl.preload = 'auto';
+      }
+      preloadEl.src = nextTrack.previewUrl;
+      preloadEl.load();
+    } catch (_) {}
+  }
+
+  function getCompensatedPosition(pb) {
+    const basePos = Number(pb && pb.positionSec) || 0;
+    if (!pb || !pb.isPlaying || !pb.updatedAt) return basePos;
+    const serverEstNow = Date.now() + clockOffsetMs;
+    const elapsedSec = Math.max(0, Math.min(30, (serverEstNow - Number(pb.updatedAt)) / 1000));
+    return basePos + elapsedSec;
+  }
+
+  function alignAudioDrift(a, targetPos, isPlaying) {
+    if (!a || !Number.isFinite(targetPos) || targetPos < 0) return;
+    try {
+      const cur = Number(a.currentTime) || 0;
+      const diff = targetPos - cur;
+      const absDiff = Math.abs(diff);
+      if (nudgeTimer) {
+        clearTimeout(nudgeTimer);
+        nudgeTimer = null;
+      }
+      if (absDiff > 1.5) {
+        a.playbackRate = 1;
+        a.currentTime = targetPos;
+      } else if (isPlaying && absDiff > 0.35) {
+        a.playbackRate = diff > 0 ? 1.03 : 0.97;
+        nudgeTimer = setTimeout(() => {
+          try { a.playbackRate = 1; } catch (_) {}
+          nudgeTimer = null;
+        }, 2000);
+      } else if (a.playbackRate !== 1) {
+        a.playbackRate = 1;
+      }
+    } catch (_) {}
+  }
+
   function renderBanner() {
     if (!root.document || !root.document.body) return;
     const statusPill = root.document.getElementById('beta-party-status-pill');
@@ -99,10 +157,11 @@
       const main = root.document.getElementById('main-scroll') || root.document.body;
       main.insertBefore(banner, main.firstChild);
     }
+    const modeTag = partyState.allowGuestControl ? 'Open DJ' : 'Host DJ';
     banner.innerHTML = `
       <div class="flex items-center gap-2 min-w-0">
         <button type="button" onclick="window.SvaraParty.openModal()" class="font-semibold text-[var(--accent)] hover:underline">Party ${partyState.code}</button>
-        <span class="text-mut tabular-nums" data-party-capacity>${formatCapacityLabel()} listeners</span>
+        <span class="text-mut tabular-nums" data-party-capacity>${formatCapacityLabel()} • ${modeTag}</span>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" onclick="window.SvaraParty.copyCode()" class="px-2 py-1 rounded-lg subtle-bg text-xs font-medium text-sec hover:text-[var(--text-primary)]">Code</button>
@@ -128,12 +187,13 @@
     if (partyState.active) {
       const inviteUrl = getInviteUrl();
       const pb = partyState.lastPlayback;
+      const latencyLabel = partyState.rttMs > 0 ? ` • ${partyState.rttMs}ms RTT` : '';
       backdrop.innerHTML = `
         <div class="party-modal-card space-y-4" role="dialog" aria-label="Party Room">
           <div class="flex items-center justify-between">
             <div>
               <h3 class="text-base font-semibold">${partyState.isHost ? 'Hosting Party' : 'Party Room'}</h3>
-              <p class="text-[11px] text-mut">${formatCapacityLabel()} listeners connected</p>
+              <p class="text-[11px] text-mut">${formatCapacityLabel()} listeners${latencyLabel}</p>
             </div>
             <button type="button" onclick="window.SvaraParty.closeModal()" class="p-1.5 rounded-lg subtle-bg text-sec text-xs">✕</button>
           </div>
@@ -148,6 +208,16 @@
             <div class="text-[10px] text-mut truncate pt-1">${inviteUrl}</div>
           </div>
 
+          ${partyState.isHost ? `
+            <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl surface border border-soft cursor-pointer">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold">Allow guests to control</div>
+                <div class="text-[10px] text-mut">Any listener can play, pause, or switch songs</div>
+              </div>
+              <input type="checkbox" ${partyState.allowGuestControl ? 'checked' : ''} onchange="window.SvaraParty.setGuestControl(this.checked)" class="w-4 h-4 accent-[var(--accent)] shrink-0" />
+            </label>
+          ` : ''}
+
           <div class="p-3 rounded-xl surface border border-soft space-y-2">
             <div class="text-[10px] font-semibold uppercase tracking-wider text-mut">Now Syncing</div>
             ${pb && pb.title ? `
@@ -158,16 +228,18 @@
                   <div class="text-[11px] text-mut truncate">${pb.artist || 'Unknown Artist'} • ${pb.isPlaying ? 'Playing' : 'Paused'}</div>
                 </div>
               </div>
-            ` : `<div class="text-xs text-mut">${partyState.isHost ? 'Play any song in Svara to sync it to friends.' : 'Waiting for host to play a song…'}</div>`}
+            ` : `<div class="text-xs text-mut">${partyState.isHost ? 'Play any song in Svara to sync it to friends.' : 'Waiting for a song to play…'}</div>`}
             ${!partyState.isHost && partyState.audioBlocked ? `
               <button type="button" onclick="window.SvaraParty.resumeGuestAudio()" class="w-full py-2 rounded-xl accent-bg text-xs font-semibold">Tap to Enable Synced Audio</button>
             ` : ''}
           </div>
 
           <div class="text-xs text-sec space-y-1 leading-relaxed">
-            ${partyState.isHost
-              ? `<p>1. Share the <strong>Room Code</strong> or <strong>Invite Link</strong> with up to ${partyState.maxParticipants} friends.</p><p>2. Play or pause any song in Svara — everyone in the room hears it in sync.</p>`
-              : `<p>Connected to room <strong>${partyState.code}</strong>. Playback automatically follows the host.</p>`}
+            ${partyState.allowGuestControl
+              ? `<p>Open DJ is <strong>ON</strong>: anyone in room <strong>${partyState.code}</strong> can play or pause songs for all listeners.</p>`
+              : (partyState.isHost
+                  ? `<p>1. Share the <strong>Room Code</strong> or <strong>Invite Link</strong> with up to ${partyState.maxParticipants} friends.</p><p>2. Play or pause any song — everyone hears it in sync.</p>`
+                  : `<p>Connected to room <strong>${partyState.code}</strong>. Playback follows the host.</p>`)}
           </div>
 
           <div class="flex items-center gap-2">
@@ -203,7 +275,13 @@
               <div class="text-xs font-medium text-sec mb-1.5">Max listeners (10–15)</div>
               <div class="flex items-center gap-2">${capButtons}</div>
             </div>
-            <p class="text-[11px] text-mut leading-relaxed">Creates a 6-character room code and invite link. Any song you play syncs to friends.</p>
+            <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl subtle-bg border border-soft cursor-pointer">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold">Allow guests to control</div>
+                <div class="text-[10px] text-mut">Let friends change songs too</div>
+              </div>
+              <input type="checkbox" ${partyState.allowGuestControl ? 'checked' : ''} onchange="window.SvaraParty.setGuestControl(this.checked)" class="w-4 h-4 accent-[var(--accent)] shrink-0" />
+            </label>
             <button type="button" onclick="window.SvaraParty.createRoom()" class="w-full py-2.5 rounded-xl accent-bg text-xs font-semibold">Start Party (max ${partyState.selectedCapacity})</button>
           </div>
         ` : `
@@ -247,9 +325,24 @@
     renderModal();
   }
 
+  function setGuestControl(enabled) {
+    partyState.allowGuestControl = Boolean(enabled);
+    if (partyState.active && partyState.isHost && activeSocket && activeSocket.readyState === 1) {
+      try {
+        activeSocket.send(JSON.stringify({
+          type: 'SET_GUEST_CONTROL',
+          allowGuestControl: partyState.allowGuestControl
+        }));
+      } catch (_) {}
+    }
+    renderBanner();
+    const modal = root.document && root.document.getElementById('svara-party-modal');
+    if (modal && modal.classList.contains('is-open')) renderModal();
+  }
+
   function unlockAudioForMobile() {
     try {
-      const a = root.audioEl || (root.document && root.document.querySelector('audio'));
+      const a = getAudioEl();
       if (a && a.paused && !a.getAttribute('src')) {
         a.muted = true;
         const p = a.play();
@@ -271,10 +364,15 @@
   }
 
   function applySyncedPlayback(pb, forceReload = false) {
-    if (!pb || !pb.trackId || partyState.isHost) return;
+    if (!pb || !pb.trackId) return;
+    if (!forceReload && pb.senderId && pb.senderId === getClientId()) return;
+    if (!forceReload && partyState.isHost && !partyState.allowGuestControl) return;
     partyState.lastPlayback = pb;
+    if (pb.nextTrack) preloadNextTrack(pb.nextTrack);
     suppressSyncBroadcast = true;
     try {
+      const a = getAudioEl();
+      const targetPos = getCompensatedPosition(pb);
       const curr = typeof root.getCurrentTrack === 'function' ? root.getCurrentTrack() : null;
       if (forceReload || !curr || curr.id !== pb.trackId) {
         if (typeof root.playTrackList === 'function' && (pb.previewUrl || pb.videoId)) {
@@ -293,16 +391,11 @@
           if (typeof root.showToast === 'function') {
             root.showToast(`Party sync: ${pb.title || 'Now playing'}`);
           }
-          const pos = Number(pb.positionSec) || 0;
-          if (!pb.isYouTube && pos > 2 && root.audioEl) {
-            const seekOnce = () => {
-              try {
-                if (Math.abs((root.audioEl.currentTime || 0) - pos) > 3) root.audioEl.currentTime = pos;
-              } catch (_) {}
-            };
-            if (root.audioEl.readyState >= 1) seekOnce();
-            else if (typeof root.audioEl.addEventListener === 'function') {
-              root.audioEl.addEventListener('loadedmetadata', seekOnce, { once: true });
+          if (!pb.isYouTube && targetPos > 1.2 && a) {
+            const seekOnce = () => alignAudioDrift(a, targetPos, pb.isPlaying);
+            if (a.readyState >= 1) seekOnce();
+            else if (typeof a.addEventListener === 'function') {
+              a.addEventListener('loadedmetadata', seekOnce, { once: true });
             }
           }
           setTimeout(() => {
@@ -317,18 +410,22 @@
         if (root.state && Boolean(root.state.isPlaying) !== Boolean(pb.isPlaying)) {
           if (typeof root.togglePlayPause === 'function') root.togglePlayPause();
         }
-        const pos = Number(pb.positionSec) || 0;
-        if (!pb.isYouTube && pos > 2 && root.audioEl && root.audioEl.readyState >= 1) {
-          try {
-            if (Math.abs((root.audioEl.currentTime || 0) - pos) > 4) root.audioEl.currentTime = pos;
-          } catch (_) {}
+        if (!pb.isYouTube && a && a.readyState >= 1) {
+          alignAudioDrift(a, targetPos, pb.isPlaying);
         }
       }
       const modal = root.document && root.document.getElementById('svara-party-modal');
       if (modal && modal.classList.contains('is-open')) renderModal();
     } finally {
-      setTimeout(() => { suppressSyncBroadcast = false; }, 160);
+      setTimeout(() => { suppressSyncBroadcast = false; }, 180);
     }
+  }
+
+  function getNextQueueTrack() {
+    if (!root.state || !Array.isArray(root.state.queue)) return null;
+    const next = root.state.queue[(root.state.currentIndex || 0) + 1];
+    if (!next || next.isYouTube || !next.previewUrl) return null;
+    return { trackId: next.id || null, previewUrl: next.previewUrl };
   }
 
   function syncFromPlayer(track, positionSec = 0, isPlaying = true) {
@@ -341,7 +438,8 @@
         isPlaying: Boolean(isPlaying)
       };
     }
-    if (suppressSyncBroadcast || !partyState.active || !partyState.isHost || !activeSocket) return;
+    const canSend = partyState.active && (partyState.isHost || partyState.allowGuestControl);
+    if (suppressSyncBroadcast || !canSend || !activeSocket) return;
     if (activeSocket.readyState !== 1 || !track) return;
     try {
       activeSocket.send(JSON.stringify({
@@ -358,10 +456,16 @@
           language: track.language || '',
           durationSec: Number(track.durationSec) || 0,
           positionSec: Number(positionSec) || 0,
-          isPlaying: Boolean(isPlaying)
+          isPlaying: Boolean(isPlaying),
+          nextTrack: getNextQueueTrack()
         }
       }));
     } catch (_) {}
+  }
+
+  function sendPing(ws) {
+    if (!ws || ws.readyState !== 1) return;
+    try { ws.send(JSON.stringify({ type: 'PING', t: Date.now() })); } catch (_) {}
   }
 
   function connectSocket(code, isHost) {
@@ -377,32 +481,49 @@
       const ws = new root.WebSocket(`${base}/api/party/${code}/ws?${qs.toString()}`);
       activeSocket = ws;
       ws.addEventListener('open', () => {
+        sendPing(ws);
+        if (pingTimer) clearInterval(pingTimer);
+        pingTimer = setInterval(() => sendPing(ws), 15000);
         if (isHost && typeof root.getCurrentTrack === 'function') {
           const curr = root.getCurrentTrack();
+          const a = getAudioEl();
           if (curr && root.state) {
-            const pos = (!curr.isYouTube && root.audioEl ? root.audioEl.currentTime : 0) || 0;
+            const pos = (!curr.isYouTube && a ? a.currentTime : 0) || 0;
             syncFromPlayer(curr, pos, root.state.isPlaying);
           }
           if (hostHeartbeatTimer) clearInterval(hostHeartbeatTimer);
           hostHeartbeatTimer = setInterval(() => {
             if (!partyState.active || !partyState.isHost) return;
             const t = typeof root.getCurrentTrack === 'function' ? root.getCurrentTrack() : null;
+            const el = getAudioEl();
             if (t && root.state && root.state.isPlaying) {
-              const p = (!t.isYouTube && root.audioEl ? root.audioEl.currentTime : 0) || 0;
+              const p = (!t.isYouTube && el ? el.currentTime : 0) || 0;
               syncFromPlayer(t, p, true);
             }
-          }, 5000);
+          }, 3000);
         }
       });
       ws.addEventListener('message', (ev) => {
         try {
           const msg = JSON.parse(ev.data);
-          if (msg.type === 'ROOM_STATE' || msg.type === 'PARTICIPANTS') {
+          if (msg.type === 'PONG' && msg.t && msg.serverNow) {
+            const rtt = Math.max(0, Date.now() - Number(msg.t));
+            partyState.rttMs = Math.round(rtt);
+            clockOffsetMs = Number(msg.serverNow) + (rtt / 2) - Date.now();
+          } else if (msg.type === 'GUEST_CONTROL') {
+            partyState.allowGuestControl = Boolean(msg.allowGuestControl);
+            renderBanner();
+            const modal = root.document && root.document.getElementById('svara-party-modal');
+            if (modal && modal.classList.contains('is-open')) renderModal();
+          } else if (msg.type === 'ROOM_STATE' || msg.type === 'PARTICIPANTS') {
             partyState.count = Number(msg.count) || partyState.count;
             if (msg.maxParticipants) partyState.maxParticipants = clampCapacity(msg.maxParticipants);
+            if (msg.allowGuestControl !== undefined) partyState.allowGuestControl = Boolean(msg.allowGuestControl);
+            if (msg.serverNow) clockOffsetMs = Number(msg.serverNow) - Date.now();
             renderBanner();
             if (msg.playback && !partyState.isHost) applySyncedPlayback(msg.playback);
           } else if (msg.type === 'SYNC_PLAYBACK') {
+            if (msg.serverNow) clockOffsetMs = Number(msg.serverNow) - Date.now();
             applySyncedPlayback(msg.playback);
           } else if (msg.type === 'ERROR') {
             partyState.error = msg.message || 'Could not join room';
@@ -416,6 +537,7 @@
       });
       ws.addEventListener('close', () => {
         if (activeSocket === ws) activeSocket = null;
+        if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
       });
     } catch (_) {}
   }
@@ -432,7 +554,7 @@
       const res = await root.fetch(`${getPartyBaseUrl()}/api/party/create`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ maxParticipants, clientId })
+        body: JSON.stringify({ maxParticipants, clientId, allowGuestControl: partyState.allowGuestControl })
       });
       const data = await res.json();
       if (!res.ok || !data || !data.code) {
@@ -539,10 +661,11 @@
   }
 
   function leaveRoom() {
-    if (hostHeartbeatTimer) {
-      clearInterval(hostHeartbeatTimer);
-      hostHeartbeatTimer = null;
-    }
+    if (hostHeartbeatTimer) { clearInterval(hostHeartbeatTimer); hostHeartbeatTimer = null; }
+    if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+    if (nudgeTimer) { clearTimeout(nudgeTimer); nudgeTimer = null; }
+    const a = getAudioEl();
+    if (a) { try { a.playbackRate = 1; } catch (_) {} }
     if (activeSocket) {
       try { activeSocket.close(1000, 'Left party'); } catch (_) {}
       activeSocket = null;
@@ -551,7 +674,9 @@
     partyState.isHost = false;
     partyState.code = '';
     partyState.hostSecret = '';
+    partyState.allowGuestControl = false;
     partyState.count = 0;
+    partyState.rttMs = 0;
     partyState.error = '';
     renderBanner();
   }
@@ -606,6 +731,7 @@
     closeModal,
     setTab,
     setCapacity,
+    setGuestControl,
     createRoom,
     joinRoom,
     joinRoomFromInput,
