@@ -85,7 +85,13 @@
     const loc = root.location;
     const isCapacitorOrLocal = !loc || loc.protocol === 'capacitor:' || loc.hostname === 'localhost' || loc.hostname === '127.0.0.1';
     const base = isCapacitorOrLocal ? PUBLIC_WEB_URL : `${loc.origin}${loc.pathname}`;
-    return `${base}#party=${clean}`;
+    return `${base}?party=${clean}#party=${clean}`;
+  }
+
+  function isAndroidMobileBrowser() {
+    const ua = (root.navigator && root.navigator.userAgent) || '';
+    const isNative = Boolean(root.Capacitor && typeof root.Capacitor.isNativePlatform === 'function' && root.Capacitor.isNativePlatform());
+    return !isNative && /Android/i.test(ua);
   }
 
   function getAudioEl() {
@@ -112,6 +118,50 @@
     const serverEstNow = Date.now() + clockOffsetMs;
     const elapsedSec = Math.max(0, Math.min(30, (serverEstNow - Number(pb.updatedAt)) / 1000));
     return basePos + elapsedSec;
+  }
+
+  function getCurrentPlayerPosition(track) {
+    if (!track) return 0;
+    if (track.isYouTube && typeof root.getYtPlayer === 'function') {
+      const yt = root.getYtPlayer();
+      if (yt && typeof yt.getCurrentTime === 'function') {
+        try { return Number(yt.getCurrentTime()) || 0; } catch (_) {}
+      }
+    }
+    if (typeof root.getNativePlaybackState === 'function') {
+      const npState = root.getNativePlaybackState();
+      if (npState && npState.trackId === track.id) {
+        return Number(npState.currentTimeSec) || 0;
+      }
+    }
+    const a = getAudioEl();
+    return (a && Number(a.currentTime)) || 0;
+  }
+
+  function alignPlaybackPosition(pb, targetPos) {
+    if (!pb || !Number.isFinite(targetPos) || targetPos < 0) return;
+    if (pb.isYouTube && typeof root.getYtPlayer === 'function') {
+      const yt = root.getYtPlayer();
+      if (yt && typeof yt.getCurrentTime === 'function' && typeof yt.seekTo === 'function') {
+        try {
+          const cur = Number(yt.getCurrentTime()) || 0;
+          if (Math.abs(targetPos - cur) > 2.0) yt.seekTo(targetPos, true);
+        } catch (_) {}
+      }
+      return;
+    }
+    if (typeof root.getNativePlayback === 'function' && typeof root.getNativePlaybackState === 'function') {
+      const np = root.getNativePlayback();
+      const npState = root.getNativePlaybackState();
+      if (np && typeof np.seek === 'function' && npState && npState.trackId === pb.trackId) {
+        const cur = Number(npState.currentTimeSec) || 0;
+        if (Math.abs(targetPos - cur) > 1.8) {
+          np.seek({ positionSec: targetPos }).catch(() => {});
+        }
+        return;
+      }
+    }
+    alignAudioDrift(getAudioEl(), targetPos, pb.isPlaying);
   }
 
   function alignAudioDrift(a, targetPos, isPlaying) {
@@ -286,6 +336,9 @@
           </div>
         ` : `
           <div class="space-y-3">
+            ${(isAndroidMobileBrowser() && partyState.pendingJoinCode) ? `
+              <a href="svara://party/${partyState.pendingJoinCode}" class="block w-full py-2.5 rounded-xl accent-soft-bg text-center text-xs font-semibold">Open in Svara App (${partyState.pendingJoinCode})</a>
+            ` : ''}
             <p class="text-[11px] text-mut leading-relaxed">Enter a friend's 6-character room code (or open their <code class="px-1 rounded subtle-bg">#party=CODE</code> link).</p>
             <input id="party-join-code" type="text" maxlength="8" value="${partyState.pendingJoinCode || ''}" placeholder="Enter room code (e.g. FK6GBT)" class="w-full px-3 py-2 rounded-xl subtle-bg text-sm uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
             <button type="button" onclick="window.SvaraParty.joinRoomFromInput()" class="w-full py-2.5 rounded-xl accent-bg text-xs font-semibold">Join Party</button>
@@ -391,11 +444,15 @@
           if (typeof root.showToast === 'function') {
             root.showToast(`Party sync: ${pb.title || 'Now playing'}`);
           }
-          if (!pb.isYouTube && targetPos > 1.2 && a) {
-            const seekOnce = () => alignAudioDrift(a, targetPos, pb.isPlaying);
-            if (a.readyState >= 1) seekOnce();
-            else if (typeof a.addEventListener === 'function') {
-              a.addEventListener('loadedmetadata', seekOnce, { once: true });
+          if (targetPos > 1.2) {
+            if (!pb.isYouTube && a) {
+              const seekOnce = () => alignPlaybackPosition(pb, getCompensatedPosition(pb));
+              if (a.readyState >= 1) seekOnce();
+              else if (typeof a.addEventListener === 'function') {
+                a.addEventListener('playing', seekOnce, { once: true });
+              }
+            } else {
+              setTimeout(() => alignPlaybackPosition(pb, getCompensatedPosition(pb)), 900);
             }
           }
           setTimeout(() => {
@@ -410,9 +467,7 @@
         if (root.state && Boolean(root.state.isPlaying) !== Boolean(pb.isPlaying)) {
           if (typeof root.togglePlayPause === 'function') root.togglePlayPause();
         }
-        if (!pb.isYouTube && a && a.readyState >= 1) {
-          alignAudioDrift(a, targetPos, pb.isPlaying);
-        }
+        alignPlaybackPosition(pb, targetPos);
       }
       const modal = root.document && root.document.getElementById('svara-party-modal');
       if (modal && modal.classList.contains('is-open')) renderModal();
@@ -486,19 +541,15 @@
         pingTimer = setInterval(() => sendPing(ws), 15000);
         if (isHost && typeof root.getCurrentTrack === 'function') {
           const curr = root.getCurrentTrack();
-          const a = getAudioEl();
           if (curr && root.state) {
-            const pos = (!curr.isYouTube && a ? a.currentTime : 0) || 0;
-            syncFromPlayer(curr, pos, root.state.isPlaying);
+            syncFromPlayer(curr, getCurrentPlayerPosition(curr), root.state.isPlaying);
           }
           if (hostHeartbeatTimer) clearInterval(hostHeartbeatTimer);
           hostHeartbeatTimer = setInterval(() => {
             if (!partyState.active || !partyState.isHost) return;
             const t = typeof root.getCurrentTrack === 'function' ? root.getCurrentTrack() : null;
-            const el = getAudioEl();
             if (t && root.state && root.state.isPlaying) {
-              const p = (!t.isYouTube && el ? el.currentTime : 0) || 0;
-              syncFromPlayer(t, p, true);
+              syncFromPlayer(t, getCurrentPlayerPosition(t), true);
             }
           }, 3000);
         }
