@@ -251,6 +251,9 @@ class PartyRoom {
     const hostSecret = String(url.searchParams.get('hostSecret') || '').slice(0, 64);
 
     if (request.headers.get('Upgrade') === 'websocket') {
+      if (!this.roomConfig) {
+        return jsonResponse({ error: 'Room not found' }, 404, origin);
+      }
       const gate = this.canAcceptParticipant({ clientId, hostSecret });
       if (!gate.allowed) {
         return jsonResponse({ error: gate.error, count: gate.count, maxParticipants: gate.max }, 429, origin);

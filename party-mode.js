@@ -21,6 +21,8 @@
     selectedCapacity: DEFAULT_MAX,
     tab: 'host',
     pendingJoinCode: '',
+    lastPlayback: null,
+    audioBlocked: false,
     error: ''
   };
 
@@ -125,12 +127,13 @@
 
     if (partyState.active) {
       const inviteUrl = getInviteUrl();
+      const pb = partyState.lastPlayback;
       backdrop.innerHTML = `
-        <div class="party-modal-card space-y-4" role="dialog" aria-label="Party Mode">
+        <div class="party-modal-card space-y-4" role="dialog" aria-label="Party Room">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-base font-semibold">${partyState.isHost ? 'Hosting Party' : 'Joined Party'}</h3>
-              <p class="text-[11px] text-mut">${formatCapacityLabel()} listeners in room</p>
+              <h3 class="text-base font-semibold">${partyState.isHost ? 'Hosting Party' : 'Party Room'}</h3>
+              <p class="text-[11px] text-mut">${formatCapacityLabel()} listeners connected</p>
             </div>
             <button type="button" onclick="window.SvaraParty.closeModal()" class="p-1.5 rounded-lg subtle-bg text-sec text-xs">✕</button>
           </div>
@@ -145,6 +148,22 @@
             <div class="text-[10px] text-mut truncate pt-1">${inviteUrl}</div>
           </div>
 
+          <div class="p-3 rounded-xl surface border border-soft space-y-2">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-mut">Now Syncing</div>
+            ${pb && pb.title ? `
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${pb.art ? `<img src="${pb.art}" alt="" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-[var(--bg-subtle)]" />` : ''}
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-semibold truncate">${pb.title}</div>
+                  <div class="text-[11px] text-mut truncate">${pb.artist || 'Unknown Artist'} • ${pb.isPlaying ? 'Playing' : 'Paused'}</div>
+                </div>
+              </div>
+            ` : `<div class="text-xs text-mut">${partyState.isHost ? 'Play any song in Svara to sync it to friends.' : 'Waiting for host to play a song…'}</div>`}
+            ${!partyState.isHost && partyState.audioBlocked ? `
+              <button type="button" onclick="window.SvaraParty.resumeGuestAudio()" class="w-full py-2 rounded-xl accent-bg text-xs font-semibold">Tap to Enable Synced Audio</button>
+            ` : ''}
+          </div>
+
           <div class="text-xs text-sec space-y-1 leading-relaxed">
             ${partyState.isHost
               ? `<p>1. Share the <strong>Room Code</strong> or <strong>Invite Link</strong> with up to ${partyState.maxParticipants} friends.</p><p>2. Play or pause any song in Svara — everyone in the room hears it in sync.</p>`
@@ -152,7 +171,7 @@
           </div>
 
           <div class="flex items-center gap-2">
-            <button type="button" onclick="window.SvaraParty.closeModal()" class="flex-1 py-2 rounded-xl subtle-bg text-xs font-semibold text-sec">Done</button>
+            <button type="button" onclick="window.SvaraParty.closeModal()" class="flex-1 py-2 rounded-xl subtle-bg text-xs font-semibold text-sec">Minimize</button>
             <button type="button" onclick="window.SvaraParty.leaveRoom(); window.SvaraParty.closeModal();" class="flex-1 py-2 rounded-xl border border-soft text-xs font-semibold text-[var(--warm)]">${partyState.isHost ? 'End Party' : 'Leave Party'}</button>
           </div>
         </div>
@@ -228,12 +247,36 @@
     renderModal();
   }
 
-  function applySyncedPlayback(pb) {
+  function unlockAudioForMobile() {
+    try {
+      const a = root.audioEl || (root.document && root.document.querySelector('audio'));
+      if (a && a.paused && !a.getAttribute('src')) {
+        a.muted = true;
+        const p = a.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => { a.pause(); a.muted = false; }).catch(() => { a.muted = false; });
+        } else {
+          a.muted = false;
+        }
+      }
+    } catch (_) {}
+  }
+
+  function resumeGuestAudio() {
+    partyState.audioBlocked = false;
+    if (partyState.lastPlayback) {
+      applySyncedPlayback(partyState.lastPlayback, true);
+    }
+    renderModal();
+  }
+
+  function applySyncedPlayback(pb, forceReload = false) {
     if (!pb || !pb.trackId || partyState.isHost) return;
+    partyState.lastPlayback = pb;
     suppressSyncBroadcast = true;
     try {
       const curr = typeof root.getCurrentTrack === 'function' ? root.getCurrentTrack() : null;
-      if (!curr || curr.id !== pb.trackId) {
+      if (forceReload || !curr || curr.id !== pb.trackId) {
         if (typeof root.playTrackList === 'function' && (pb.previewUrl || pb.videoId)) {
           root.playTrackList([{
             id: pb.trackId,
@@ -262,6 +305,13 @@
               root.audioEl.addEventListener('loadedmetadata', seekOnce, { once: true });
             }
           }
+          setTimeout(() => {
+            if (pb.isPlaying && root.state && !root.state.isPlaying) {
+              partyState.audioBlocked = true;
+              const modal = root.document && root.document.getElementById('svara-party-modal');
+              if (modal && modal.classList.contains('is-open')) renderModal();
+            }
+          }, 700);
         }
       } else {
         if (root.state && Boolean(root.state.isPlaying) !== Boolean(pb.isPlaying)) {
@@ -274,12 +324,23 @@
           } catch (_) {}
         }
       }
+      const modal = root.document && root.document.getElementById('svara-party-modal');
+      if (modal && modal.classList.contains('is-open')) renderModal();
     } finally {
       setTimeout(() => { suppressSyncBroadcast = false; }, 160);
     }
   }
 
   function syncFromPlayer(track, positionSec = 0, isPlaying = true) {
+    if (track) {
+      partyState.lastPlayback = {
+        trackId: track.id || null,
+        title: track.title || '',
+        artist: track.artist || '',
+        art: track.art || '',
+        isPlaying: Boolean(isPlaying)
+      };
+    }
     if (suppressSyncBroadcast || !partyState.active || !partyState.isHost || !activeSocket) return;
     if (activeSocket.readyState !== 1 || !track) return;
     try {
@@ -410,20 +471,33 @@
     if (typeof root.fetch === 'function' && !opts.skipNetwork) {
       try {
         const infoRes = await root.fetch(`${getPartyBaseUrl()}/api/party/${clean}/info`);
-        if (infoRes.ok) {
-          const info = await infoRes.json();
-          if (info && info.full && !opts.isHostReconnect) {
-            const max = clampCapacity(info.maxParticipants || DEFAULT_MAX);
-            partyState.error = `Room is full (max ${max} listeners)`;
-            renderModal();
-            return false;
-          }
-          if (info && info.maxParticipants) {
-            opts = Object.assign({}, opts, { maxParticipants: info.maxParticipants, count: info.count });
-          }
+        if (!infoRes.ok) {
+          partyState.error = 'Could not verify room — try again';
+          renderModal();
+          return false;
         }
-      } catch (_) {}
+        const info = await infoRes.json();
+        if (!info || !info.exists) {
+          partyState.error = `Room "${clean}" not found — check the code`;
+          renderModal();
+          return false;
+        }
+        if (info.full && !opts.isHostReconnect) {
+          const max = clampCapacity(info.maxParticipants || DEFAULT_MAX);
+          partyState.error = `Room is full (max ${max} listeners)`;
+          renderModal();
+          return false;
+        }
+        if (info.maxParticipants) {
+          opts = Object.assign({}, opts, { maxParticipants: info.maxParticipants, count: info.count });
+        }
+      } catch (_) {
+        partyState.error = 'Network error — could not reach Party server';
+        renderModal();
+        return false;
+      }
     }
+    unlockAudioForMobile();
     const max = clampCapacity(opts.maxParticipants || DEFAULT_MAX);
     const current = Number(opts.count) || 1;
     if (current >= max && !opts.isHostReconnect) {
@@ -538,6 +612,7 @@
     createRoom,
     joinRoom,
     joinRoomFromInput,
+    resumeGuestAudio,
     syncFromPlayer,
     copyCode,
     copyInvite,
