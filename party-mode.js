@@ -153,10 +153,10 @@
     if (typeof root.getNativePlayback === 'function' && typeof root.getNativePlaybackState === 'function') {
       const np = root.getNativePlayback();
       const npState = root.getNativePlaybackState();
-      if (np && typeof np.seek === 'function' && npState && npState.trackId === pb.trackId) {
+      if (np && typeof np.seekTo === 'function' && npState && npState.trackId === pb.trackId) {
         const cur = Number(npState.currentTimeSec) || 0;
         if (Math.abs(targetPos - cur) > 1.8) {
-          np.seek({ positionSec: targetPos }).catch(() => {});
+          np.seekTo({ positionSec: targetPos }).catch(() => {});
         }
         return;
       }
@@ -410,6 +410,15 @@
     } catch (_) {}
   }
 
+  function onYtPlaying() {
+    if (!partyState.active || !partyState.lastPlayback) return;
+    const pb = partyState.lastPlayback;
+    if (pb.senderId && pb.senderId === getClientId()) return;
+    if (partyState.isHost && !partyState.allowGuestControl) return;
+    if (pb.isYouTube) {
+      alignPlaybackPosition(pb, getCompensatedPosition(pb));
+    }
+  }
   function resumeGuestAudio() {
     partyState.audioBlocked = false;
     if (partyState.lastPlayback) {
@@ -454,7 +463,8 @@
                 a.addEventListener('playing', seekOnce, { once: true });
               }
             } else {
-              setTimeout(() => alignPlaybackPosition(pb, getCompensatedPosition(pb)), 900);
+              setTimeout(() => alignPlaybackPosition(pb, getCompensatedPosition(pb)), 1200);
+              setTimeout(() => alignPlaybackPosition(pb, getCompensatedPosition(pb)), 2600);
             }
           }
           setTimeout(() => {
@@ -789,6 +799,7 @@
     joinRoom,
     joinRoomFromInput,
     resumeGuestAudio,
+    onYtPlaying,
     syncFromPlayer,
     copyCode,
     copyInvite,

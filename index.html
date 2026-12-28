@@ -75,7 +75,7 @@
   <script src="./beta-ai.js?v=20261225f"></script>
   <script src="./pro-features.js?v=20261225f"></script>
   <script>window.SVARA_PARTY_URL = 'https://svara-party-worker.grandhi-12103606.workers.dev';</script>
-  <script defer src="./party-mode.js?v=20261228j"></script>
+  <script defer src="./party-mode.js?v=20261228k"></script>
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
 
@@ -1141,6 +1141,9 @@
                 state.isPlaying = true;
                 resumeVibeTracker();
                 updatePlayerUI();
+                if (window.SvaraParty && typeof window.SvaraParty.onYtPlaying === 'function') {
+                  window.SvaraParty.onYtPlaying();
+                }
               } else if (ev.data === YT.PlayerState.PAUSED) {
                 const curr = getCurrentTrack();
                 if (curr && curr.isYouTube) {
@@ -3050,12 +3053,18 @@
         try { ytPlayer.seekTo(clamped, true); } catch (_) {}
         updateProgressUI(clamped, dur);
         syncMediaPosition(clamped, dur, false, true);
+        if (window.SvaraParty && typeof window.SvaraParty.syncFromPlayer === 'function') {
+          window.SvaraParty.syncFromPlayer(track, clamped, state.isPlaying);
+        }
       } else if (!track.isYouTube && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
         const clamped = Math.min(target, audioEl.duration);
         lastAudioProgressTime = clamped;
         audioEl.currentTime = clamped;
         updateProgressUI(clamped, audioEl.duration);
         syncMediaPosition(clamped, audioEl.duration, false, true);
+        if (window.SvaraParty && typeof window.SvaraParty.syncFromPlayer === 'function') {
+          window.SvaraParty.syncFromPlayer(track, clamped, state.isPlaying);
+        }
       }
     }
 
