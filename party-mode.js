@@ -25,6 +25,8 @@
     lastPlayback: null,
     audioBlocked: false,
     rttMs: 0,
+    connected: false,
+    reconnecting: false,
     error: ''
   };
 
@@ -34,6 +36,8 @@
   let hostHeartbeatTimer = null;
   let pingTimer = null;
   let nudgeTimer = null;
+  let reconnectTimer = null;
+  let reconnectAttempts = 0;
   let clockOffsetMs = 0;
   let preloadEl = null;
   let lastPreloadUrl = '';
@@ -208,10 +212,11 @@
       main.insertBefore(banner, main.firstChild);
     }
     const modeTag = partyState.allowGuestControl ? 'Open DJ' : 'Host DJ';
+    const connTag = partyState.connected ? 'Live' : (partyState.reconnecting ? 'Reconnecting…' : 'Connecting…');
     banner.innerHTML = `
       <div class="flex items-center gap-2 min-w-0">
         <button type="button" onclick="window.SvaraParty.openModal()" class="font-semibold text-[var(--accent)] hover:underline">Party ${partyState.code}</button>
-        <span class="text-mut tabular-nums" data-party-capacity>${formatCapacityLabel()} • ${modeTag}</span>
+        <span class="text-mut tabular-nums" data-party-capacity>${formatCapacityLabel()} • ${modeTag} • ${connTag}</span>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" onclick="window.SvaraParty.copyCode()" class="px-2 py-1 rounded-lg subtle-bg text-xs font-medium text-sec hover:text-[var(--text-primary)]">Code</button>
@@ -548,6 +553,10 @@
       const ws = new root.WebSocket(`${base}/api/party/${code}/ws?${qs.toString()}`);
       activeSocket = ws;
       ws.addEventListener('open', () => {
+        partyState.connected = true;
+        partyState.reconnecting = false;
+        reconnectAttempts = 0;
+        renderBanner();
         sendPing(ws);
         if (pingTimer) clearInterval(pingTimer);
         pingTimer = setInterval(() => sendPing(ws), 15000);
@@ -601,6 +610,20 @@
       ws.addEventListener('close', () => {
         if (activeSocket === ws) activeSocket = null;
         if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+        partyState.connected = false;
+        if (partyState.active && partyState.code) {
+          partyState.reconnecting = true;
+          renderBanner();
+          const delay = Math.min(8000, 1000 * Math.pow(2, Math.min(3, reconnectAttempts)));
+          reconnectAttempts += 1;
+          if (reconnectTimer) clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            if (partyState.active && partyState.code && !activeSocket) {
+              connectSocket(partyState.code, partyState.isHost);
+            }
+          }, delay);
+        }
       });
     } catch (_) {}
   }
@@ -724,6 +747,10 @@
   }
 
   function leaveRoom() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    reconnectAttempts = 0;
+    partyState.connected = false;
+    partyState.reconnecting = false;
     if (hostHeartbeatTimer) { clearInterval(hostHeartbeatTimer); hostHeartbeatTimer = null; }
     if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
     if (nudgeTimer) { clearTimeout(nudgeTimer); nudgeTimer = null; }
