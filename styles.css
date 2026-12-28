@@ -832,3 +832,38 @@
 html:not(.dark) .calm-mood-tile {
   background: linear-gradient(135deg, var(--bg-surface) 0%, rgba(var(--ambient-rgb, 62, 107, 75), 0.09) 100%);
 }
+
+/* Up Next Queue Drag-and-Drop */
+.queue-drag-handle {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.queue-row {
+  position: relative;
+}
+.queue-row.is-dragging {
+  z-index: 20;
+  opacity: 0.96;
+  background: var(--bg-surface);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--border-soft);
+  pointer-events: none;
+}
+.queue-row.drop-before::before,
+.queue-row.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.queue-row.drop-before::before {
+  top: -3px;
+}
+.queue-row.drop-after::after {
+  bottom: -3px;
+}

@@ -61,12 +61,12 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=20261226i" />
+  <link rel="stylesheet" href="./styles.css?v=20261228b" />
   <link rel="stylesheet" href="./customize.css?v=20261225f" />
   <link rel="stylesheet" href="./pro-features.css?v=20261225f" />
   <link rel="stylesheet" href="./ferrofluid.css?v=20261228d" />
   <script src="./elastic-search.js?v=20261228a"></script>
-  <script src="./smart-search.js?v=20261228a"></script>
+  <script src="./smart-search.js?v=20261228b"></script>
   <script src="./community-albums.js?v=20261226j"></script>
   <script src="./albums.js?v=20261226i"></script>
   <script src="./customize.js?v=20261226i"></script>
@@ -226,6 +226,9 @@
           <button id="btn-open-shortcuts" title="Keyboard Shortcuts (?)" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-xs font-medium text-sec transition-colors">
             <i data-lucide="command" class="w-3.5 h-3.5"></i>
             <span>Shortcuts</span>
+          </button>
+          <button id="btn-open-drive" type="button" onclick="window.SvaraPro && window.SvaraPro.openDriveMode()" title="Driving Mode" class="p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors">
+            <i data-lucide="car" class="w-4 h-4"></i>
           </button>
           <button id="btn-toggle-queue" title="Up Next Queue (Q)" class="p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors relative">
             <i data-lucide="list-music" class="w-4 h-4"></i>
@@ -1122,11 +1125,13 @@
                 ytConsecutiveErrors = 0;
                 setYtMiniStatus('', null);
                 state.isPlaying = true;
+                resumeVibeTracker();
                 updatePlayerUI();
               } else if (ev.data === YT.PlayerState.PAUSED) {
                 const curr = getCurrentTrack();
                 if (curr && curr.isYouTube) {
                   state.isPlaying = false;
+                  pauseVibeTracker();
                   updatePlayerUI();
                 }
               }
@@ -1496,6 +1501,7 @@
       audioConsecutiveErrors = 0;
       isRecoveringAudio = false;
       clearAudioStallTimer();
+      resumeVibeTracker();
       if (mediaSourceNode) resumeAudioCtxIfNeeded();
     });
 
@@ -1516,6 +1522,7 @@
       if (state.isPlaying) {
         playbackGen += 1;
         state.isPlaying = false;
+        pauseVibeTracker();
         clearAudioStallTimer();
         cancelFade();
         updatePlayerUI();
@@ -1621,14 +1628,39 @@
           : (topTasteArtist || langObj.query);
         const saavnRes = await fetchJioSaavnTracks(query, curr.language || langObj.label, 1 + Math.floor(Math.random() * 2), 20);
         const existingIds = new Set(state.queue.map(t => t.id));
-        const additions = saavnRes.tracks.filter(t => t.id && !existingIds.has(t.id));
+        const rawAdditions = Array.isArray(saavnRes && saavnRes.tracks) ? saavnRes.tracks : [];
+        const cachedLang = (state.languageTracks && state.languageTracks[state.selectedLanguage]) || [];
+        const cachedLatest = (state.latestTracks && state.latestTracks[state.selectedLanguage]) || [];
+        const candidatePool = dedupeTracks([...rawAdditions, ...cachedLang, ...cachedLatest]);
+        const additions = candidatePool.filter(t => t.id && !existingIds.has(t.id) && !isLiveRadioTrack(t));
         if (additions.length === 0) return false;
-        const boosted = shuffleArray(additions)
-          .sort((a, b) => getTasteBoost(b) - getTasteBoost(a));
-        const nextBatch = shuffleArray(boosted.slice(0, 14)).slice(0, 12);
+
+        let nextBatch = [];
+        if (window.SvaraSmartSearch && typeof window.SvaraSmartSearch.rankUpNext === 'function' && vibeSession) {
+          const seedTrack = !isLiveRadioTrack(curr) ? curr : null;
+          const excludeIds = Array.from(existingIds);
+          const recentArtists = state.queue
+            .slice(Math.max(0, state.currentIndex - 2), state.currentIndex + 1)
+            .map(t => getPrimaryArtist(t))
+            .filter(Boolean);
+          nextBatch = window.SvaraSmartSearch.rankUpNext(seedTrack, additions, {
+            sessionState: vibeSession.getState(),
+            coPlayStore,
+            excludeIds,
+            recentArtists,
+            maxConsecutiveArtist: 2,
+            preferredSources: ['jiosaavn', 'audius', 'radio', 'youtube'],
+            limit: 12
+          });
+        }
+        if (!Array.isArray(nextBatch) || nextBatch.length === 0) {
+          const boosted = shuffleArray(additions)
+            .sort((a, b) => getTasteBoost(b) - getTasteBoost(a));
+          nextBatch = shuffleArray(boosted.slice(0, 14)).slice(0, 12);
+        }
         state.queue = [...state.queue, ...nextBatch];
         renderQueue();
-        showToast(`Auto-Queue added ${Math.min(12, additions.length)} similar songs`);
+        showToast(`Auto-Queue added ${nextBatch.length} similar songs`);
         return true;
       } catch (e) {
         return false;
@@ -1643,6 +1675,7 @@
         cancelSleepTimer(true);
         playbackGen += 1;
         state.isPlaying = false;
+        pauseVibeTracker();
         clearAudioStallTimer();
         stopYouTube();
         internalPauseAudio();
@@ -1651,12 +1684,14 @@
         return;
       }
       if (state.repeatMode === 'one') {
-        playTrackAt(state.currentIndex);
+        playTrackAt(state.currentIndex, { isRepeatOne: true });
         return;
       }
+      const endedTrack = getCurrentTrack();
+      recordVibeEnded(endedTrack);
       if (state.currentIndex >= state.queue.length - 1 && state.autoQueue) {
         const myGen = playbackGen;
-        const endedTrackId = getCurrentTrack()?.id;
+        const endedTrackId = endedTrack?.id;
         const added = await tryAutoQueueMore();
         if (myGen !== playbackGen || !state.isPlaying || getCurrentTrack()?.id !== endedTrackId) return;
         if (added) {
@@ -1701,15 +1736,18 @@
     function playTrackAt(index, opts = {}) {
       if (index < 0 || index >= state.queue.length) return;
       const prevTrack = opts.prevTrack || getCurrentTrack();
-      if (prevTrack && state.queue[index] && state.queue[index].id !== prevTrack.id) {
+      const nextTrack = state.queue[index];
+      if (prevTrack && nextTrack && nextTrack.id !== prevTrack.id) {
         handleSessionTasteBeforeSwitch(prevTrack, opts);
       }
+      recordVibeSwitch(prevTrack, nextTrack, opts);
       playbackGen += 1;
       const myGen = playbackGen;
       state.currentIndex = index;
       const track = getCurrentTrack();
       if (!track) return;
       startSessionTasteTrack(track);
+      startVibeTracker(track);
       state.isPlaying = true;
       audioRetryCount = 0;
       lastRetryResumeAt = 0;
@@ -1785,6 +1823,7 @@
         playbackGen += 1;
         const myGen = playbackGen;
         state.isPlaying = false;
+        pauseVibeTracker();
         isRecoveringAudio = false;
         clearAudioStallTimer();
         clearPendingMetadataHandler();
@@ -1806,6 +1845,7 @@
         playbackGen += 1;
         const myGen = playbackGen;
         state.isPlaying = true;
+        resumeVibeTracker();
         if (track.isYouTube && track.videoId) {
           if (ytReady && ytPlayer && typeof ytPlayer.playVideo === 'function') {
             try { ytPlayer.playVideo(); } catch (e) { startYouTube(track.videoId); }
@@ -1922,6 +1962,13 @@
         state.likedTracks = [track, ...state.likedTracks];
         saveStorage('svara_likes', state.likedTracks);
         try { rewardSessionTaste(track, 2); } catch (e) { console.warn('Taste update failed', e); }
+        if (vibeSession && !isLiveRadioTrack(track)) {
+          try {
+            const curr = getCurrentTrack();
+            const lSec = (curr && curr.id === track.id) ? getVibeListenedSec() : 30;
+            vibeSession.recordPlay(track, { liked: true, listenedSec: lSec, durationSec: getSafeTrackDuration(track) });
+          } catch (_) {}
+        }
         showToast(`Saved "${track.title}" to Liked Songs`);
       }
 
@@ -4148,6 +4195,153 @@
       updatePlayerUI();
     };
 
+    window.renderQueue = renderQueue;
+    window.moveQueueItem = function(idx, delta) {
+      if (!Array.isArray(state.queue)) return;
+      const to = idx + delta;
+      if (to < 0 || to >= state.queue.length) return;
+      const [item] = state.queue.splice(idx, 1);
+      state.queue.splice(to, 0, item);
+      if (state.currentIndex === idx) state.currentIndex = to;
+      else if (idx < state.currentIndex && to >= state.currentIndex) state.currentIndex -= 1;
+      else if (idx > state.currentIndex && to <= state.currentIndex) state.currentIndex += 1;
+      renderQueue();
+    };
+
+    function reorderQueueItem(fromIdx, toIdx) {
+      if (!Array.isArray(state.queue)) return;
+      if (fromIdx < 0 || fromIdx >= state.queue.length) return;
+      if (toIdx < 0 || toIdx >= state.queue.length || fromIdx === toIdx) return;
+      const [item] = state.queue.splice(fromIdx, 1);
+      state.queue.splice(toIdx, 0, item);
+      if (state.currentIndex === fromIdx) state.currentIndex = toIdx;
+      else if (fromIdx < state.currentIndex && toIdx >= state.currentIndex) state.currentIndex -= 1;
+      else if (fromIdx > state.currentIndex && toIdx <= state.currentIndex) state.currentIndex += 1;
+      renderQueue();
+    }
+
+    let queueDragBound = false;
+    function initQueueDragAndDrop() {
+      if (queueDragBound) return;
+      const list = document.getElementById('queue-list');
+      if (!list) return;
+      queueDragBound = true;
+
+      let dragState = null;
+      let autoScrollRaf = null;
+
+      function stopAutoScroll() {
+        if (autoScrollRaf) {
+          cancelAnimationFrame(autoScrollRaf);
+          autoScrollRaf = null;
+        }
+      }
+
+      function clearDropIndicators() {
+        list.querySelectorAll('.queue-row').forEach(r => {
+          r.classList.remove('is-dragging', 'drop-before', 'drop-after');
+          r.style.transform = '';
+        });
+      }
+
+      function computeTargetIdx(clientY) {
+        const rows = Array.from(list.querySelectorAll('.queue-row'));
+        if (!rows.length || !dragState) return dragState ? dragState.fromIdx : 0;
+        let targetIdx = dragState.fromIdx;
+        let insertSlot = dragState.fromIdx;
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i];
+          const rIdx = Number(r.getAttribute('data-queue-idx'));
+          const rect = r.getBoundingClientRect();
+          const mid = rect.top + rect.height / 2;
+          if (clientY < mid) {
+            insertSlot = rIdx;
+            break;
+          }
+          insertSlot = rIdx + 1;
+        }
+        targetIdx = insertSlot > dragState.fromIdx ? insertSlot - 1 : insertSlot;
+        targetIdx = Math.max(0, Math.min(state.queue.length - 1, targetIdx));
+        rows.forEach(r => {
+          r.classList.remove('drop-before', 'drop-after');
+          const rIdx = Number(r.getAttribute('data-queue-idx'));
+          if (rIdx === dragState.fromIdx) return;
+          if (insertSlot === rIdx) r.classList.add('drop-before');
+          else if (insertSlot === state.queue.length && rIdx === state.queue.length - 1) r.classList.add('drop-after');
+        });
+        return targetIdx;
+      }
+
+      function stepAutoScroll() {
+        if (!dragState) return;
+        const rect = list.getBoundingClientRect();
+        const edge = 44;
+        let speed = 0;
+        if (dragState.lastY < rect.top + edge) {
+          speed = -Math.max(3, Math.round((rect.top + edge - dragState.lastY) / 4));
+        } else if (dragState.lastY > rect.bottom - edge) {
+          speed = Math.max(3, Math.round((dragState.lastY - (rect.bottom - edge)) / 4));
+        }
+        if (speed !== 0) {
+          list.scrollTop += speed;
+          dragState.targetIdx = computeTargetIdx(dragState.lastY);
+        }
+        autoScrollRaf = requestAnimationFrame(stepAutoScroll);
+      }
+
+      list.addEventListener('pointerdown', (e) => {
+        const handle = e.target && e.target.closest ? e.target.closest('.queue-drag-handle') : null;
+        if (!handle) return;
+        const row = handle.closest('.queue-row');
+        if (!row) return;
+        const fromIdx = Number(row.getAttribute('data-queue-idx'));
+        if (!Number.isFinite(fromIdx) || fromIdx === state.currentIndex) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+        window._queueDragSuppressClick = true;
+
+        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+        row.classList.add('is-dragging');
+        dragState = {
+          pointerId: e.pointerId,
+          handle,
+          row,
+          fromIdx,
+          targetIdx: fromIdx,
+          startY: e.clientY,
+          lastY: e.clientY
+        };
+        stopAutoScroll();
+        autoScrollRaf = requestAnimationFrame(stepAutoScroll);
+      });
+
+      list.addEventListener('pointermove', (e) => {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        e.preventDefault();
+        dragState.lastY = e.clientY;
+        const dy = e.clientY - dragState.startY;
+        dragState.row.style.transform = `translateY(${dy}px) scale(1.015)`;
+        dragState.targetIdx = computeTargetIdx(e.clientY);
+      });
+
+      function finishDrag(e) {
+        if (!dragState || (e && e.pointerId !== undefined && e.pointerId !== dragState.pointerId)) return;
+        const { fromIdx, targetIdx, handle, pointerId } = dragState;
+        dragState = null;
+        stopAutoScroll();
+        try { if (handle && handle.hasPointerCapture && handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId); } catch (_) {}
+        clearDropIndicators();
+        setTimeout(() => { window._queueDragSuppressClick = false; }, 160);
+        if (targetIdx !== fromIdx) {
+          reorderQueueItem(fromIdx, targetIdx);
+        }
+      }
+
+      list.addEventListener('pointerup', finishDrag);
+      list.addEventListener('pointercancel', finishDrag);
+    }
+
     function renderQueue() {
       const list = document.getElementById('queue-list');
       const badge = document.getElementById('queue-badge');
@@ -4156,10 +4350,21 @@
       badge.textContent = state.queue.length;
       badge.classList.toggle('hidden', state.queue.length === 0);
 
+      initQueueDragAndDrop();
+
       list.innerHTML = state.queue.map((t, idx) => {
         const isCurrent = idx === state.currentIndex;
         return `
-          <div onclick="playTrackAt(${idx})" class="group flex items-center gap-2.5 p-2 rounded-xl cursor-pointer transition-colors ${isCurrent ? 'accent-soft-bg' : 'hover:bg-[var(--bg-hover)]'}">
+          <div data-queue-idx="${idx}" onclick="if(window._queueDragSuppressClick)return;playTrackAt(${idx})" class="queue-row group flex items-center gap-2 p-2 rounded-xl cursor-pointer transition-colors ${isCurrent ? 'accent-soft-bg' : 'hover:bg-[var(--bg-hover)]'}">
+            ${isCurrent ? '' : `
+              <button type="button" onclick="event.stopPropagation()" aria-label="Drag to reorder" title="Drag to reorder" class="queue-drag-handle p-1 -ml-0.5 rounded-lg text-mut hover:text-[var(--text-primary)] cursor-grab active:cursor-grabbing shrink-0">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                  <circle cx="5.5" cy="3.5" r="1.15"/><circle cx="10.5" cy="3.5" r="1.15"/>
+                  <circle cx="5.5" cy="8" r="1.15"/><circle cx="10.5" cy="8" r="1.15"/>
+                  <circle cx="5.5" cy="12.5" r="1.15"/><circle cx="10.5" cy="12.5" r="1.15"/>
+                </svg>
+              </button>
+            `}
             <img src="${t.art || DEFAULT_ART}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-[var(--bg-subtle)]" />
             <div class="min-w-0 flex-1">
               <div class="text-xs font-semibold truncate ${isCurrent ? 'text-[var(--accent)]' : ''}">${escapeHtml(formatDisplayTitle(t.title))}</div>
@@ -4172,9 +4377,13 @@
                 <span class="w-0.5 bg-[var(--accent)] rounded-full eq-bar-3"></span>
               </div>
             ` : `
-              <button onclick="removeFromQueue(${idx}, event)" title="Remove from queue" class="p-1 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--warm)] transition-all shrink-0">
-                <i data-lucide="x" class="w-3.5 h-3.5"></i>
-              </button>
+              <div class="flex items-center gap-0.5 shrink-0">
+                ${idx > 0 ? `<button type="button" onclick="event.stopPropagation();moveQueueItem(${idx},-1)" title="Move up" aria-label="Move up" class="p-1 rounded-lg hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--text-primary)]"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m18 15-6-6-6 6"/></svg></button>` : ''}
+                ${idx < state.queue.length - 1 ? `<button type="button" onclick="event.stopPropagation();moveQueueItem(${idx},1)" title="Move down" aria-label="Move down" class="p-1 rounded-lg hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--text-primary)]"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>` : ''}
+                <button type="button" onclick="removeFromQueue(${idx}, event)" title="Remove from queue" aria-label="Remove from queue" class="p-1 rounded-lg hover:bg-[var(--bg-subtle)] text-mut hover:text-[var(--warm)] transition-all shrink-0">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
             `}
           </div>
         `;
@@ -6094,6 +6303,131 @@
       rewarded: false
     };
 
+    const safeCoPlayStorage = (() => {
+      const mem = new Map();
+      return {
+        getItem(k) {
+          try {
+            if (window.localStorage) return window.localStorage.getItem(k);
+          } catch (_) {}
+          return mem.has(k) ? mem.get(k) : null;
+        },
+        setItem(k, v) {
+          try {
+            if (window.localStorage) {
+              window.localStorage.setItem(k, v);
+              return;
+            }
+          } catch (_) {}
+          mem.set(k, String(v));
+        },
+        removeItem(k) {
+          try {
+            if (window.localStorage) window.localStorage.removeItem(k);
+          } catch (_) {}
+          mem.delete(k);
+        }
+      };
+    })();
+
+    const vibeSession = (window.SvaraSmartSearch && typeof window.SvaraSmartSearch.createVibeSession === 'function')
+      ? window.SvaraSmartSearch.createVibeSession()
+      : null;
+    const coPlayStore = (window.SvaraSmartSearch && typeof window.SvaraSmartSearch.createCoPlayStore === 'function')
+      ? window.SvaraSmartSearch.createCoPlayStore({ storage: safeCoPlayStorage })
+      : null;
+
+    const vibePlaybackTracker = {
+      track: null,
+      accumulatedMs: 0,
+      segmentStartedAt: 0,
+      isPlaying: false,
+      endedTrackId: null,
+      endedListenedSec: 0,
+      endedDurationSec: 0
+    };
+
+    function isLiveRadioTrack(track) {
+      return Boolean(track && (track.source === 'Radio' || track.isLive === true || track.live === true));
+    }
+
+    function getSafeTrackDuration(track) {
+      if (!track) return 0;
+      const d = Number(track.durationSec);
+      if (Number.isFinite(d) && d > 0) return d;
+      if (!track.isYouTube && typeof audioEl !== 'undefined' && audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+        return audioEl.duration;
+      }
+      return 0;
+    }
+
+    function getVibeListenedSec() {
+      let totalMs = vibePlaybackTracker.accumulatedMs || 0;
+      if (vibePlaybackTracker.isPlaying && vibePlaybackTracker.segmentStartedAt > 0) {
+        totalMs += Math.max(0, Date.now() - vibePlaybackTracker.segmentStartedAt);
+      }
+      const sec = totalMs / 1000;
+      return Number.isFinite(sec) && sec > 0 ? Math.round(sec * 10) / 10 : 0;
+    }
+
+    function startVibeTracker(track) {
+      vibePlaybackTracker.track = track || null;
+      vibePlaybackTracker.accumulatedMs = 0;
+      vibePlaybackTracker.segmentStartedAt = track ? Date.now() : 0;
+      vibePlaybackTracker.isPlaying = Boolean(track);
+      vibePlaybackTracker.endedTrackId = null;
+      vibePlaybackTracker.endedListenedSec = 0;
+      vibePlaybackTracker.endedDurationSec = 0;
+    }
+
+    function pauseVibeTracker() {
+      if (!vibePlaybackTracker.isPlaying || !vibePlaybackTracker.segmentStartedAt) return;
+      vibePlaybackTracker.accumulatedMs += Math.max(0, Date.now() - vibePlaybackTracker.segmentStartedAt);
+      vibePlaybackTracker.segmentStartedAt = 0;
+      vibePlaybackTracker.isPlaying = false;
+    }
+
+    function resumeVibeTracker() {
+      if (vibePlaybackTracker.isPlaying || !vibePlaybackTracker.track) return;
+      vibePlaybackTracker.segmentStartedAt = Date.now();
+      vibePlaybackTracker.isPlaying = true;
+    }
+
+    function recordVibeEnded(endedTrack) {
+      if (!endedTrack || isLiveRadioTrack(endedTrack)) return;
+      const listenedSec = getVibeListenedSec();
+      const durationSec = getSafeTrackDuration(endedTrack);
+      if (vibeSession) {
+        try {
+          vibeSession.recordPlay(endedTrack, { completed: true, listenedSec, durationSec });
+        } catch (_) {}
+      }
+      vibePlaybackTracker.endedTrackId = endedTrack.id || null;
+      vibePlaybackTracker.endedListenedSec = listenedSec;
+      vibePlaybackTracker.endedDurationSec = durationSec;
+    }
+
+    function recordVibeSwitch(prevTrack, nextTrack, opts = {}) {
+      if (opts && opts.isRepeatOne) return;
+      if (!prevTrack || isLiveRadioTrack(prevTrack)) return;
+      const isNaturalEnd = Boolean(opts && opts.naturalEnd) || (vibePlaybackTracker.endedTrackId && vibePlaybackTracker.endedTrackId === prevTrack.id);
+      const listenedSec = isNaturalEnd ? vibePlaybackTracker.endedListenedSec : getVibeListenedSec();
+      const durationSec = isNaturalEnd ? vibePlaybackTracker.endedDurationSec : getSafeTrackDuration(prevTrack);
+
+      if (!isNaturalEnd && !opts.isErrorSkip && vibeSession && vibePlaybackTracker.track && vibePlaybackTracker.track.id === prevTrack.id) {
+        try {
+          vibeSession.recordPlay(prevTrack, { skipped: true, listenedSec, durationSec });
+        } catch (_) {}
+      }
+      if (coPlayStore && nextTrack && nextTrack.id && nextTrack.id !== prevTrack.id && !isLiveRadioTrack(nextTrack)) {
+        try {
+          coPlayStore.recordTransition(prevTrack.id, nextTrack.id, isNaturalEnd
+            ? { completed: true, listenedSec, durationSec }
+            : { skipped: true, listenedSec, durationSec });
+        } catch (_) {}
+      }
+    }
+
     function getPrimaryArtist(track) {
       if (!track || !track.artist) return '';
       const raw = decodeHtmlEntities(String(track.artist)).split(/,|&|\bfeat\.?\b|\bft\.?\b/i)[0].trim();
@@ -6916,6 +7250,10 @@
           <button type="button" onclick="toggleLeftSidebar(false); document.getElementById('btn-open-timer')?.click();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
             <i data-lucide="timer" class="w-4 h-4 shrink-0"></i>
             <span>Sleep Timer</span>
+          </button>
+          <button type="button" onclick="toggleLeftSidebar(false); window.SvaraPro && window.SvaraPro.openDriveMode();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
+            <i data-lucide="car" class="w-4 h-4 shrink-0"></i>
+            <span>Driving Mode</span>
           </button>
           <button type="button" onclick="toggleLeftSidebar(false); toggleAiDrawer(true);" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
             <i data-lucide="wand-sparkles" class="w-4 h-4 shrink-0"></i>
