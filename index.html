@@ -64,7 +64,7 @@
   <link rel="stylesheet" href="./styles.css?v=20261228b" />
   <link rel="stylesheet" href="./customize.css?v=20261225f" />
   <link rel="stylesheet" href="./pro-features.css?v=20261225f" />
-  <link rel="stylesheet" href="./party-mode.css?v=20261228c" />
+  <link rel="stylesheet" href="./party-mode.css?v=20261228d" />
   <link rel="stylesheet" href="./ferrofluid.css?v=20261228d" />
   <script src="./elastic-search.js?v=20261228a"></script>
   <script src="./smart-search.js?v=20261228b"></script>
@@ -75,7 +75,7 @@
   <script src="./beta-ai.js?v=20261225f"></script>
   <script src="./pro-features.js?v=20261225f"></script>
   <script>window.SVARA_PARTY_URL = 'https://svara-party-worker.grandhi-12103606.workers.dev';</script>
-  <script defer src="./party-mode.js?v=20261228c"></script>
+  <script defer src="./party-mode.js?v=20261228d"></script>
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
 
@@ -230,13 +230,6 @@
             <i data-lucide="command" class="w-3.5 h-3.5"></i>
             <span>Shortcuts</span>
           </button>
-          <button id="btn-open-drive" type="button" onclick="window.SvaraPro && window.SvaraPro.openDriveMode()" title="Driving Mode" class="p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors">
-            <i data-lucide="car" class="w-4 h-4"></i>
-          </button>
-          <button id="btn-open-party" type="button" data-open-party="1" title="Party Mode (Beta)" class="inline-flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors text-xs font-medium shrink-0">
-            <i data-lucide="users" class="w-4 h-4"></i>
-            <span class="hidden sm:inline">Party</span>
-          </button>
           <button id="btn-toggle-queue" title="Up Next Queue (Q)" class="p-1.5 sm:p-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sec transition-colors relative">
             <i data-lucide="list-music" class="w-4 h-4"></i>
             <span id="queue-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full accent-bg text-[10px] flex items-center justify-center font-semibold">0</span>
@@ -315,6 +308,20 @@
           </div>
 
           <div id="beta-ferrofluid-slot" class="px-3.5 pt-3 shrink-0 ai-stagger" style="--ai-delay: 65ms;"></div>
+          <div id="beta-party-slot" class="px-3.5 pt-2 shrink-0 ai-stagger" style="--ai-delay: 75ms;">
+            <button id="btn-open-party" type="button" data-open-party="1" class="w-full flex items-center justify-between gap-2.5 p-2.5 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] border border-soft text-left transition-colors">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-7 h-7 rounded-lg accent-soft-bg flex items-center justify-center shrink-0">
+                  <i data-lucide="users" class="w-3.5 h-3.5 text-[var(--accent)]"></i>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold truncate">Party Mode</div>
+                  <div class="text-[10px] text-mut truncate">Listen together in sync (10–15)</div>
+                </div>
+              </div>
+              <span id="beta-party-status-pill" class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase accent-soft-bg shrink-0">BETA</span>
+            </button>
+          </div>
 
           <div class="p-3.5 border-b border-soft space-y-2.5 shrink-0 ai-stagger" style="--ai-delay: 90ms;">
             <form id="ai-search-form" class="flex items-center gap-1.5">
@@ -1806,6 +1813,9 @@
 
       updatePlayerUI();
       updateMediaSession(track);
+      if (window.SvaraParty && typeof window.SvaraParty.syncFromPlayer === 'function') {
+        window.SvaraParty.syncFromPlayer(track, 0, state.isPlaying);
+      }
       renderQueue();
       renderCurrentViewIfTrackListVisible();
       if (typeof fetchLyricsForTrack === 'function') {
@@ -1890,6 +1900,9 @@
         }
       }
       updatePlayerUI();
+      if (window.SvaraParty && typeof window.SvaraParty.syncFromPlayer === 'function' && track) {
+        window.SvaraParty.syncFromPlayer(track, (!track.isYouTube && audioEl ? audioEl.currentTime : 0) || 0, state.isPlaying);
+      }
       renderCurrentViewIfTrackListVisible();
     }
 
@@ -7257,10 +7270,6 @@
           <button type="button" onclick="toggleLeftSidebar(false); document.getElementById('btn-open-timer')?.click();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
             <i data-lucide="timer" class="w-4 h-4 shrink-0"></i>
             <span>Sleep Timer</span>
-          </button>
-          <button type="button" onclick="toggleLeftSidebar(false); window.SvaraPro && window.SvaraPro.openDriveMode();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
-            <i data-lucide="car" class="w-4 h-4 shrink-0"></i>
-            <span>Driving Mode</span>
           </button>
           <button type="button" onclick="toggleLeftSidebar(false); window.SvaraParty && window.SvaraParty.openModal();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
             <i data-lucide="users" class="w-4 h-4 shrink-0"></i>

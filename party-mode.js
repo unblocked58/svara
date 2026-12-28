@@ -26,6 +26,7 @@
 
   let activeSocket = null;
   let initialized = false;
+  let suppressSyncBroadcast = false;
 
   function getPartyBaseUrl() {
     return String(root.SVARA_PARTY_URL || DEFAULT_PARTY_URL).replace(/\/+$/, '');
@@ -79,6 +80,10 @@
 
   function renderBanner() {
     if (!root.document || !root.document.body) return;
+    const statusPill = root.document.getElementById('beta-party-status-pill');
+    if (statusPill) {
+      statusPill.textContent = partyState.active ? `${partyState.code} • ${formatCapacityLabel()}` : 'BETA';
+    }
     let banner = root.document.getElementById('svara-party-banner');
     if (!partyState.active) {
       if (banner) banner.remove();
@@ -93,12 +98,13 @@
     }
     banner.innerHTML = `
       <div class="flex items-center gap-2 min-w-0">
-        <span class="font-semibold text-[var(--accent)]">Party ${partyState.code}</span>
+        <button type="button" onclick="window.SvaraParty.openModal()" class="font-semibold text-[var(--accent)] hover:underline">Party ${partyState.code}</button>
         <span class="text-mut tabular-nums" data-party-capacity>${formatCapacityLabel()} listeners</span>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <button type="button" onclick="window.SvaraParty.copyInvite()" class="px-2.5 py-1 rounded-lg subtle-bg text-xs font-medium text-sec hover:text-[var(--text-primary)]">Invite</button>
-        <button type="button" onclick="window.SvaraParty.leaveRoom()" class="px-2.5 py-1 rounded-lg subtle-bg text-xs font-medium text-sec hover:text-[var(--warm)]">Leave</button>
+        <button type="button" onclick="window.SvaraParty.copyCode()" class="px-2 py-1 rounded-lg subtle-bg text-xs font-medium text-sec hover:text-[var(--text-primary)]">Code</button>
+        <button type="button" onclick="window.SvaraParty.copyInvite()" class="px-2 py-1 rounded-lg subtle-bg text-xs font-medium text-sec hover:text-[var(--text-primary)]">Link</button>
+        <button type="button" onclick="window.SvaraParty.leaveRoom()" class="px-2 py-1 rounded-lg subtle-bg text-xs font-medium text-sec hover:text-[var(--warm)]">${partyState.isHost ? 'End' : 'Leave'}</button>
       </div>
     `;
   }
@@ -115,6 +121,44 @@
       });
       root.document.body.appendChild(backdrop);
     }
+
+    if (partyState.active) {
+      const inviteUrl = getInviteUrl();
+      backdrop.innerHTML = `
+        <div class="party-modal-card space-y-4" role="dialog" aria-label="Party Mode">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-semibold">${partyState.isHost ? 'Hosting Party' : 'Joined Party'}</h3>
+              <p class="text-[11px] text-mut">${formatCapacityLabel()} listeners in room</p>
+            </div>
+            <button type="button" onclick="window.SvaraParty.closeModal()" class="p-1.5 rounded-lg subtle-bg text-sec text-xs">✕</button>
+          </div>
+
+          <div class="p-3.5 rounded-2xl subtle-bg border border-soft text-center space-y-2">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-mut">Room Code</div>
+            <div class="text-2xl font-bold tracking-[0.22em] text-[var(--accent)] select-all">${partyState.code}</div>
+            <div class="flex items-center justify-center gap-2 pt-1">
+              <button type="button" onclick="window.SvaraParty.copyCode()" class="px-3 py-1.5 rounded-xl surface border border-soft text-xs font-semibold hover:bg-[var(--bg-hover)]">Copy Code</button>
+              <button type="button" onclick="window.SvaraParty.copyInvite()" class="px-3 py-1.5 rounded-xl accent-bg text-xs font-semibold">Copy Invite Link</button>
+            </div>
+            <div class="text-[10px] text-mut truncate pt-1">${inviteUrl}</div>
+          </div>
+
+          <div class="text-xs text-sec space-y-1 leading-relaxed">
+            ${partyState.isHost
+              ? `<p>1. Share the <strong>Room Code</strong> or <strong>Invite Link</strong> with up to ${partyState.maxParticipants} friends.</p><p>2. Play or pause any song in Svara — everyone in the room hears it in sync.</p>`
+              : `<p>Connected to room <strong>${partyState.code}</strong>. Playback automatically follows the host.</p>`}
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="window.SvaraParty.closeModal()" class="flex-1 py-2 rounded-xl subtle-bg text-xs font-semibold text-sec">Done</button>
+            <button type="button" onclick="window.SvaraParty.leaveRoom(); window.SvaraParty.closeModal();" class="flex-1 py-2 rounded-xl border border-soft text-xs font-semibold text-[var(--warm)]">${partyState.isHost ? 'End Party' : 'Leave Party'}</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
     const capButtons = CAPACITY_OPTIONS.map((cap) => {
       const active = partyState.selectedCapacity === cap;
       return `<button type="button" data-party-cap="${cap}" onclick="window.SvaraParty.setCapacity(${cap})" class="party-cap-btn ${active ? 'is-active' : ''}">${cap}</button>`;
@@ -123,7 +167,10 @@
     backdrop.innerHTML = `
       <div class="party-modal-card space-y-4" role="dialog" aria-label="Party Mode">
         <div class="flex items-center justify-between">
-          <h3 class="text-base font-semibold">Party Mode</h3>
+          <div>
+            <h3 class="text-base font-semibold">Party Mode <span class="ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase accent-soft-bg">Beta</span></h3>
+            <p class="text-[11px] text-mut">Listen together in real-time sync</p>
+          </div>
           <button type="button" onclick="window.SvaraParty.closeModal()" class="p-1.5 rounded-lg subtle-bg text-sec text-xs">✕</button>
         </div>
         <div class="flex gap-2">
@@ -136,11 +183,13 @@
               <div class="text-xs font-medium text-sec mb-1.5">Max listeners (10–15)</div>
               <div class="flex items-center gap-2">${capButtons}</div>
             </div>
+            <p class="text-[11px] text-mut leading-relaxed">Creates a 6-character room code and invite link. Any song you play syncs to friends.</p>
             <button type="button" onclick="window.SvaraParty.createRoom()" class="w-full py-2.5 rounded-xl accent-bg text-xs font-semibold">Start Party (max ${partyState.selectedCapacity})</button>
           </div>
         ` : `
           <div class="space-y-3">
-            <input id="party-join-code" type="text" maxlength="8" value="${partyState.pendingJoinCode || ''}" placeholder="Enter room code" class="w-full px-3 py-2 rounded-xl subtle-bg text-sm uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
+            <p class="text-[11px] text-mut leading-relaxed">Enter a friend's 6-character room code (or open their <code class="px-1 rounded subtle-bg">#party=CODE</code> link).</p>
+            <input id="party-join-code" type="text" maxlength="8" value="${partyState.pendingJoinCode || ''}" placeholder="Enter room code (e.g. FK6GBT)" class="w-full px-3 py-2 rounded-xl subtle-bg text-sm uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
             <button type="button" onclick="window.SvaraParty.joinRoomFromInput()" class="w-full py-2.5 rounded-xl accent-bg text-xs font-semibold">Join Party</button>
           </div>
         `}
@@ -178,6 +227,58 @@
     renderModal();
   }
 
+  function applySyncedPlayback(pb) {
+    if (!pb || !pb.trackId || partyState.isHost) return;
+    suppressSyncBroadcast = true;
+    try {
+      const curr = typeof root.getCurrentTrack === 'function' ? root.getCurrentTrack() : null;
+      if (!curr || curr.id !== pb.trackId) {
+        if (typeof root.playTrackList === 'function' && pb.previewUrl || pb.videoId) {
+          root.playTrackList([{
+            id: pb.trackId,
+            title: pb.title || 'Synced Track',
+            artist: pb.artist || 'Party Host',
+            source: pb.source || 'JioSaavn',
+            previewUrl: pb.previewUrl || '',
+            videoId: pb.videoId || '',
+            isYouTube: Boolean(pb.isYouTube),
+            art: pb.art || '',
+            language: pb.language || 'Music',
+            durationSec: Number(pb.durationSec) || 180
+          }], 0);
+        }
+      } else if (root.state && Boolean(root.state.isPlaying) !== Boolean(pb.isPlaying)) {
+        if (typeof root.togglePlayPause === 'function') root.togglePlayPause();
+      }
+    } finally {
+      setTimeout(() => { suppressSyncBroadcast = false; }, 120);
+    }
+  }
+
+  function syncFromPlayer(track, positionSec = 0, isPlaying = true) {
+    if (suppressSyncBroadcast || !partyState.active || !partyState.isHost || !activeSocket) return;
+    if (activeSocket.readyState !== 1 || !track) return;
+    try {
+      activeSocket.send(JSON.stringify({
+        type: 'SYNC_PLAYBACK',
+        playback: {
+          trackId: track.id || null,
+          title: track.title || '',
+          artist: track.artist || '',
+          source: track.source || '',
+          previewUrl: track.previewUrl || '',
+          videoId: track.videoId || '',
+          isYouTube: Boolean(track.isYouTube),
+          art: track.art || '',
+          language: track.language || '',
+          durationSec: Number(track.durationSec) || 0,
+          positionSec: Number(positionSec) || 0,
+          isPlaying: Boolean(isPlaying)
+        }
+      }));
+    } catch (_) {}
+  }
+
   function connectSocket(code, isHost) {
     if (typeof root.WebSocket !== 'function') return;
     if (activeSocket) {
@@ -190,6 +291,12 @@
     try {
       const ws = new root.WebSocket(`${base}/api/party/${code}/ws?${qs.toString()}`);
       activeSocket = ws;
+      ws.addEventListener('open', () => {
+        if (isHost && typeof root.getCurrentTrack === 'function') {
+          const curr = root.getCurrentTrack();
+          if (curr && root.state) syncFromPlayer(curr, 0, root.state.isPlaying);
+        }
+      });
       ws.addEventListener('message', (ev) => {
         try {
           const msg = JSON.parse(ev.data);
@@ -197,6 +304,9 @@
             partyState.count = Number(msg.count) || partyState.count;
             if (msg.maxParticipants) partyState.maxParticipants = clampCapacity(msg.maxParticipants);
             renderBanner();
+            if (msg.playback && !partyState.isHost) applySyncedPlayback(msg.playback);
+          } else if (msg.type === 'SYNC_PLAYBACK') {
+            applySyncedPlayback(msg.playback);
           } else if (msg.type === 'ERROR') {
             partyState.error = msg.message || 'Could not join room';
             if (msg.code === 'ROOM_FULL') {
@@ -236,7 +346,7 @@
         partyState.count = Math.max(1, Number(data.count) || 1);
         partyState.maxParticipants = clampCapacity(data.maxParticipants || maxParticipants);
         partyState.error = '';
-        closeModal();
+        renderModal();
         renderBanner();
         connectSocket(data.code, true);
         return { code: data.code, maxParticipants: partyState.maxParticipants };
@@ -249,7 +359,7 @@
     partyState.count = 1;
     partyState.maxParticipants = maxParticipants;
     partyState.error = '';
-    closeModal();
+    renderModal();
     renderBanner();
     return { code, maxParticipants };
   }
@@ -292,7 +402,7 @@
     partyState.maxParticipants = max;
     partyState.pendingJoinCode = '';
     partyState.error = '';
-    closeModal();
+    renderModal();
     renderBanner();
     connectSocket(clean, partyState.isHost);
     return true;
@@ -303,12 +413,21 @@
     return joinRoom(inp ? inp.value : partyState.pendingJoinCode);
   }
 
+  function copyCode() {
+    if (!partyState.code) return '';
+    if (root.navigator && root.navigator.clipboard && typeof root.navigator.clipboard.writeText === 'function') {
+      root.navigator.clipboard.writeText(partyState.code).catch(() => {});
+    }
+    if (typeof root.showToast === 'function') root.showToast(`Room code copied: ${partyState.code}`);
+    return partyState.code;
+  }
+
   function copyInvite() {
     const url = getInviteUrl();
     if (root.navigator && root.navigator.clipboard && typeof root.navigator.clipboard.writeText === 'function') {
       root.navigator.clipboard.writeText(url).catch(() => {});
     }
-    if (typeof root.showToast === 'function') root.showToast(`Party link copied: ${partyState.code}`);
+    if (typeof root.showToast === 'function') root.showToast(`Invite link copied: ${partyState.code}`);
     return url;
   }
 
@@ -379,6 +498,8 @@
     createRoom,
     joinRoom,
     joinRoomFromInput,
+    syncFromPlayer,
+    copyCode,
     copyInvite,
     leaveRoom,
     getState

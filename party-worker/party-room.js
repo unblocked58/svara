@@ -290,8 +290,15 @@ class PartyRoom {
         const safePlayback = msg.playback && typeof msg.playback === 'object'
           ? {
               trackId: msg.playback.trackId || null,
-              title: msg.playback.title || '',
-              artist: msg.playback.artist || '',
+              title: String(msg.playback.title || '').slice(0, 140),
+              artist: String(msg.playback.artist || '').slice(0, 140),
+              source: String(msg.playback.source || '').slice(0, 32),
+              previewUrl: String(msg.playback.previewUrl || '').slice(0, 512),
+              videoId: String(msg.playback.videoId || '').slice(0, 32),
+              isYouTube: Boolean(msg.playback.isYouTube),
+              art: String(msg.playback.art || '').slice(0, 512),
+              language: String(msg.playback.language || '').slice(0, 32),
+              durationSec: Number(msg.playback.durationSec) || 0,
               positionSec: Number(msg.playback.positionSec) || 0,
               isPlaying: Boolean(msg.playback.isPlaying),
               updatedAt: Date.now()
