@@ -1,0 +1,54 @@
+.party-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  font-size: 12px;
+}
+
+.party-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.party-modal-backdrop.is-open {
+  display: flex;
+}
+
+.party-modal-card {
+  width: 100%;
+  max-width: 390px;
+  border-radius: 20px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  padding: 18px;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+}
+
+.party-cap-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+.party-cap-btn.is-active {
+  background: var(--accent);
+  color: #fff;
+  border-color: transparent;
+}

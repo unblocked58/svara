@@ -64,6 +64,7 @@
   <link rel="stylesheet" href="./styles.css?v=20261228b" />
   <link rel="stylesheet" href="./customize.css?v=20261225f" />
   <link rel="stylesheet" href="./pro-features.css?v=20261225f" />
+  <link rel="stylesheet" href="./party-mode.css?v=20261228a" />
   <link rel="stylesheet" href="./ferrofluid.css?v=20261228d" />
   <script src="./elastic-search.js?v=20261228a"></script>
   <script src="./smart-search.js?v=20261228b"></script>
@@ -73,6 +74,7 @@
   <script src="./ferrofluid.js?v=20261226h"></script>
   <script src="./beta-ai.js?v=20261225f"></script>
   <script src="./pro-features.js?v=20261225f"></script>
+  <script src="./party-mode.js?v=20261228a"></script>
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
 
@@ -98,67 +100,67 @@
         </button>
       </div>
 
-      <div class="flex flex-col flex-1 min-h-0 p-4 gap-5 overflow-y-auto">
+      <div class="flex flex-col flex-1 min-h-0 p-3 gap-3 overflow-y-auto">
 
       <!-- Primary Nav -->
-      <nav class="flex flex-col gap-1" aria-label="Main Navigation">
-        <button data-nav="home" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left">
+      <nav class="flex flex-col gap-0.5 shrink-0" aria-label="Main Navigation">
+        <button data-nav="home" class="nav-btn flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left">
           <i data-lucide="home" class="w-4 h-4"></i>
           <span>Home</span>
           <span class="ml-auto text-[11px] text-mut">1</span>
         </button>
-        <button data-nav="search" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left">
+        <button data-nav="search" class="nav-btn flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left">
           <i data-lucide="search" class="w-4 h-4"></i>
           <span>Search</span>
           <span class="ml-auto text-[11px] text-mut">2</span>
         </button>
-        <button data-nav="languages" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left">
+        <button data-nav="languages" class="nav-btn flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left">
           <i data-lucide="globe" class="w-4 h-4"></i>
           <span>Languages</span>
           <span class="ml-auto text-[11px] text-mut">3</span>
         </button>
-        <button data-nav="library" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left">
+        <button data-nav="library" class="nav-btn flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left">
           <i data-lucide="library" class="w-4 h-4"></i>
           <span>Your Library</span>
           <span class="ml-auto text-[11px] text-mut">4</span>
         </button>
-        <button data-nav="albums" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left">
+        <button data-nav="albums" class="nav-btn flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left">
           <i data-lucide="disc-3" class="w-4 h-4"></i>
           <span>Albums</span>
         </button>
-        <button data-nav="liked" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left">
+        <button data-nav="liked" class="nav-btn flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left">
           <i data-lucide="heart" class="w-4 h-4"></i>
           <span>Liked Songs</span>
         </button>
-        <button data-nav="recent" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left">
+        <button data-nav="recent" class="nav-btn flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left">
           <i data-lucide="history" class="w-4 h-4"></i>
           <span>Recently Played</span>
         </button>
-        <button type="button" onclick="syncCatalogNow()" class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-sec hover:bg-[var(--bg-hover)] transition-colors text-left">
+        <button type="button" onclick="syncCatalogNow()" class="flex items-center gap-3 px-3 py-1.5 rounded-xl text-xs font-medium text-sec hover:bg-[var(--bg-hover)] transition-colors text-left">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           <span>Sync Latest Songs</span>
         </button>
-        <button type="button" onclick="openSettingsModal()" class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-sec hover:bg-[var(--bg-hover)] transition-colors text-left">
+        <button type="button" onclick="openSettingsModal()" class="flex items-center gap-3 px-3 py-1.5 rounded-xl text-xs font-medium text-sec hover:bg-[var(--bg-hover)] transition-colors text-left">
           <i data-lucide="settings" class="w-3.5 h-3.5"></i>
           <span>App Icon &amp; Settings</span>
         </button>
       </nav>
 
       <!-- Playlists Section -->
-      <div class="flex flex-col gap-2 pt-2 border-t border-soft flex-1 min-h-0">
-        <div class="flex items-center justify-between px-2">
+      <div class="flex flex-col gap-2 pt-2 border-t border-soft flex-1 min-h-[140px]">
+        <div class="flex items-center justify-between px-2 shrink-0">
           <span class="text-xs font-semibold uppercase tracking-wider text-mut">Playlists</span>
           <button id="btn-new-playlist" title="Create Playlist" class="p-1 rounded-lg hover:bg-[var(--bg-hover)] text-sec transition-colors">
             <i data-lucide="plus" class="w-4 h-4"></i>
           </button>
         </div>
-        <div id="sidebar-playlists" class="flex flex-col gap-1 overflow-y-auto pr-1">
+        <div id="sidebar-playlists" class="flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto pr-1">
           <!-- Populated dynamically -->
         </div>
       </div>
 
       <!-- Shortcuts Hint -->
-      <button id="btn-open-shortcuts-side" class="flex items-center justify-between px-3 py-2 rounded-xl subtle-bg text-xs text-sec hover:bg-[var(--bg-hover)] transition-colors">
+      <button id="btn-open-shortcuts-side" class="shrink-0 flex items-center justify-between px-3 py-2 rounded-xl subtle-bg text-xs text-sec hover:bg-[var(--bg-hover)] transition-colors">
         <span class="flex items-center gap-2">
           <i data-lucide="keyboard" class="w-3.5 h-3.5"></i>
           Keyboard Shortcuts
@@ -7254,6 +7256,11 @@
           <button type="button" onclick="toggleLeftSidebar(false); window.SvaraPro && window.SvaraPro.openDriveMode();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
             <i data-lucide="car" class="w-4 h-4 shrink-0"></i>
             <span>Driving Mode</span>
+          </button>
+          <button type="button" onclick="toggleLeftSidebar(false); window.SvaraParty && window.SvaraParty.openModal();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
+            <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+            <span>Party Mode</span>
+            <span class="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full accent-soft-bg">BETA</span>
           </button>
           <button type="button" onclick="toggleLeftSidebar(false); toggleAiDrawer(true);" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
             <i data-lucide="wand-sparkles" class="w-4 h-4 shrink-0"></i>

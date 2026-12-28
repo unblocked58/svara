@@ -1,0 +1,14 @@
+name = "svara-party-worker"
+main = "party-room.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+MAX_PARTICIPANTS = "15"
+
+[[durable_objects.bindings]]
+name = "PARTY_ROOMS"
+class_name = "PartyRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PartyRoom"]
