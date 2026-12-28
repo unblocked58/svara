@@ -72,6 +72,10 @@
     return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
   }
 
+  function escHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
   function parsePartyCodeFromLocation(loc = root.location) {
     if (!loc) return '';
     const hash = String(loc.hash || '');
@@ -215,7 +219,7 @@
     const connTag = partyState.connected ? 'Live' : (partyState.reconnecting ? 'Reconnecting…' : 'Connecting…');
     banner.innerHTML = `
       <div class="flex items-center gap-2 min-w-0">
-        <button type="button" onclick="window.SvaraParty.openModal()" class="font-semibold text-[var(--accent)] hover:underline">Party ${partyState.code}</button>
+        <button type="button" onclick="window.SvaraParty.openModal()" class="font-semibold text-[var(--accent)] hover:underline">Party ${escHtml(partyState.code)}</button>
         <span class="text-mut tabular-nums" data-party-capacity>${formatCapacityLabel()} • ${modeTag} • ${connTag}</span>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
@@ -255,12 +259,12 @@
 
           <div class="p-3.5 rounded-2xl subtle-bg border border-soft text-center space-y-2">
             <div class="text-[10px] font-semibold uppercase tracking-wider text-mut">Room Code</div>
-            <div class="text-2xl font-bold tracking-[0.22em] text-[var(--accent)] select-all">${partyState.code}</div>
+            <div class="text-2xl font-bold tracking-[0.22em] text-[var(--accent)] select-all">${escHtml(partyState.code)}</div>
             <div class="flex items-center justify-center gap-2 pt-1">
               <button type="button" onclick="window.SvaraParty.copyCode()" class="px-3 py-1.5 rounded-xl surface border border-soft text-xs font-semibold hover:bg-[var(--bg-hover)]">Copy Code</button>
               <button type="button" onclick="window.SvaraParty.copyInvite()" class="px-3 py-1.5 rounded-xl accent-bg text-xs font-semibold">Copy Invite Link</button>
             </div>
-            <div class="text-[10px] text-mut truncate pt-1">${inviteUrl}</div>
+            <div class="text-[10px] text-mut truncate pt-1">${escHtml(inviteUrl)}</div>
           </div>
 
           ${partyState.isHost ? `
@@ -277,10 +281,10 @@
             <div class="text-[10px] font-semibold uppercase tracking-wider text-mut">Now Syncing</div>
             ${pb && pb.title ? `
               <div class="flex items-center gap-2.5 min-w-0">
-                ${pb.art ? `<img src="${pb.art}" alt="" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-[var(--bg-subtle)]" />` : ''}
+                ${pb.art ? `<img src="${escHtml(pb.art)}" alt="" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-[var(--bg-subtle)]" />` : ''}
                 <div class="min-w-0 flex-1">
-                  <div class="text-xs font-semibold truncate">${pb.title}</div>
-                  <div class="text-[11px] text-mut truncate">${pb.artist || 'Unknown Artist'} • ${pb.isPlaying ? 'Playing' : 'Paused'}</div>
+                  <div class="text-xs font-semibold truncate">${escHtml(pb.title)}</div>
+                  <div class="text-[11px] text-mut truncate">${escHtml(pb.artist || 'Unknown Artist')} • ${pb.isPlaying ? 'Playing' : 'Paused'}</div>
                 </div>
               </div>
             ` : `<div class="text-xs text-mut">${partyState.isHost ? 'Play any song in Svara to sync it to friends.' : 'Waiting for a song to play…'}</div>`}
@@ -349,7 +353,7 @@
             <button type="button" onclick="window.SvaraParty.joinRoomFromInput()" class="w-full py-2.5 rounded-xl accent-bg text-xs font-semibold">Join Party</button>
           </div>
         `}
-        ${partyState.error ? `<div class="text-xs text-[var(--warm)]">${partyState.error}</div>` : ''}
+        ${partyState.error ? `<div class="text-xs text-[var(--warm)]">${escHtml(partyState.error)}</div>` : ''}
       </div>
     `;
   }
@@ -444,7 +448,11 @@
       const targetPos = getCompensatedPosition(pb);
       const curr = typeof root.getCurrentTrack === 'function' ? root.getCurrentTrack() : null;
       if (forceReload || !curr || curr.id !== pb.trackId) {
-        if (typeof root.playTrackList === 'function' && (pb.previewUrl || pb.videoId)) {
+        if (!pb.previewUrl && !pb.videoId) {
+          if (typeof root.showToast === 'function') {
+            root.showToast(`Local-only track on sender: ${pb.title || 'Track'}`);
+          }
+        } else if (typeof root.playTrackList === 'function') {
           root.playTrackList([{
             id: pb.trackId,
             title: pb.title || 'Synced Track',
@@ -457,6 +465,9 @@
             language: pb.language || 'Music',
             durationSec: Number(pb.durationSec) || 180
           }], 0);
+          if (!pb.isPlaying && root.state && root.state.isPlaying && typeof root.togglePlayPause === 'function') {
+            root.togglePlayPause();
+          }
           if (typeof root.showToast === 'function') {
             root.showToast(`Party sync: ${pb.title || 'Now playing'}`);
           }
@@ -481,10 +492,15 @@
           }, 700);
         }
       } else {
-        if (root.state && Boolean(root.state.isPlaying) !== Boolean(pb.isPlaying)) {
+        if (root.state && root.state.isPlaying) {
+          partyState.audioBlocked = false;
+        }
+        if (root.state && Boolean(root.state.isPlaying) !== Boolean(pb.isPlaying) && !partyState.audioBlocked) {
           if (typeof root.togglePlayPause === 'function') root.togglePlayPause();
         }
-        alignPlaybackPosition(pb, targetPos);
+        if (root.state && root.state.isPlaying) {
+          alignPlaybackPosition(pb, targetPos);
+        }
       }
       const modal = root.document && root.document.getElementById('svara-party-modal');
       if (modal && modal.classList.contains('is-open')) renderModal();
@@ -513,6 +529,8 @@
     const canSend = partyState.active && (partyState.isHost || partyState.allowGuestControl);
     if (suppressSyncBroadcast || !canSend || !activeSocket) return;
     if (activeSocket.readyState !== 1 || !track) return;
+    const rawUrl = String(track.previewUrl || '');
+    const safeUrl = (rawUrl.includes('/__svara_download__/') || rawUrl.includes('/__svara_local__/')) ? '' : rawUrl;
     try {
       activeSocket.send(JSON.stringify({
         type: 'SYNC_PLAYBACK',
@@ -521,7 +539,7 @@
           title: track.title || '',
           artist: track.artist || '',
           source: track.source || '',
-          previewUrl: track.previewUrl || '',
+          previewUrl: safeUrl,
           videoId: track.videoId || '',
           isYouTube: Boolean(track.isYouTube),
           art: track.art || '',
@@ -668,8 +686,8 @@
 
   async function joinRoom(code, opts = {}) {
     const clean = sanitizeCode(code);
-    if (!clean) {
-      partyState.error = 'Enter a valid room code';
+    if (!clean || clean.length < 4) {
+      partyState.error = 'Enter a valid 4–8 character room code';
       renderModal();
       return false;
     }
@@ -798,6 +816,18 @@
     if (!initialized && typeof root.addEventListener === 'function') {
       initialized = true;
       root.addEventListener('hashchange', handleDeepLink);
+      root.addEventListener('online', () => {
+        if (partyState.active && partyState.code && (!activeSocket || activeSocket.readyState !== 1)) {
+          connectSocket(partyState.code, partyState.isHost);
+        }
+      });
+      if (root.document && typeof root.document.addEventListener === 'function') {
+        root.document.addEventListener('visibilitychange', () => {
+          if (!root.document.hidden && partyState.active && partyState.code && (!activeSocket || activeSocket.readyState !== 1)) {
+            connectSocket(partyState.code, partyState.isHost);
+          }
+        });
+      }
     }
   }
 

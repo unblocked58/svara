@@ -147,7 +147,10 @@ class PartyRoom {
     let count = 0;
     for (const [ws, meta] of this.sessions.entries()) {
       const isOpen = ws && (ws.readyState === undefined || ws.readyState === 1);
-      if (!isOpen) continue;
+      if (!isOpen) {
+        this.sessions.delete(ws);
+        continue;
+      }
       if (excludeClientId && meta && meta.clientId === excludeClientId) continue;
       count += 1;
     }
@@ -192,8 +195,12 @@ class PartyRoom {
       try {
         if (ws.readyState === undefined || ws.readyState === 1) {
           ws.send(raw);
+        } else {
+          this.sessions.delete(ws);
         }
-      } catch (_) {}
+      } catch (_) {
+        this.sessions.delete(ws);
+      }
     }
   }
 
