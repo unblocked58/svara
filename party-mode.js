@@ -423,42 +423,39 @@
   async function createRoom() {
     const clientId = getClientId();
     const maxParticipants = partyState.selectedCapacity;
-    if (typeof root.fetch === 'function') {
-      try {
-        const res = await root.fetch(`${getPartyBaseUrl()}/api/party/create`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ maxParticipants, clientId })
-        });
-        const data = await res.json();
-        if (!res.ok || !data || !data.code) {
-          partyState.error = (data && data.error) || 'Could not start Party room';
-          renderModal();
-          return null;
-        }
-        partyState.active = true;
-        partyState.isHost = true;
-        partyState.code = data.code;
-        partyState.hostSecret = data.hostSecret || '';
-        partyState.count = Math.max(1, Number(data.count) || 1);
-        partyState.maxParticipants = clampCapacity(data.maxParticipants || maxParticipants);
-        partyState.error = '';
-        renderModal();
-        renderBanner();
-        connectSocket(data.code, true);
-        return { code: data.code, maxParticipants: partyState.maxParticipants };
-      } catch (_) {}
+    if (typeof root.fetch !== 'function') {
+      partyState.error = 'Fetch API unavailable in this browser';
+      renderModal();
+      return null;
     }
-    const code = Math.random().toString(36).slice(2, 8).toUpperCase();
-    partyState.active = true;
-    partyState.isHost = true;
-    partyState.code = code;
-    partyState.count = 1;
-    partyState.maxParticipants = maxParticipants;
-    partyState.error = '';
-    renderModal();
-    renderBanner();
-    return { code, maxParticipants };
+    try {
+      const res = await root.fetch(`${getPartyBaseUrl()}/api/party/create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ maxParticipants, clientId })
+      });
+      const data = await res.json();
+      if (!res.ok || !data || !data.code) {
+        partyState.error = (data && data.error) || 'Could not start Party room';
+        renderModal();
+        return null;
+      }
+      partyState.active = true;
+      partyState.isHost = true;
+      partyState.code = data.code;
+      partyState.hostSecret = data.hostSecret || '';
+      partyState.count = Math.max(1, Number(data.count) || 1);
+      partyState.maxParticipants = clampCapacity(data.maxParticipants || maxParticipants);
+      partyState.error = '';
+      renderModal();
+      renderBanner();
+      connectSocket(data.code, true);
+      return { code: data.code, maxParticipants: partyState.maxParticipants };
+    } catch (_) {
+      partyState.error = 'Could not reach Party server — check internet connection';
+      renderModal();
+      return null;
+    }
   }
 
   async function joinRoom(code, opts = {}) {
