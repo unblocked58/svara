@@ -105,6 +105,27 @@ class PartyRoom {
     this.env = env || {};
     this.sessions = new Map();
     this.roomConfig = null;
+    this._configLoaded = false;
+  }
+
+  async ensureRoomConfig() {
+    if (this._configLoaded || this.roomConfig) return this.roomConfig;
+    this._configLoaded = true;
+    if (this.state && this.state.storage && typeof this.state.storage.get === 'function') {
+      try {
+        const saved = await this.state.storage.get('roomConfig');
+        if (saved && typeof saved === 'object') this.roomConfig = saved;
+      } catch (_) {}
+    }
+    return this.roomConfig;
+  }
+
+  async saveRoomConfig() {
+    if (this.state && this.state.storage && typeof this.state.storage.put === 'function' && this.roomConfig) {
+      try {
+        await this.state.storage.put('roomConfig', this.roomConfig);
+      } catch (_) {}
+    }
   }
 
   getMaxParticipants() {
@@ -178,6 +199,7 @@ class PartyRoom {
   }
 
   async fetch(request) {
+    await this.ensureRoomConfig();
     const origin = request.headers.get('Origin') || '';
     if (!isOriginAllowed(origin)) {
       return jsonResponse({ error: 'Origin not allowed' }, 403, origin);
@@ -203,6 +225,7 @@ class PartyRoom {
         createdAt: Date.now(),
         playback: body.playback || null
       };
+      await this.saveRoomConfig();
       return jsonResponse({
         ok: true,
         code: this.roomConfig.code,
@@ -304,7 +327,10 @@ class PartyRoom {
               updatedAt: Date.now()
             }
           : null;
-        if (this.roomConfig) this.roomConfig.playback = safePlayback;
+        if (this.roomConfig) {
+          this.roomConfig.playback = safePlayback;
+          this.saveRoomConfig();
+        }
         this.broadcast({ type: 'SYNC_PLAYBACK', playback: safePlayback }, ws);
       }
     };

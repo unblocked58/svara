@@ -27,6 +27,7 @@
   let activeSocket = null;
   let initialized = false;
   let suppressSyncBroadcast = false;
+  let hostHeartbeatTimer = null;
 
   function getPartyBaseUrl() {
     return String(root.SVARA_PARTY_URL || DEFAULT_PARTY_URL).replace(/\/+$/, '');
@@ -233,7 +234,7 @@
     try {
       const curr = typeof root.getCurrentTrack === 'function' ? root.getCurrentTrack() : null;
       if (!curr || curr.id !== pb.trackId) {
-        if (typeof root.playTrackList === 'function' && pb.previewUrl || pb.videoId) {
+        if (typeof root.playTrackList === 'function' && (pb.previewUrl || pb.videoId)) {
           root.playTrackList([{
             id: pb.trackId,
             title: pb.title || 'Synced Track',
@@ -246,12 +247,35 @@
             language: pb.language || 'Music',
             durationSec: Number(pb.durationSec) || 180
           }], 0);
+          if (typeof root.showToast === 'function') {
+            root.showToast(`Party sync: ${pb.title || 'Now playing'}`);
+          }
+          const pos = Number(pb.positionSec) || 0;
+          if (!pb.isYouTube && pos > 2 && root.audioEl) {
+            const seekOnce = () => {
+              try {
+                if (Math.abs((root.audioEl.currentTime || 0) - pos) > 3) root.audioEl.currentTime = pos;
+              } catch (_) {}
+            };
+            if (root.audioEl.readyState >= 1) seekOnce();
+            else if (typeof root.audioEl.addEventListener === 'function') {
+              root.audioEl.addEventListener('loadedmetadata', seekOnce, { once: true });
+            }
+          }
         }
-      } else if (root.state && Boolean(root.state.isPlaying) !== Boolean(pb.isPlaying)) {
-        if (typeof root.togglePlayPause === 'function') root.togglePlayPause();
+      } else {
+        if (root.state && Boolean(root.state.isPlaying) !== Boolean(pb.isPlaying)) {
+          if (typeof root.togglePlayPause === 'function') root.togglePlayPause();
+        }
+        const pos = Number(pb.positionSec) || 0;
+        if (!pb.isYouTube && pos > 2 && root.audioEl && root.audioEl.readyState >= 1) {
+          try {
+            if (Math.abs((root.audioEl.currentTime || 0) - pos) > 4) root.audioEl.currentTime = pos;
+          } catch (_) {}
+        }
       }
     } finally {
-      setTimeout(() => { suppressSyncBroadcast = false; }, 120);
+      setTimeout(() => { suppressSyncBroadcast = false; }, 160);
     }
   }
 
@@ -294,7 +318,19 @@
       ws.addEventListener('open', () => {
         if (isHost && typeof root.getCurrentTrack === 'function') {
           const curr = root.getCurrentTrack();
-          if (curr && root.state) syncFromPlayer(curr, 0, root.state.isPlaying);
+          if (curr && root.state) {
+            const pos = (!curr.isYouTube && root.audioEl ? root.audioEl.currentTime : 0) || 0;
+            syncFromPlayer(curr, pos, root.state.isPlaying);
+          }
+          if (hostHeartbeatTimer) clearInterval(hostHeartbeatTimer);
+          hostHeartbeatTimer = setInterval(() => {
+            if (!partyState.active || !partyState.isHost) return;
+            const t = typeof root.getCurrentTrack === 'function' ? root.getCurrentTrack() : null;
+            if (t && root.state && root.state.isPlaying) {
+              const p = (!t.isYouTube && root.audioEl ? root.audioEl.currentTime : 0) || 0;
+              syncFromPlayer(t, p, true);
+            }
+          }, 5000);
         }
       });
       ws.addEventListener('message', (ev) => {
@@ -432,6 +468,10 @@
   }
 
   function leaveRoom() {
+    if (hostHeartbeatTimer) {
+      clearInterval(hostHeartbeatTimer);
+      hostHeartbeatTimer = null;
+    }
     if (activeSocket) {
       try { activeSocket.close(1000, 'Left party'); } catch (_) {}
       activeSocket = null;
