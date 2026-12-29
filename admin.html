@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Svara Admin Portal — Traffic, Security &amp; Kill Switch</title>
+  <style>
+    :root {
+      --bg: #0b0e0d; --surface: #131917; --subtle: #1a221f; --border: rgba(255,255,255,0.09);
+      --text: #eef3ef; --muted: #93a198; --accent: #74b587; --accent-soft: rgba(116,181,135,0.16);
+      --warn: #e5a93b; --warn-soft: rgba(229,169,59,0.15);
+      --danger: #e26d5a; --danger-soft: rgba(226,109,90,0.16);
+    }
+    html.light {
+      --bg: #f5f3ee; --surface: #ffffff; --subtle: #ece9e1; --border: rgba(0,0,0,0.1);
+      --text: #1b221e; --muted: #5a665f; --accent: #3d6b4a; --accent-soft: rgba(61,107,74,0.12);
+      --warn: #b7791f; --warn-soft: rgba(183,121,31,0.12);
+      --danger: #c53030; --danger-soft: rgba(197,48,48,0.12);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 20px 16px 64px; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo { width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: #08120c; display: grid; place-items: center; font-weight: 800; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--accent-soft); color: var(--accent); }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
+    .badge.danger { background: var(--danger-soft); color: var(--danger); }
+    .btn { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--subtle); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; transition: opacity .15s, border-color .15s; }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: var(--accent); color: #08120c; border-color: transparent; }
+    .btn.danger { background: var(--danger-soft); color: var(--danger); border-color: rgba(226,109,90,0.35); }
+    .btn.sm { padding: 5px 10px; font-size: 11px; border-radius: 8px; }
+    .grid { display: grid; gap: 14px; }
+    .g4 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    .g2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 26px; font-weight: 700; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border-radius: 12px; background: var(--subtle); border: 1px solid var(--border); }
+    .toggle { width: 48px; height: 26px; border-radius: 999px; border: none; position: relative; cursor: pointer; background: rgba(226,109,90,0.45); transition: background .2s; flex-shrink: 0; }
+    .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; }
+    .toggle.on { background: var(--accent); }
+    .toggle.on::after { transform: translateX(22px); }
+    input[type="text"], input[type="password"], input[type="number"], input[type="search"] {
+      width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--subtle); color: var(--text); font-size: 13px; outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; position: sticky; top: 0; background: var(--surface); }
+    .scroll-table { max-height: 380px; overflow: auto; border-radius: 10px; border: 1px solid var(--border); }
+    .bars { display: flex; align-items: flex-end; gap: 4px; height: 110px; padding-top: 12px; }
+    .bar-col { flex: 1; min-width: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .bar { width: 100%; border-radius: 4px 4px 0 0; background: var(--accent); min-height: 3px; transition: height .25s; }
+    .bar.err { background: var(--danger); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+    .tab { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .tab.active { background: var(--accent); color: #08120c; border-color: transparent; }
+    .hidden { display: none !important; }
+    .login-box { max-width: 420px; margin: 8vh auto; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; background: var(--subtle); padding: 2px 5px; border-radius: 6px; }
+    .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="login-view" class="card login-box">
+      <div class="brand" style="margin-bottom:14px;">
+        <div class="logo">S</div>
+        <div>
+          <h2 style="margin:0;font-size:18px;">Svara Admin Portal</h2>
+          <div class="muted">Cloudflare Telemetry • IP Monitor • Kill Switch</div>
+        </div>
+      </div>
+      <form id="login-form" style="display:flex;flex-direction:column;gap:10px;">
+        <label class="muted">Worker API Base URL</label>
+        <input id="inp-base" type="text" value="https://svara-yt.grandhi-12103606.workers.dev" placeholder="https://svara-yt.grandhi-12103606.workers.dev" />
+        <label class="muted">Admin Secret Key</label>
+        <input id="inp-secret" type="password" placeholder="Enter your ADMIN_SECRET" required />
+        <div id="login-err" class="badge danger hidden"></div>
+        <button type="submit" class="btn primary" style="padding:11px;">Sign In to Control Plane</button>
+      </form>
+    </div>
+
+    <div id="dash-view" class="hidden">
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo">S</div>
+          <div>
+            <h1 style="margin:0;font-size:19px;">Svara Operations &amp; Security Admin</h1>
+            <div class="muted" id="meta-sub">Loading telemetry…</div>
+          </div>
+        </div>
+        <div class="row-actions">
+          <label class="btn" style="display:flex;align-items:center;gap:6px;">
+            <input id="auto-refresh" type="checkbox" checked /> Auto 10s
+          </label>
+          <button id="btn-refresh" class="btn primary">Refresh</button>
+          <button id="btn-theme" class="btn">Theme</button>
+          <button id="btn-logout" class="btn danger">Sign Out</button>
+        </div>
+      </header>
+
+      <!-- Global Kill Switches & Config -->
+      <section class="card" style="margin-bottom:14px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+          <div>
+            <h3 style="margin:0;font-size:15px;">Live Platform Kill Switches &amp; Controls</h3>
+            <div class="muted">Instantly turn Svara Website or Android App ON/OFF globally</div>
+          </div>
+          <span id="cfg-status-badge" class="badge">Synced</span>
+        </div>
+        <div class="grid g2">
+          <div class="switch-row">
+            <div>
+              <div style="font-weight:600;font-size:14px;">Svara Website (Web / Laptop)</div>
+              <div class="muted" id="web-state-label">Online &amp; serving requests</div>
+            </div>
+            <button id="sw-web" type="button" class="toggle on" aria-label="Toggle Website"></button>
+          </div>
+          <div class="switch-row">
+            <div>
+              <div style="font-weight:600;font-size:14px;">Svara Android App</div>
+              <div class="muted" id="app-state-label">Online &amp; serving requests</div>
+            </div>
+            <button id="sw-app" type="button" class="toggle on" aria-label="Toggle Android App"></button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 160px auto;gap:10px;margin-top:12px;align-items:end;">
+          <div>
+            <div class="muted" style="margin-bottom:4px;">Maintenance Message (when OFF)</div>
+            <input id="inp-maint" type="text" placeholder="Svara is temporarily paused for maintenance." />
+          </div>
+          <div>
+            <div class="muted" style="margin-bottom:4px;">Rate Limit (req/min/IP)</div>
+            <input id="inp-rate" type="number" min="10" max="2000" value="120" />
+          </div>
+          <button id="btn-save-cfg" class="btn primary" style="height:37px;">Save Controls</button>
+        </div>
+      </section>
+
+      <!-- KPI Cards -->
+      <section class="grid g4" style="margin-bottom:14px;">
+        <div class="card">
+          <div class="kpi-label">Live Tracked Requests</div>
+          <div class="kpi-val" id="kpi-total">0</div>
+          <div class="muted" id="kpi-split">Web: 0 • App: 0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Cloudflare 24h / 7d / 30d</div>
+          <div class="kpi-val" id="kpi-cf">—</div>
+          <div class="muted" id="kpi-cf-sub">Edge invocations &amp; disconnects</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Unique IP Addresses</div>
+          <div class="kpi-val" id="kpi-ips">0</div>
+          <div class="muted" id="kpi-blocked">Blocked IPs: 0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Active Security Alerts</div>
+          <div class="kpi-val" id="kpi-alerts">0</div>
+          <div class="muted" id="kpi-errors">Errors &amp; suspicious spikes</div>
+        </div>
+      </section>
+
+      <!-- Hourly Chart + Endpoint Breakdown -->
+      <section class="grid g2" style="margin-bottom:14px;">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h3 style="margin:0;font-size:14px;">Hourly Request Volume (Live Worker)</h3>
+            <span class="muted" id="chart-range">Last 24 hours</span>
+          </div>
+          <div id="hourly-bars" class="bars"></div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 10px;font-size:14px;">Top Endpoints &amp; Latency</h3>
+          <div class="scroll-table" style="max-height:140px;">
+            <table>
+              <thead><tr><th>Path</th><th>Requests</th><th>Errors</th><th>Avg ms</th></tr></thead>
+              <tbody id="tbody-endpoints"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tabs for IPs, Alerts, Recent Activity, Blocked IPs -->
+      <div class="tabs">
+        <button class="tab active" data-tab="ips">IP Addresses</button>
+        <button class="tab" data-tab="alerts">Alerts &amp; Suspicious Activity</button>
+        <button class="tab" data-tab="events">Live Activity Feed</button>
+        <button class="tab" data-tab="blocked">Blocked IPs</button>
+      </div>
+
+      <section id="panel-ips" class="card">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;font-size:14px;">Client IP Addresses &amp; Request Counts</h3>
+          <input id="ip-filter" type="search" placeholder="Filter IP, country, client, path..." style="max-width:280px;" />
+        </div>
+        <div class="scroll-table">
+          <table>
+            <thead><tr><th>IP Address</th><th>Country</th><th>Client</th><th>Requests</th><th>Errors</th><th>Blocked</th><th>Last Path</th><th>Last Seen</th><th>Action</th></tr></thead>
+            <tbody id="tbody-ips"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="panel-alerts" class="card hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;font-size:14px;">Suspicious Activities &amp; Alerts</h3>
+          <button id="btn-resolve-all" class="btn sm">Mark All Resolved</button>
+        </div>
+        <div class="scroll-table">
+          <table>
+            <thead><tr><th>Time</th><th>Severity</th><th>Type</th><th>IP</th><th>Path</th><th>Detail</th><th>Action</th></tr></thead>
+            <tbody id="tbody-alerts"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="panel-events" class="card hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;font-size:14px;">Recent Request Activity (Last 300)</h3>
+          <button id="btn-clear-logs" class="btn sm danger">Reset Live Counters</button>
+        </div>
+        <div class="scroll-table">
+          <table>
+            <thead><tr><th>Time</th><th>IP</th><th>Geo</th><th>Client</th><th>Method</th><th>Path</th><th>Status</th><th>Latency</th></tr></thead>
+            <tbody id="tbody-events"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="panel-blocked" class="card hidden">
+        <h3 style="margin:0 0 10px;font-size:14px;">Manually Blocked IP Addresses</h3>
+        <div style="display:flex;gap:8px;margin-bottom:12px;max-width:420px;">
+          <input id="inp-block-ip" type="text" placeholder="Enter IPv4 or IPv6 to block..." />
+          <button id="btn-block-manual" class="btn danger">Block IP</button>
+        </div>
+        <div id="blocked-list" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+      const fmtTime = (ms) => {
+        if (!ms) return "—";
+        const d = new Date(Number(ms));
+        return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " " + d.toLocaleDateString([], { month: "short", day: "numeric" });
+      };
+      const defaultBase = "https://svara-yt.grandhi-12103606.workers.dev" || (location.origin && location.origin.startsWith("http") && location.hostname.includes("workers.dev") ? location.origin : "https://svara-yt.grandhi-12103606.workers.dev");
+      document.getElementById("inp-base").value = localStorage.getItem("svara_admin_base") || defaultBase;
+
+      let token = sessionStorage.getItem("svara_admin_token") || "";
+      let baseUrl = document.getElementById("inp-base").value.replace(/\/+$/, "");
+      let latestData = null;
+      let timer = null;
+
+      function api(path, opts = {}) {
+        const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+        if (token) headers["Authorization"] = "Bearer " + token;
+        return fetch(baseUrl + path, Object.assign({}, opts, { headers })).then(async res => {
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(j.error || ("HTTP " + res.status));
+          return j;
+        });
+      }
+
+      async function loadOverview() {
+        try {
+          const data = await api("/admin/api/overview");
+          latestData = data;
+          renderDashboard(data);
+        } catch (err) {
+          if (String(err.message).toLowerCase().includes("unauthorized") || String(err.message).includes("401")) {
+            doLogout();
+          } else {
+            document.getElementById("meta-sub").textContent = "Error: " + err.message;
+          }
+        }
+      }
+
+      function renderDashboard(data) {
+        const cfg = data.config || {};
+        const blockedSet = new Set(cfg.blockedIps || []);
+        document.getElementById("sw-web").classList.toggle("on", cfg.webEnabled !== false);
+        document.getElementById("sw-app").classList.toggle("on", cfg.appEnabled !== false);
+        document.getElementById("web-state-label").textContent = cfg.webEnabled !== false ? "Online & serving Web users" : "OFF (Maintenance mode active)";
+        document.getElementById("app-state-label").textContent = cfg.appEnabled !== false ? "Online & serving Android users" : "OFF (Maintenance mode active)";
+        if (document.activeElement !== document.getElementById("inp-maint")) {
+          document.getElementById("inp-maint").value = cfg.maintenanceMessage || "";
+        }
+        if (document.activeElement !== document.getElementById("inp-rate")) {
+          document.getElementById("inp-rate").value = cfg.rateLimitPerMin || 120;
+        }
+
+        const t = data.totals || {};
+        document.getElementById("kpi-total").textContent = (t.requests || 0).toLocaleString();
+        document.getElementById("kpi-split").textContent = "Web: " + (t.web || 0).toLocaleString() + " • App: " + (t.android || 0).toLocaleString();
+        const cf = data.cloudflare || {};
+        document.getElementById("kpi-cf").textContent = cf.available
+          ? ((cf.req24h || 0).toLocaleString() + " / " + (cf.req7d || 0).toLocaleString())
+          : (cf.snapshot24h ? (cf.snapshot24h.toLocaleString() + " / " + (cf.snapshot30d || 0).toLocaleString()) : "Live DO");
+        document.getElementById("kpi-cf-sub").textContent = cf.available
+          ? ("Live CF API • 30d: " + (cf.req30d || 0).toLocaleString() + " • Err: " + (cf.err24h || 0))
+          : (cf.note || "Edge baseline + real-time DO");
+
+        const ips = data.ips || [];
+        document.getElementById("kpi-ips").textContent = ips.length.toLocaleString();
+        document.getElementById("kpi-blocked").textContent = "Blocked IPs: " + (cfg.blockedIps || []).length;
+
+        const alerts = data.alerts || [];
+        const openAlerts = alerts.filter(a => !a.resolved).length;
+        document.getElementById("kpi-alerts").textContent = openAlerts.toLocaleString();
+        document.getElementById("kpi-errors").textContent = "Errors: " + (t.errors || 0).toLocaleString() + " • Blocked hits: " + (t.blocked || 0).toLocaleString();
+        document.getElementById("meta-sub").textContent = "Worker: " + baseUrl + " • Updated " + fmtTime(Date.now());
+
+        // Hourly bars
+        const hours = data.hourly || [];
+        const maxH = Math.max(1, ...hours.map(h => h.total || 0));
+        document.getElementById("hourly-bars").innerHTML = hours.slice(-24).map(h => {
+          const pct = Math.max(4, Math.round(((h.total || 0) / maxH) * 92));
+          const hasErr = (h.errors || 0) > 0;
+          return '<div class="bar-col" title="' + esc(h.hour) + ': ' + (h.total || 0) + ' req, ' + (h.errors || 0) + ' err">' +
+            '<div class="bar ' + (hasErr ? "err" : "") + '" style="height:' + pct + 'px;"></div>' +
+            '<span style="font-size:9px;color:var(--muted);">' + esc(String(h.hour || "").slice(11, 13)) + '</span>' +
+          '</div>';
+        }).join("") || '<div class="muted">Waiting for hourly traffic…</div>';
+
+        // Endpoints
+        document.getElementById("tbody-endpoints").innerHTML = (data.endpoints || []).map(ep => {
+          const avg = ep.count ? Math.round((ep.total_ms || 0) / ep.count) : 0;
+          return "<tr><td><code>" + esc(ep.path) + "</code></td><td>" + (ep.count || 0) + "</td><td>" + (ep.errors || 0) + "</td><td>" + avg + "ms</td></tr>";
+        }).join("") || '<tr><td colspan="4" class="muted">No endpoint metrics yet</td></tr>';
+
+        renderIpTable(ips, blockedSet);
+        renderAlerts(alerts, blockedSet);
+        renderEvents(data.recent || []);
+        renderBlocked(cfg.blockedIps || []);
+      }
+
+      function renderIpTable(ips, blockedSet) {
+        const q = (document.getElementById("ip-filter").value || "").trim().toLowerCase();
+        const rows = ips.filter(r => !q || (r.ip + " " + r.last_country + " " + r.last_client + " " + r.last_path).toLowerCase().includes(q));
+        document.getElementById("tbody-ips").innerHTML = rows.map(r => {
+          const isBlocked = blockedSet.has(r.ip);
+          return "<tr>" +
+            "<td><code>" + esc(r.ip) + "</code></td>" +
+            "<td>" + esc(r.last_country || "—") + "</td>" +
+            "<td><span class='badge'>" + esc(r.last_client || "web") + "</span></td>" +
+            "<td><strong>" + (r.count || 0).toLocaleString() + "</strong></td>" +
+            "<td>" + (r.err_count || 0) + "</td>" +
+            "<td>" + (r.blocked_count || 0) + "</td>" +
+            "<td><code>" + esc(r.last_path || "/") + "</code></td>" +
+            "<td>" + esc(fmtTime(r.last_seen)) + "</td>" +
+            "<td><button class='btn sm " + (isBlocked ? "" : "danger") + "' onclick='window._toggleBlockIp(\"" + esc(r.ip) + "\"," + (!isBlocked) + ")'>" + (isBlocked ? "Unblock" : "Block") + "</button></td>" +
+          "</tr>";
+        }).join("") || '<tr><td colspan="9" class="muted">No matching IP records yet</td></tr>';
+      }
+
+      function renderAlerts(alerts, blockedSet) {
+        document.getElementById("tbody-alerts").innerHTML = alerts.map(a => {
+          const sevCls = a.severity === "high" ? "danger" : (a.severity === "medium" ? "warn" : "");
+          const isBlocked = blockedSet.has(a.ip);
+          return "<tr style='opacity:" + (a.resolved ? "0.5" : "1") + "'>" +
+            "<td>" + esc(fmtTime(a.ts)) + "</td>" +
+            "<td><span class='badge " + sevCls + "'>" + esc(a.severity || "info") + "</span></td>" +
+            "<td><code>" + esc(a.kind) + "</code></td>" +
+            "<td><code>" + esc(a.ip || "—") + "</code></td>" +
+            "<td><code>" + esc(a.path || "/") + "</code></td>" +
+            "<td>" + esc(a.detail || "") + "</td>" +
+            "<td class='row-actions'>" +
+              (!a.resolved ? "<button class='btn sm' onclick='window._resolveAlert(" + Number(a.id) + ")'>Resolve</button>" : "<span class='muted'>Resolved</span>") +
+              (a.ip && !isBlocked ? "<button class='btn sm danger' onclick='window._toggleBlockIp(\"" + esc(a.ip) + "\",true)'>Block IP</button>" : "") +
+            "</td>" +
+          "</tr>";
+        }).join("") || '<tr><td colspan="7" class="muted">No suspicious activity detected</td></tr>';
+      }
+
+      function renderEvents(events) {
+        document.getElementById("tbody-events").innerHTML = events.map(e => {
+          const st = Number(e.status) || 200;
+          const cls = st >= 500 || st === 403 || st === 429 ? "danger" : (st >= 400 ? "warn" : "");
+          return "<tr>" +
+            "<td>" + esc(fmtTime(e.ts)) + "</td>" +
+            "<td><code>" + esc(e.ip) + "</code></td>" +
+            "<td>" + esc((e.country || "—") + (e.colo ? "/" + e.colo : "")) + "</td>" +
+            "<td>" + esc(e.client || "web") + "</td>" +
+            "<td>" + esc(e.method || "GET") + "</td>" +
+            "<td><code>" + esc(e.path || "/") + "</code></td>" +
+            "<td><span class='badge " + cls + "'>" + st + "</span></td>" +
+            "<td>" + (e.ms || 0) + "ms</td>" +
+          "</tr>";
+        }).join("") || '<tr><td colspan="8" class="muted">No recent events</td></tr>';
+      }
+
+      function renderBlocked(list) {
+        document.getElementById("blocked-list").innerHTML = list.map(ip =>
+          "<div class='badge danger' style='padding:6px 10px;'><code>" + esc(ip) + "</code> <button class='btn sm' style='padding:2px 6px;' onclick='window._toggleBlockIp(\"" + esc(ip) + "\",false)'>Unblock</button></div>"
+        ).join("") || '<div class="muted">No blocked IPs.</div>';
+      }
+
+      window._toggleBlockIp = async (ip, block) => {
+        await api(block ? "/admin/api/block-ip" : "/admin/api/unblock-ip", { method: "POST", body: JSON.stringify({ ip }) });
+        loadOverview();
+      };
+      window._resolveAlert = async (id) => {
+        await api("/admin/api/alerts/resolve", { method: "POST", body: JSON.stringify({ id }) });
+        loadOverview();
+      };
+
+      async function saveControls(patch) {
+        const b = document.getElementById("cfg-status-badge");
+        b.textContent = "Saving…";
+        await api("/admin/api/config", { method: "POST", body: JSON.stringify(patch) });
+        b.textContent = "Saved";
+        loadOverview();
+      }
+
+      document.getElementById("sw-web").addEventListener("click", () => {
+        const next = !document.getElementById("sw-web").classList.contains("on");
+        saveControls({ webEnabled: next });
+      });
+      document.getElementById("sw-app").addEventListener("click", () => {
+        const next = !document.getElementById("sw-app").classList.contains("on");
+        saveControls({ appEnabled: next });
+      });
+      document.getElementById("btn-save-cfg").addEventListener("click", () => {
+        saveControls({
+          maintenanceMessage: document.getElementById("inp-maint").value.trim(),
+          rateLimitPerMin: Number(document.getElementById("inp-rate").value) || 120
+        });
+      });
+      document.getElementById("btn-resolve-all").addEventListener("click", async () => {
+        await api("/admin/api/alerts/resolve", { method: "POST", body: JSON.stringify({ all: true }) });
+        loadOverview();
+      });
+      document.getElementById("btn-clear-logs").addEventListener("click", async () => {
+        if (!confirm("Reset live telemetry counters and logs?")) return;
+        await api("/admin/api/clear-logs", { method: "POST", body: "{}" });
+        loadOverview();
+      });
+      document.getElementById("btn-block-manual").addEventListener("click", async () => {
+        const ip = document.getElementById("inp-block-ip").value.trim();
+        if (!ip) return;
+        document.getElementById("inp-block-ip").value = "";
+        await window._toggleBlockIp(ip, true);
+      });
+      document.getElementById("ip-filter").addEventListener("input", () => {
+        if (latestData) renderIpTable(latestData.ips || [], new Set((latestData.config || {}).blockedIps || []));
+      });
+      document.querySelectorAll(".tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          ["ips", "alerts", "events", "blocked"].forEach(id => {
+            document.getElementById("panel-" + id).classList.toggle("hidden", id !== btn.dataset.tab);
+          });
+        });
+      });
+
+      function showDash() {
+        document.getElementById("login-view").classList.add("hidden");
+        document.getElementById("dash-view").classList.remove("hidden");
+        loadOverview();
+        if (timer) clearInterval(timer);
+        timer = setInterval(() => {
+          if (document.getElementById("auto-refresh").checked) loadOverview();
+        }, 10000);
+      }
+
+      function doLogout() {
+        token = "";
+        sessionStorage.removeItem("svara_admin_token");
+        if (timer) clearInterval(timer);
+        document.getElementById("dash-view").classList.add("hidden");
+        document.getElementById("login-view").classList.remove("hidden");
+      }
+
+      document.getElementById("login-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        baseUrl = document.getElementById("inp-base").value.trim().replace(/\/+$/, "");
+        localStorage.setItem("svara_admin_base", baseUrl);
+        const secret = document.getElementById("inp-secret").value;
+        const errEl = document.getElementById("login-err");
+        errEl.classList.add("hidden");
+        try {
+          const r = await fetch(baseUrl + "/admin/api/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ secret })
+          });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok || !j.token) throw new Error(j.error || "Login failed");
+          token = j.token;
+          sessionStorage.setItem("svara_admin_token", token);
+          document.getElementById("inp-secret").value = "";
+          showDash();
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.classList.remove("hidden");
+        }
+      });
+
+      document.getElementById("btn-refresh").addEventListener("click", loadOverview);
+      document.getElementById("btn-logout").addEventListener("click", doLogout);
+      document.getElementById("btn-theme").addEventListener("click", () => {
+        document.documentElement.classList.toggle("light");
+      });
+
+      if (token) showDash();
+    })();
+  </script>
+</body>
+</html>

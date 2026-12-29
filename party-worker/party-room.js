@@ -405,35 +405,39 @@ class PartyRoom {
 const worker = {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
-    if (!isOriginAllowed(origin)) {
-      return jsonResponse({ error: 'Origin not allowed' }, 403, origin);
-    }
-    if (request.method === 'OPTIONS') {
-      return emptyResponse(204, origin);
-    }
-    const url = new URL(request.url);
-    if (request.method === 'GET' && url.pathname === '/api/party/health') {
-      return jsonResponse({ ok: true }, 200, origin);
-    }
-    if (request.method === 'POST' && url.pathname === '/api/party/create') {
-      let body = {};
-      try { body = await request.json(); } catch (_) {}
-      const code = sanitizeRoomCode(body.code || '') || generateRoomCode(6);
+    try {
+      if (!isOriginAllowed(origin)) {
+        return jsonResponse({ error: 'Origin not allowed' }, 403, origin);
+      }
+      if (request.method === 'OPTIONS') {
+        return emptyResponse(204, origin);
+      }
+      const url = new URL(request.url);
+      if (request.method === 'GET' && url.pathname === '/api/party/health') {
+        return jsonResponse({ ok: true }, 200, origin);
+      }
+      if (request.method === 'POST' && url.pathname === '/api/party/create') {
+        let body = {};
+        try { body = await request.json(); } catch (_) {}
+        const code = sanitizeRoomCode(body.code || '') || generateRoomCode(6);
+        const id = env.PARTY_ROOMS.idFromName(code);
+        const stub = env.PARTY_ROOMS.get(id);
+        const forwardReq = new Request(new URL(`/api/party/${code}/create`, url.origin), {
+          method: 'POST',
+          headers: request.headers,
+          body: JSON.stringify(Object.assign({}, body, { code }))
+        });
+        return await stub.fetch(forwardReq);
+      }
+      const match = url.pathname.match(/^\/(?:api\/)?party\/([A-Za-z0-9]{4,8})\/(create|info|ws)$/);
+      if (!match) return jsonResponse({ error: 'Not found' }, 404, origin);
+      const code = sanitizeRoomCode(match[1]);
       const id = env.PARTY_ROOMS.idFromName(code);
       const stub = env.PARTY_ROOMS.get(id);
-      const forwardReq = new Request(new URL(`/api/party/${code}/create`, url.origin), {
-        method: 'POST',
-        headers: request.headers,
-        body: JSON.stringify(Object.assign({}, body, { code }))
-      });
-      return stub.fetch(forwardReq);
+      return await stub.fetch(request);
+    } catch (err) {
+      return jsonResponse({ error: 'Party service unavailable' }, 500, origin);
     }
-    const match = url.pathname.match(/^\/(?:api\/)?party\/([A-Za-z0-9]{4,8})\/(create|info|ws)$/);
-    if (!match) return jsonResponse({ error: 'Not found' }, 404, origin);
-    const code = sanitizeRoomCode(match[1]);
-    const id = env.PARTY_ROOMS.idFromName(code);
-    const stub = env.PARTY_ROOMS.get(id);
-    return stub.fetch(request);
   }
 };
 

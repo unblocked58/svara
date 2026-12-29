@@ -784,10 +784,14 @@
       vec3 inkColor = mix(vec3(0.038, 0.042, 0.05), vec3(0.014, 0.016, 0.020), uIsDark);
       vec3 edgeSheen = mix(uPrimary, vec3(1.0), 0.38);
 
-      float eps = 0.008;
-      float sx;
-      float gx = fluidField(p + vec2(eps, 0.0), sx) - df;
-      float gy = fluidField(p + vec2(0.0, eps), sx) - df;
+      float gx = 0.0;
+      float gy = 0.0;
+      if (df < 0.005) {
+        float eps = 0.008;
+        float sx;
+        gx = fluidField(p + vec2(eps, 0.0), sx) - df;
+        gy = fluidField(p + vec2(0.0, eps), sx) - df;
+      }
       vec2 gradN = normalize(vec2(gx, gy) + vec2(0.0001));
       float liquidShine = pow(max(0.0, dot(gradN, normalize(vec2(-0.55, 0.83)))), 6.0) * smoothstep(-0.09, -0.005, df);
 
@@ -970,19 +974,21 @@
     viewW = Math.max(240, root.innerWidth || (doc && doc.documentElement.clientWidth) || 360);
     viewH = Math.max(360, root.innerHeight || (doc && doc.documentElement.clientHeight) || 800);
     if (useWebGL && gl) {
-      const scale = 0.80;
-      canvas.width = Math.max(200, Math.round(viewW * scale));
-      canvas.height = Math.max(280, Math.round(viewH * scale));
+      const baseScale = viewW <= 768 ? 0.55 : 0.65;
+      const minSide = Math.max(1, Math.min(viewW, viewH));
+      const scale = Math.min(baseScale, 680 / minSide);
+      canvas.width = Math.max(180, Math.round(viewW * scale));
+      canvas.height = Math.max(240, Math.round(viewH * scale));
       gl.viewport(0, 0, canvas.width, canvas.height);
     } else if (ctx2d) {
-      const dpr = Math.min(1.5, Math.max(1, root.devicePixelRatio || 1));
+      const dpr = Math.min(1.25, Math.max(1, root.devicePixelRatio || 1));
       canvas.width = Math.round(viewW * dpr);
       canvas.height = Math.round(viewH * dpr);
       ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     if (npCanvas) {
-      npCanvas.width = Math.max(200, Math.round(viewW * 0.80));
-      npCanvas.height = Math.max(280, Math.round(viewH * 0.80));
+      npCanvas.width = Math.max(180, Math.round(viewW * 0.55));
+      npCanvas.height = Math.max(240, Math.round(viewH * 0.55));
     }
   }
 
@@ -1231,6 +1237,15 @@
   function loop(nowMs) {
     if (!cfg.enabled || (root.document && root.document.hidden)) {
       rafId = null;
+      return;
+    }
+    const minFrameMs = viewW <= 768 ? 28 : 16;
+    if (lastFrameMs && (nowMs - lastFrameMs) < minFrameMs) {
+      if (!prefersReducedMotion()) {
+        rafId = root.requestAnimationFrame(loop);
+      } else {
+        rafId = null;
+      }
       return;
     }
     const dt = lastFrameMs ? (nowMs - lastFrameMs) / 1000 : 0.016;

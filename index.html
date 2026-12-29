@@ -918,6 +918,9 @@
       sidebarOpen: false,
       latestTracks: {},
       latestMeta: {},
+      homeNewSongs: {},
+      homePopularSongs: {},
+      homeDiscoveryMeta: {},
       lastCatalogSyncAt: 0,
       searchQuery: '',
       searchResults: [],
@@ -1501,7 +1504,10 @@
           }
         };
         audioEl.addEventListener('loadedmetadata', pendingMetadataHandler, { once: true });
-        audioEl.src = track.previewUrl;
+        const altUrl = (!isLiveRadio && track.directUrl && audioEl.src !== track.directUrl)
+          ? track.directUrl
+          : ((!isLiveRadio && track.previewUrl && audioEl.src !== track.previewUrl) ? track.previewUrl : track.previewUrl);
+        audioEl.src = altUrl;
         applyPlaybackRate();
         audioEl.volume = targetVol;
         scheduleAudioStallTimer(track, myGen, 12000);
@@ -1646,9 +1652,12 @@
         const saavnRes = await fetchJioSaavnTracks(query, curr.language || langObj.label, 1 + Math.floor(Math.random() * 2), 20);
         const existingIds = new Set(state.queue.map(t => t.id));
         const rawAdditions = Array.isArray(saavnRes && saavnRes.tracks) ? saavnRes.tracks : [];
-        const cachedLang = (state.languageTracks && state.languageTracks[state.selectedLanguage]) || [];
-        const cachedLatest = (state.latestTracks && state.latestTracks[state.selectedLanguage]) || [];
-        const candidatePool = dedupeTracks([...rawAdditions, ...cachedLang, ...cachedLatest]);
+        const latestMode = state.catalogMode === 'radio' ? 'all' : state.catalogMode;
+        const cachedLang = (state.languageTracks && (state.languageTracks[`${state.catalogMode}:${state.selectedLanguage}`] || state.languageTracks[state.selectedLanguage])) || [];
+        const cachedLatest = (state.latestTracks && (state.latestTracks[`${latestMode}:${state.selectedLanguage}`] || state.latestTracks[state.selectedLanguage])) || [];
+        const cachedPopular = (state.homePopularSongs && state.homePopularSongs[state.selectedLanguage]) || [];
+        const cachedNew = (state.homeNewSongs && state.homeNewSongs[state.selectedLanguage]) || [];
+        const candidatePool = dedupeTracks([...rawAdditions, ...cachedLang, ...cachedLatest, ...cachedPopular, ...cachedNew]);
         const additions = candidatePool.filter(t => t.id && !existingIds.has(t.id) && !isLiveRadioTrack(t));
         if (additions.length === 0) return false;
 
@@ -1751,6 +1760,7 @@
     }
 
     function playTrackAt(index, opts = {}) {
+      if (window._svaraPlatformDisabled) { checkPlatformStatus(); return; }
       if (index < 0 || index >= state.queue.length) return;
       const prevTrack = opts.prevTrack || getCurrentTrack();
       const nextTrack = state.queue[index];
@@ -1796,7 +1806,10 @@
         if (mediaSourceNode) resumeAudioCtxIfNeeded();
         const targetVol = state.isMuted ? 0 : state.volume / 100;
         lastInternalAudioOpAt = Date.now();
-        audioEl.src = track.previewUrl;
+        const altUrl = (!isLiveRadio && track.directUrl && audioEl.src !== track.directUrl)
+          ? track.directUrl
+          : ((!isLiveRadio && track.previewUrl && audioEl.src !== track.previewUrl) ? track.previewUrl : track.previewUrl);
+        audioEl.src = altUrl;
         applyPlaybackRate();
         audioEl.volume = (state.gentleFade && !document.hidden) ? 0 : targetVol;
         updateProgressUI(0, track.durationSec || 30);
@@ -1826,8 +1839,8 @@
         const npOpen = !document.getElementById('now-playing-modal').classList.contains('hidden');
         if (lyricsOpen || npOpen) fetchLyricsForTrack(track);
       }
-      // Proactively top up queue when near the end
-      if (state.autoQueue && state.queue.length > 1 && state.currentIndex >= state.queue.length - 2) {
+      // Proactively top up queue when near the end (even for 1-song queues)
+      if (state.autoQueue && state.currentIndex >= state.queue.length - 2) {
         tryAutoQueueMore();
       }
     }
@@ -1883,7 +1896,10 @@
           if (mediaSourceNode) resumeAudioCtxIfNeeded();
           if (!audioEl.getAttribute('src') || audioEl.src !== track.previewUrl || audioEl.error) {
             lastInternalAudioOpAt = Date.now();
-            audioEl.src = track.previewUrl;
+            const altUrl = (!isLiveRadio && track.directUrl && audioEl.src !== track.directUrl)
+          ? track.directUrl
+          : ((!isLiveRadio && track.previewUrl && audioEl.src !== track.previewUrl) ? track.previewUrl : track.previewUrl);
+        audioEl.src = altUrl;
             applyPlaybackRate();
           }
           const targetVol = state.isMuted ? 0 : state.volume / 100;
@@ -2352,6 +2368,7 @@
         year: String(track.year || ''),
         releaseDate: String(track.releaseDate || ''),
         art: bestImg || DEFAULT_ART,
+        directUrl: bestAudio || '',
         previewUrl: proxied,
         audioUrl: proxied,
         streamUrl: proxied,
@@ -2398,8 +2415,9 @@
       const url = `${WORKER_BASE}/saavn?q=${encodeURIComponent(query)}&limit=${limit}&page=${page}`;
       const linked = makeLinkedSignal(externalSignal, 8000);
       try {
-        const res = await fetch(url, { signal: linked.signal, cache: 'no-store' });
+        const res = await fetch(url, { signal: linked.signal, cache: 'default' });
         linked.cleanup();
+        if (res.status === 503) { checkPlatformStatusSoon(); }
         if (!res.ok) throw new Error(`Saavn HTTP ${res.status}`);
         const json = await res.json();
         const data = json?.data || {};
@@ -3344,6 +3362,31 @@
       return `${Math.floor(mins / 60)}h ago`;
     }
 
+    async function loadHomeDiscovery(langId = state.selectedLanguage, options = {}) {
+      const key = String(langId || 'all').trim().toLowerCase();
+      const force = Boolean(options.force);
+      const existingMeta = state.homeDiscoveryMeta[key];
+      if (!force && existingMeta && (Date.now() - existingMeta.at < 5 * 60 * 1000)) return;
+      state.homeDiscoveryMeta[key] = { loading: true, at: existingMeta?.at || 0 };
+      try {
+        const res = await fetch(`${WORKER_BASE}/saavn/trending?lang=${encodeURIComponent(key)}`, {
+          cache: 'default',
+          signal: AbortSignal.timeout(7000)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        const mapList = (arr) => dedupeTracks((Array.isArray(arr) ? arr : []).map(t => mapSaavnTrack(t, key === 'all' ? 'Global' : key)).filter(t => t && t.previewUrl));
+        const newList = mapList(json.newSongs).slice(0, 14);
+        const popList = mapList(json.popularSongs).slice(0, 14);
+        if (newList.length) state.homeNewSongs[key] = newList;
+        if (popList.length) state.homePopularSongs[key] = popList;
+        state.homeDiscoveryMeta[key] = { loading: false, at: Date.now() };
+        if (state.view === 'home') renderCurrentView();
+      } catch (e) {
+        state.homeDiscoveryMeta[key] = { loading: false, at: existingMeta?.at || 0 };
+      }
+    }
+
     async function loadLatestReleases(langId = state.selectedLanguage, options = {}) {
       const mode = state.catalogMode === 'radio' ? 'all' : state.catalogMode;
       const cacheKey = `${mode}:${langId}`;
@@ -3442,7 +3485,10 @@
         if (state.view === 'home') loadLatestReleases(langId, { force: false, silent: true });
         return;
       }
-      if (state.view === 'home') loadLatestReleases(langId, { force: false, silent: true });
+      if (state.view === 'home') {
+        loadLatestReleases(langId, { force: false, silent: true });
+        loadHomeDiscovery(langId, { force: false });
+      }
       // Every uncached load (first open in a session) and every manual Refresh fetches fresh shuffled songs
       const langObj = LANGUAGES.find(l => l.id === langId) || LANGUAGES[0];
       state.isLoading = true;
@@ -3523,7 +3569,19 @@
     let searchSuggestions = [];
     let activeSuggestionIdx = -1;
     const searchCache = new Map();
-    const SEARCH_CACHE_TTL_MS = 2 * 60 * 1000;
+    const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
+    const SEARCH_PERSIST_KEY = 'svara_search_cache_v1';
+    try {
+      const savedCache = loadStorage(SEARCH_PERSIST_KEY, []);
+      if (Array.isArray(savedCache)) {
+        const now = Date.now();
+        savedCache.forEach(item => {
+          if (item && item.key && Array.isArray(item.tracks) && (now - Number(item.at || 0) < SEARCH_CACHE_TTL_MS)) {
+            searchCache.set(item.key, { tracks: item.tracks, page: item.page || 1, hasMore: Boolean(item.hasMore), at: Number(item.at) });
+          }
+        });
+      }
+    } catch (_) {}
 
     function getSearchCacheKey(mode, q) {
       const ytFlag = mode === 'all' ? (state.includeYouTube ? 'yt1:' : 'yt0:') : '';
@@ -3533,7 +3591,18 @@
     function setSearchCache(key, entry) {
       if (searchCache.has(key)) searchCache.delete(key);
       else if (searchCache.size >= 60) searchCache.delete(searchCache.keys().next().value);
-      searchCache.set(key, { ...entry, at: Date.now() });
+      const val = { ...entry, at: Date.now() };
+      searchCache.set(key, val);
+      try {
+        const compact = Array.from(searchCache.entries()).slice(-16).map(([k, v]) => ({
+          key: k,
+          at: v.at,
+          page: v.page || 1,
+          hasMore: Boolean(v.hasMore),
+          tracks: (v.tracks || []).slice(0, 20)
+        }));
+        saveStorage(SEARCH_PERSIST_KEY, compact);
+      } catch (_) {}
     }
 
     function recordRecentSearch(q) {
@@ -3938,18 +4007,29 @@
           let ytErr = null;
           let paintedFirst = false;
 
+          let mergeTimer = null;
           const mergeAndRender = (isFinal) => {
             if (searchAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
-            const merged = rankSearchResults([...saavnData.tracks, ...audTracks, ...ytTracks], q);
-            if (merged.length > 0 || isFinal) {
-              state.searchResults = merged;
-              state.searchPage = saavnData.page || 1;
-              state.searchHasMore = !!saavnData.hasMore;
-              state.isLoading = false;
-              state.searchLoadingMoreSources = !isFinal;
-              state.searchElapsedMs = Math.round(performance.now() - startedAt);
-              paintedFirst = true;
-              renderCurrentView();
+            const applyMerge = () => {
+              if (searchAbortCtrl !== myCtrl || myCtrl.signal.aborted) return;
+              const merged = rankSearchResults([...saavnData.tracks, ...audTracks, ...ytTracks], q);
+              if (merged.length > 0 || isFinal) {
+                state.searchResults = merged;
+                state.searchPage = saavnData.page || 1;
+                state.searchHasMore = !!saavnData.hasMore;
+                state.isLoading = false;
+                state.searchLoadingMoreSources = !isFinal;
+                state.searchElapsedMs = Math.round(performance.now() - startedAt);
+                paintedFirst = true;
+                renderCurrentView();
+              }
+            };
+            if (!paintedFirst || isFinal) {
+              if (mergeTimer) { clearTimeout(mergeTimer); mergeTimer = null; }
+              applyMerge();
+            } else {
+              if (mergeTimer) clearTimeout(mergeTimer);
+              mergeTimer = setTimeout(applyMerge, 110);
             }
           };
 
@@ -4803,6 +4883,46 @@
           })()}
 
           ${(() => {
+            const discKey = String(state.selectedLanguage || 'all').toLowerCase();
+            const newSongs = state.homeNewSongs[discKey] || state.homeNewSongs['all'] || [];
+            const popSongs = state.homePopularSongs[discKey] || state.homePopularSongs['all'] || [];
+            const renderCarouselShelf = (id, title, badge, sub, listVar, items) => {
+              if (!items.length) return '';
+              window[listVar] = items;
+              return `
+                <section id="${id}" class="space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <h2 class="text-lg font-semibold flex items-center gap-2">
+                        <span>${escapeHtml(title)}</span>
+                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold accent-soft-bg">${escapeHtml(badge)}</span>
+                      </h2>
+                      <p class="text-xs text-sec truncate">${escapeHtml(sub)}</p>
+                    </div>
+                    <button type="button" onclick="playTrackList(window.${listVar}, 0)" class="px-3 py-1.5 rounded-full accent-bg text-xs font-medium shrink-0">Play All</button>
+                  </div>
+                  <div class="svara-carousel flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-3 sm:-mx-4 px-3 sm:px-4 scroll-px-3 sm:scroll-px-4">
+                    ${items.map((t, idx) => `
+                      <button type="button" onclick="playTrackList(window.${listVar}, ${idx})" class="svara-carousel-card group shrink-0 w-36 sm:w-40 lg:w-44 surface border border-soft rounded-2xl p-2.5 text-left hover:shadow-md transition-all space-y-2">
+                        <div class="relative aspect-square rounded-xl overflow-hidden subtle-bg">
+                          <img src="${t.art || DEFAULT_ART}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                          <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/65 text-white text-[9px] font-semibold">${escapeHtml(t.year || badge)}</span>
+                        </div>
+                        <div>
+                          <div class="text-xs font-semibold truncate">${escapeHtml(formatDisplayTitle(t.title))}</div>
+                          <div class="text-[11px] text-mut truncate">${escapeHtml(t.artist)}</div>
+                        </div>
+                      </button>
+                    `).join('')}
+                  </div>
+                </section>
+              `;
+            };
+            return renderCarouselShelf('home-new-songs-section', 'New Songs', 'NEW', 'Fresh releases & newly dropped tracks', '_homeNewSongsList', newSongs)
+              + renderCarouselShelf('home-popular-songs-section', 'Popular Songs', 'TOP', 'Most played & trending hits right now', '_homePopularSongsList', popSongs);
+          })()}
+
+          ${(() => {
             const latestMode = state.catalogMode === 'radio' ? 'all' : state.catalogMode;
             const latestKey = `${latestMode}:${state.selectedLanguage}`;
             const latestList = state.latestTracks[latestKey] || [];
@@ -5330,7 +5450,14 @@
           <span class="font-medium flex items-center gap-2"><i data-lucide="list-plus" class="w-4 h-4"></i>${inQueue ? 'Already in Queue' : 'Add to Queue'}</span>
           <span class="text-xs">${state.queue.length} song${state.queue.length === 1 ? '' : 's'}</span>
         </button>
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-mut pt-1">Playlists</div>
+        <div class="flex items-center justify-between pt-1">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-mut">Playlists</div>
+          <button type="button" onclick="toggleInlineNewPlaylist()" class="px-2.5 py-1 rounded-full accent-soft-bg hover:opacity-85 text-[11px] font-semibold transition-opacity">+ New</button>
+        </div>
+        <div id="pl-inline-new-wrap" class="hidden flex items-center gap-1.5 pt-1">
+          <input id="pl-inline-new-input" type="text" placeholder="New playlist name..." onkeydown="if(event.key==='Enter'){event.preventDefault();createInlinePlaylistAndAdd();}" class="flex-1 min-w-0 px-3 py-2 rounded-xl subtle-bg border border-soft text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
+          <button type="button" onclick="createInlinePlaylistAndAdd()" class="px-3 py-2 rounded-xl accent-bg text-xs font-semibold shrink-0">Create</button>
+        </div>
         <div class="space-y-1.5 max-h-56 overflow-y-auto">
           ${state.playlists.map(pl => `
             <button onclick="addTrackToPlaylist('${pl.id}')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sm text-left transition-colors">
@@ -5341,8 +5468,41 @@
         </div>
       `;
       modal.classList.remove('hidden');
-      lucide.createIcons();
+      lucide.createIcons({ root: modal });
     }
+
+    window.toggleInlineNewPlaylist = function() {
+      const wrap = document.getElementById('pl-inline-new-wrap');
+      if (!wrap) return;
+      wrap.classList.toggle('hidden');
+      if (!wrap.classList.contains('hidden')) {
+        setTimeout(() => document.getElementById('pl-inline-new-input')?.focus(), 40);
+      }
+    };
+
+    window.createInlinePlaylistAndAdd = function() {
+      const inp = document.getElementById('pl-inline-new-input');
+      const name = (inp ? inp.value : '').trim();
+      if (!name) return;
+      const track = window._pendingTrackForPl;
+      const existing = state.playlists.find(p => String(p.name || '').toLowerCase() === name.toLowerCase());
+      if (existing) {
+        window.addTrackToPlaylist(existing.id);
+        return;
+      }
+      const newPl = {
+        id: 'pl-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        name,
+        trackIds: track ? [track.id] : [],
+        tracks: track ? [track] : []
+      };
+      state.playlists.push(newPl);
+      saveStorage('svara_playlists', state.playlists);
+      renderSidebarPlaylists();
+      showToast(track ? `Created "${name}" & added song` : `Created playlist "${name}"`);
+      closePlaylistModal();
+      if (state.view === 'library' || state.view === 'playlist') renderCurrentView();
+    };
 
     window.addTrackToPlaylist = function(plId) {
       const track = window._pendingTrackForPl;
@@ -6199,14 +6359,14 @@
       modal.classList.remove('hidden');
       modal.scrollTop = 0;
       const curr = getCurrentTrack();
-      if (curr && !curr.isYouTube) {
+      if (curr && !curr.isYouTube && state.eqPreset && state.eqPreset !== 'flat') {
         ensureAudioGraph();
         if (mediaSourceNode) resumeAudioCtxIfNeeded();
       }
       updatePlayerUI();
       fetchLyricsForTrack(curr);
       startVisualizer();
-      lucide.createIcons();
+      lucide.createIcons({ root: modal });
     }
 
     function closeNowPlaying() {
@@ -7715,12 +7875,62 @@
       syncYouTubePip();
     })();
 
+    function checkPlatformStatusSoon() {
+      if (window._svaraStatusCheckPending) return;
+      window._svaraStatusCheckPending = true;
+      setTimeout(() => { window._svaraStatusCheckPending = false; checkPlatformStatus(); }, 500);
+    }
+
+    async function checkPlatformStatus() {
+      try {
+        const res = await fetch(`${WORKER_BASE}/status`, { cache: 'no-store', signal: AbortSignal.timeout(4500) });
+        if (!res.ok) return;
+        const j = await res.json();
+        const isNative = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+        const allowed = j.blocked ? false : (isNative ? j.appEnabled !== false : j.webEnabled !== false);
+        window._svaraPlatformDisabled = !allowed;
+        let gate = document.getElementById('svara-maintenance-gate');
+        if (!allowed) {
+          try { if (typeof ytPlayer !== 'undefined' && ytPlayer && typeof ytPlayer.stopVideo === 'function') ytPlayer.stopVideo(); } catch (_) {}
+          try { if (typeof ytPlayer !== 'undefined' && ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo(); } catch (_) {}
+          try { internalPauseAudio(); } catch (_) {}
+          try { if (typeof audio !== 'undefined' && audio) audio.pause(); } catch (_) {}
+          if (state.isPlaying) {
+            state.isPlaying = false;
+            updatePlayerUI();
+          }
+          if (!gate) {
+            gate = document.createElement('div');
+            gate.id = 'svara-maintenance-gate';
+            gate.className = 'fixed inset-0 z-[999] flex items-center justify-center p-6 text-center';
+            gate.style.background = 'var(--bg-app, #0c0f0e)';
+            document.body.appendChild(gate);
+          }
+          gate.innerHTML = `
+            <div class="max-w-sm w-full surface border border-soft rounded-3xl p-6 space-y-3 shadow-2xl">
+              <div class="w-12 h-12 mx-auto rounded-2xl accent-soft-bg flex items-center justify-center font-bold text-lg">S</div>
+              <h2 class="text-lg font-semibold">Svara Unavailable</h2>
+              <p class="text-xs text-sec leading-relaxed">${escapeHtml(j.maintenanceMessage || 'Svara is temporarily paused by the administrator.')}</p>
+              <button type="button" onclick="checkPlatformStatus()" class="px-4 py-2 rounded-full accent-bg text-xs font-semibold">Check Again</button>
+            </div>
+          `;
+          gate.classList.remove('hidden');
+        } else if (gate) {
+          gate.remove();
+        }
+      } catch (_) {}
+    }
+
     if (window.SvaraCustomize) window.SvaraCustomize.applyAll(state.appIcon);
     if (window.SvaraCommunity && typeof window.SvaraCommunity.syncPublicAlbums === 'function') {
       window.SvaraCommunity.syncPublicAlbums(false).catch(() => {});
     }
     loadLanguageTracks('all', { fresh: true });
     loadLatestReleases('all', { force: true, silent: true });
+    loadHomeDiscovery('all', { force: true });
+    checkPlatformStatus();
+    setInterval(checkPlatformStatus, 15000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkPlatformStatus(); });
   </script>
 </body>
 </html>

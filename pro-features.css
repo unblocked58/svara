@@ -9,13 +9,16 @@
   justify-content: center;
   background: rgba(0, 0, 0, 0.48);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 200ms ease;
+  transition: opacity 200ms ease, visibility 0s linear 200ms;
 }
 
 #svara-pro-sheet.is-open {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+  transition: opacity 200ms ease, visibility 0s linear 0s;
 }
 
 #svara-pro-sheet .pro-sheet-card {
@@ -95,14 +98,17 @@
   color: var(--text-primary);
   transform: translate3d(0, 100%, 0);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, visibility 0s linear 320ms;
 }
 
 #svara-drive-modal.is-open {
   transform: translate3d(0, 0, 0);
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, visibility 0s linear 0s;
 }
 
 .drive-art {
@@ -291,4 +297,85 @@
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+/* Hidden collapsed Modes section inside Customize Player (Edit) sheet */
+.cz-hidden-modes summary::-webkit-details-marker {
+  display: none;
+}
+
+.cz-hidden-modes-chevron {
+  transition: transform 180ms ease;
+}
+
+.cz-hidden-modes[open] .cz-hidden-modes-chevron {
+  transform: rotate(180deg);
+}
+
+/* Easy Mode: calm, distraction-free one-hand full-screen player */
+html[data-easy-mode="1"] #np-header-meta #np-source-label,
+html[data-easy-mode="1"] #np-tab-cover-btn,
+html[data-easy-mode="1"] #np-tab-lyrics-btn,
+html[data-easy-mode="1"] #now-playing-modal [role="tablist"],
+html[data-easy-mode="1"] #btn-np-mixer,
+html[data-easy-mode="1"] #np-visualizer,
+html[data-easy-mode="1"] #np-lyrics-card,
+html[data-easy-mode="1"] #btn-np-add-pl,
+html[data-easy-mode="1"] #btn-np-shuffle,
+html[data-easy-mode="1"] #btn-np-repeat,
+html[data-easy-mode="1"] #np-pro-status-row {
+  display: none !important;
+}
+
+html[data-easy-mode="1"] #np-header-meta > div:first-child::after {
+  content: " • Easy Mode";
+  color: var(--accent);
+}
+
+html[data-easy-mode="1"] #np-stage-grid {
+  grid-template-columns: 1fr !important;
+}
+
+html[data-easy-mode="1"] #np-cover-panel {
+  max-width: 400px;
+  gap: 1.4rem;
+}
+
+html[data-easy-mode="1"] #np-art-frame {
+  width: min(74vw, 310px);
+  height: min(74vw, 310px);
+}
+
+html[data-easy-mode="1"] #np-title {
+  font-size: 26px;
+}
+
+html[data-easy-mode="1"] #np-artist {
+  font-size: 16px;
+}
+
+html[data-easy-mode="1"] #btn-np-play-pause {
+  width: 84px;
+  height: 84px;
+}
+
+html[data-easy-mode="1"] #np-btn-prev,
+html[data-easy-mode="1"] #np-btn-next {
+  width: 58px;
+  height: 58px;
+}
+
+html[data-easy-mode="1"] .np-util-row {
+  display: flex !important;
+  justify-content: center;
+}
+
+html[data-easy-mode="1"] .np-util-row > button:not(#btn-np-customize) {
+  display: none !important;
+}
+
+html[data-easy-mode="1"] #btn-np-customize {
+  opacity: 0.72;
+  padding: 6px 14px;
+  border-radius: 999px;
 }
