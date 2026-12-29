@@ -129,6 +129,7 @@
       <button class="nav-item" data-page="content"><span>Music &amp; Searches</span><span class="badge info" id="nav-badge-searches">0</span></button>
       <button class="nav-item" data-page="cloudflare"><span>Cloudflare &amp; Workers</span><span class="badge info" id="nav-badge-cf">CF</span></button>
       <button class="nav-item" data-page="traffic"><span>Traffic, Geo &amp; ISPs</span></button>
+      <button class="nav-item" data-page="devices"><span>Devices</span><span class="badge info" id="nav-badge-devs">0</span></button>
       <button class="nav-item" data-page="security"><span>IPs &amp; Security</span><span class="badge danger" id="nav-badge-alerts">0</span></button>
       <button class="nav-item" data-page="soc"><span>SOC Incidents &amp; Hunt</span><span class="badge warn" id="nav-badge-inc">0</span></button>
       <button class="nav-item" data-page="controls"><span>Kill Switches &amp; Tools</span></button>
@@ -222,7 +223,7 @@
           <h3 style="margin:0 0 10px;font-size:15px;">Top Played Songs</h3>
           <div class="scroll-table" style="max-height:260px;">
             <table>
-              <thead><tr><th>Song</th><th>Artist</th><th>Source</th><th>Language</th><th>Plays</th><th>Last Played</th></tr></thead>
+              <thead><tr><th>Song</th><th>Artist</th><th>Source</th><th>Language</th><th>Plays</th><th>Completed</th><th>Skipped</th><th>Last Played</th></tr></thead>
               <tbody id="tbody-top-songs"></tbody>
             </table>
           </div>
@@ -368,6 +369,25 @@
             <table>
               <thead><tr><th>Time</th><th>IP</th><th>Location</th><th>ISP / Org</th><th>Client</th><th>Path</th><th>Cache</th><th>Status</th><th>Latency</th></tr></thead>
               <tbody id="tbody-events"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- PAGE 4B: INDIVIDUAL DEVICES -->
+      <div id="page-devices" class="page-panel hidden">
+        <section class="card" style="margin-bottom:14px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+            <div>
+              <h3 style="margin:0;font-size:15px;">Connected Devices (Block 1 Device Even on Shared Wi-Fi / Office IP)</h3>
+              <div class="muted">Distinguishes your laptop vs. phone individually using persistent Device ID</div>
+            </div>
+            <input id="dev-filter" type="search" placeholder="Filter device, label, IP, song…" style="width:240px;" />
+          </div>
+          <div class="scroll-table">
+            <table>
+              <thead><tr><th>Device</th><th>Platform</th><th>Last IP</th><th>City / ISP</th><th>Last Song</th><th>Requests</th><th>Last Seen</th><th>Action</th></tr></thead>
+              <tbody id="tbody-devices"></tbody>
             </table>
           </div>
         </section>
@@ -522,6 +542,7 @@
         content: "Music, Searches & Community",
         cloudflare: "Cloudflare & Workers",
         traffic: "Traffic, Geo & ISPs",
+        devices: "Connected Devices",
         security: "IPs & Security",
         soc: "SOC Incidents & Threat Hunt",
         controls: "Kill Switches & Tools"
@@ -647,6 +668,7 @@
         renderContent(data.topSongs || [], data.topSearches || [], data.streamHosts || [], data.communityAlbums || []);
         renderOrgs(data.orgs || []);
         renderIpTable(data.ips || [], blockedSet);
+        renderDevices(data.devices || [], new Set(cfg.blockedDevices || []));
         renderAlerts(alerts, blockedSet);
         renderIncidents(data.incidents || []);
         renderEvents(data.recent || []);
@@ -724,8 +746,8 @@
 
       function renderContent(songs, searches, streams, albums) {
         document.getElementById("tbody-top-songs").innerHTML = songs.map(s =>
-          "<tr><td><strong>" + esc(s.title) + "</strong></td><td>" + esc(s.artist || "—") + "</td><td><span class='badge'>" + esc(s.source || "Saavn") + "</span></td><td>" + esc(s.language || "—") + "</td><td><strong>" + (s.plays || 0) + "</strong></td><td>" + esc(fmtTime(s.last_seen)) + "</td></tr>"
-        ).join("") || '<tr><td colspan="6" class="muted">Song plays will appear here as users listen</td></tr>';
+          "<tr><td><strong>" + esc(s.title) + "</strong></td><td>" + esc(s.artist || "—") + "</td><td><span class='badge'>" + esc(s.source || "Saavn") + "</span></td><td>" + esc(s.language || "—") + "</td><td><strong>" + (s.plays || 0) + "</strong></td><td>" + (s.completions || 0) + "</td><td>" + (s.skips || 0) + "</td><td>" + esc(fmtTime(s.last_seen)) + "</td></tr>"
+        ).join("") || '<tr><td colspan="8" class="muted">Song plays will appear here as users listen</td></tr>';
         document.getElementById("tbody-searches").innerHTML = searches.map(s =>
           "<tr><td><strong>" + esc(s.query) + "</strong></td><td>" + (s.count || 0) + "</td><td><span class='badge'>" + esc(s.last_client || "—") + "</span></td><td>" + esc(fmtTime(s.last_seen)) + "</td></tr>"
         ).join("") || '<tr><td colspan="4" class="muted">Searches will appear here as users search songs</td></tr>';
@@ -747,6 +769,32 @@
         await api("/admin/api/albums/delete", { method: "POST", body: JSON.stringify({ id }) });
         loadOverview();
       };
+
+      function renderDevices(devs, blockedDevSet) {
+        document.getElementById("nav-badge-devs").textContent = devs.length;
+        const q = (document.getElementById("dev-filter").value || "").trim().toLowerCase();
+        const rows = devs.filter(d => !q || (d.device_id + " " + (d.label || "") + " " + (d.ip || "") + " " + (d.last_title || "") + " " + (d.org || "")).toLowerCase().includes(q));
+        document.getElementById("tbody-devices").innerHTML = rows.map(d => {
+          const isBlk = blockedDevSet.has(d.device_id);
+          const loc = [d.city, d.country].filter(Boolean).join(", ") || "—";
+          return "<tr><td><strong>" + esc(d.label || "Device") + "</strong><div class='muted'><code>" + esc(d.device_id) + "</code></div></td>" +
+            "<td><span class='badge'>" + esc(d.client || "web") + "</span></td>" +
+            "<td><code>" + esc(d.ip || "—") + "</code></td>" +
+            "<td>" + esc(loc) + "<div class='muted'>" + esc(d.org || "") + "</div></td>" +
+            "<td>" + esc(d.last_title || "—") + "</td>" +
+            "<td>" + (d.count || 0).toLocaleString() + "</td>" +
+            "<td>" + esc(fmtTime(d.last_seen)) + "</td>" +
+            "<td><button class='btn sm " + (isBlk ? "" : "danger") + "' onclick='window._toggleBlockDevice(\"" + esc(d.device_id) + "\"," + (!isBlk) + ")'>" + (isBlk ? "Unblock" : "Block Device") + "</button></td></tr>";
+        }).join("") || '<tr><td colspan="8" class="muted">Devices will appear automatically on next Web or Android request</td></tr>';
+      }
+
+      window._toggleBlockDevice = async (deviceId, shouldBlock) => {
+        await api(shouldBlock ? "/admin/api/block-device" : "/admin/api/unblock-device", { method: "POST", body: JSON.stringify({ deviceId }) });
+        loadOverview();
+      };
+      document.getElementById("dev-filter").addEventListener("input", () => {
+        if (latestData) renderDevices(latestData.devices || [], new Set(((latestData.config || {}).blockedDevices) || []));
+      });
 
       function renderOrgs(orgs) {
         document.getElementById("tbody-orgs").innerHTML = orgs.map(o =>

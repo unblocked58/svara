@@ -1504,9 +1504,9 @@
           }
         };
         audioEl.addEventListener('loadedmetadata', pendingMetadataHandler, { once: true });
-        const altUrl = (!isLiveRadio && track.directUrl && audioEl.src !== track.directUrl)
+        const altUrl = (!mediaSourceNode && !isLiveRadio && track.directUrl && audioEl.src !== track.directUrl)
           ? track.directUrl
-          : ((!isLiveRadio && track.previewUrl && audioEl.src !== track.previewUrl) ? track.previewUrl : track.previewUrl);
+          : track.previewUrl;
         audioEl.src = altUrl;
         applyPlaybackRate();
         audioEl.volume = targetVol;
@@ -2030,6 +2030,46 @@
     // 6. LIVE MULTI-LANGUAGE MUSIC FETCH (JioSaavn + Audius + Radio + YouTube)
     // =========================================================================
     const WORKER_BASE = 'https://svara-yt.grandhi-12103606.workers.dev';
+    function getSvaraDeviceId() {
+      try {
+        let id = localStorage.getItem('svara_device_id_v1');
+        if (!id || !/^[a-zA-Z0-9_-]{8,48}$/.test(id)) {
+          id = 'dev_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+          localStorage.setItem('svara_device_id_v1', id);
+        }
+        return id;
+      } catch (_) { return 'dev_ephemeral'; }
+    }
+    function getSvaraDeviceLabel() {
+      const ua = navigator.userAgent || '';
+      const isNative = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+      if (isNative) return 'Svara Android App';
+      if (ua.includes('CrOS')) return 'ChromeOS Web';
+      if (ua.includes('Android')) return 'Android Web';
+      if (ua.includes('iPhone') || ua.includes('iPad')) return 'iOS Web';
+      if (ua.includes('Mac OS')) return 'Mac Web';
+      if (ua.includes('Windows')) return 'Windows Web';
+      return 'Linux Web';
+    }
+    (() => {
+      const origFetch = window.fetch.bind(window);
+      window.fetch = async function(input, init) {
+        const urlStr = typeof input === 'string' ? input : (input && input.url) || '';
+        if (urlStr.startsWith(WORKER_BASE) && !urlStr.includes('/admin')) {
+          const nextInit = Object.assign({}, init || {});
+          const h = new Headers((nextInit.headers || (typeof input !== 'string' && input && input.headers) || {}));
+          if (!h.has('X-Svara-Device')) h.set('X-Svara-Device', getSvaraDeviceId());
+          if (!h.has('X-Svara-Device-Label')) h.set('X-Svara-Device-Label', getSvaraDeviceLabel());
+          nextInit.headers = h;
+          const res = await origFetch(input, nextInit);
+          if ((res.status === 403 || res.status === 503) && !urlStr.includes('/status') && typeof checkPlatformStatusSoon === 'function') {
+            checkPlatformStatusSoon();
+          }
+          return res;
+        }
+        return origFetch(input, init);
+      };
+    })();
     const SAAVN_GLOBAL_SEARCH_API = `${WORKER_BASE}/saavn/search`;
     const SAAVN_ALBUM_API = `${WORKER_BASE}/saavn/albums`;
     const SAAVN_SONG_API = `${WORKER_BASE}/saavn/songs`;
@@ -2411,7 +2451,7 @@
       try {
         const res = await fetch(url, { signal: linked.signal, cache: 'default' });
         linked.cleanup();
-        if (res.status === 503) { checkPlatformStatusSoon(); }
+        if (res.status === 503 || res.status === 403) { checkPlatformStatusSoon(); }
         if (!res.ok) throw new Error(`Saavn HTTP ${res.status}`);
         const json = await res.json();
         const data = json?.data || {};
@@ -4035,6 +4075,7 @@
         state.searchFromCache = true;
         lastCompletedSearchKey = cacheKey;
         recordRecentSearch(q);
+        sendSvaraTelemetry({ type: 'search', query: q });
         renderCurrentView();
         return;
       }
@@ -6725,6 +6766,7 @@
       const lang = (track.language && track.language !== 'Search' && track.language !== 'Global' && track.language !== 'Music') ? String(track.language).trim() : '';
       if (lang) adjustTasteScore(sessionTaste.languages, lang, weight);
       if (window.SvaraBetaAI && typeof window.SvaraBetaAI.recordListenEvent === 'function') window.SvaraBetaAI.recordListenEvent(track, weight >= 2 ? 'like' : 'complete');
+      if (weight < 2) sendSvaraTelemetry({ type: 'complete', title: track.title, artist: track.artist, source: track.source || 'JioSaavn', language: track.language || '' });
       renderSessionTasteCard();
     }
 
@@ -6742,6 +6784,7 @@
           renderSessionTasteCard();
         }
         if (window.SvaraBetaAI && typeof window.SvaraBetaAI.recordListenEvent === 'function') window.SvaraBetaAI.recordListenEvent(prevTrack, 'skip');
+        sendSvaraTelemetry({ type: 'skip', title: prevTrack.title, artist: prevTrack.artist, source: prevTrack.source || 'JioSaavn', language: prevTrack.language || '' });
       }
     }
 
@@ -7577,10 +7620,83 @@
       }, 150);
     };
 
+    function getSyncCode() {
+      let code = loadStorage('svara_cloud_sync_code', '');
+      if (!code || !/^[A-Za-z0-9_-]{8,48}$/.test(code)) {
+        code = 'SVARA-' + Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+        saveStorage('svara_cloud_sync_code', code);
+      }
+      return code;
+    }
+
+    window.copySyncCode = function() {
+      const code = getSyncCode();
+      if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
+      showToast('Copied Sync Code: ' + code);
+    };
+
+    window.pushCloudSync = async function(silent = false) {
+      const code = getSyncCode();
+      try {
+        const res = await fetch(`${WORKER_BASE}/sync/${encodeURIComponent(code)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            playlists: state.playlists || [],
+            likedTracks: state.likedTracks || [],
+            recentTracks: (state.recentTracks || []).slice(0, 30)
+          })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        saveStorage('svara_cloud_sync_last', Date.now());
+        if (!silent) { showToast('Synced Playlists & Liked to Cloud'); renderSettingsModalBody(); }
+      } catch (e) {
+        if (!silent) showToast('Cloud Sync upload failed');
+      }
+    };
+
+    window.pullCloudSync = async function(customCode) {
+      const code = String(customCode || getSyncCode()).trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48);
+      if (code.length < 8) { showToast('Sync code must be at least 8 characters'); return; }
+      saveStorage('svara_cloud_sync_code', code);
+      try {
+        const res = await fetch(`${WORKER_BASE}/sync/${encodeURIComponent(code)}`, { cache: 'no-store' });
+        const j = await res.json();
+        if (!j || !j.found || !j.data) { showToast('No cloud backup yet for ' + code); return; }
+        const remote = j.data;
+        const mergeTracks = (a, b) => dedupeTracks([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]);
+        state.likedTracks = mergeTracks(state.likedTracks, remote.likedTracks).slice(0, 200);
+        state.recentTracks = mergeTracks(state.recentTracks, remote.recentTracks).slice(0, 40);
+        const plMap = new Map((state.playlists || []).map(p => [p.name.toLowerCase(), p]));
+        for (const rpl of (remote.playlists || [])) {
+          if (!rpl || !rpl.name) continue;
+          const k = rpl.name.toLowerCase();
+          if (plMap.has(k)) {
+            const existing = plMap.get(k);
+            existing.tracks = mergeTracks(existing.tracks, rpl.tracks);
+          } else {
+            state.playlists.push(rpl);
+          }
+        }
+        saveStorage('svara_liked', state.likedTracks);
+        saveStorage('svara_playlists', state.playlists);
+        saveStorage('svara_recent', state.recentTracks);
+        saveStorage('svara_cloud_sync_last', Date.now());
+        renderPlaylistsSidebar();
+        renderCurrentView();
+        renderSettingsModalBody();
+        showToast('Merged Playlists & Liked Songs from Cloud!');
+      } catch (e) {
+        showToast('Cloud Sync pull failed');
+      }
+    };
+
     function renderSettingsModalBody() {
       const body = document.getElementById('settings-modal-body');
       if (!body) return;
       const activeTheme = APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0];
+      const syncCode = getSyncCode();
+      const lastSyncAt = Number(loadStorage('svara_cloud_sync_last', 0)) || 0;
       const usernameHtml = (window.SvaraCommunity && typeof window.SvaraCommunity.renderUsernameSettingsCardHtml === 'function')
         ? window.SvaraCommunity.renderUsernameSettingsCardHtml()
         : '';
@@ -7589,6 +7705,24 @@
         : '';
       body.innerHTML = `
         ${usernameHtml}
+
+        <div class="p-3.5 rounded-2xl subtle-bg border border-soft space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-semibold">Cross-Device Cloud Sync (Phone ↔ Web)</div>
+              <div class="text-[11px] text-mut">Sync playlists &amp; liked songs across devices${lastSyncAt ? ` • last ${formatSyncAge(lastSyncAt)}` : ''}</div>
+            </div>
+            <button type="button" onclick="copySyncCode()" class="px-2.5 py-1 rounded-full surface border border-soft text-[11px] font-mono font-semibold">${escapeHtml(syncCode)}</button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="pushCloudSync(false)" class="px-3 py-1.5 rounded-full accent-bg text-xs font-semibold">Upload &amp; Save</button>
+            <button type="button" onclick="pullCloudSync()" class="px-3 py-1.5 rounded-full surface border border-soft text-xs font-semibold">Pull &amp; Merge</button>
+          </div>
+          <div class="flex gap-2">
+            <input id="inp-link-sync-code" type="text" value="${escapeHtml(syncCode)}" placeholder="Enter Sync Code from other device…" class="flex-1 min-w-0 px-3 py-1.5 rounded-xl surface border border-soft text-xs font-mono outline-none" />
+            <button type="button" onclick="pullCloudSync(document.getElementById('inp-link-sync-code').value)" class="px-3 py-1.5 rounded-xl accent-soft-bg text-xs font-semibold shrink-0">Link</button>
+          </div>
+        </div>
 
         <div class="p-3.5 rounded-2xl subtle-bg border border-soft space-y-2">
           <div class="flex items-center justify-between gap-2">
@@ -8032,6 +8166,9 @@
     checkPlatformStatus();
     setInterval(checkPlatformStatus, 15000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkPlatformStatus(); });
+    if ('serviceWorker' in navigator && /^https?:/.test(location.protocol) && !(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform())) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
   </script>
 </body>
 </html>
