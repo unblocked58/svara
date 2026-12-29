@@ -19,7 +19,8 @@
     normalizeAudio: false,
     wifiOnlyDownload: false,
     storageCapMb: 0,         // 0 = unlimited | 512 | 1024 | 2048
-    searchSubFilter: 'all'   // 'all' | 'no-remix' | 'full' | 'offline'
+    searchSubFilter: 'all',  // 'all' | 'no-remix' | 'full' | 'offline'
+    easyMode: false
   };
 
   const DEFAULT_ALBUM_PREFS = {
@@ -115,6 +116,9 @@
     haptic(6);
     if (key === 'normalizeAudio' && typeof root.svaraApplyAudioLeveling === 'function') {
       root.svaraApplyAudioLeveling(Boolean(val));
+    }
+    if (key === 'easyMode') {
+      applyEasyMode(Boolean(val));
     }
     if (key === 'searchSubFilter' && typeof root.renderCurrentView === 'function') {
       root.renderCurrentView();
@@ -490,7 +494,8 @@
     if (!track || !audioEl) return false;
     // A-B Loop jump
     if (abLoop.trackId === track.id && abLoop.a !== null && abLoop.b !== null && curSec >= abLoop.b) {
-      audioEl.currentTime = abLoop.a;
+      if (typeof audioEl.setTime === 'function') audioEl.setTime(abLoop.a);
+      else audioEl.currentTime = abLoop.a;
       return true;
     }
     // Crossfade transition near end of track
@@ -500,6 +505,10 @@
       if (remaining <= fade && crossfadeTriggeredFor !== track.id && root.state && root.state.queue && root.state.queue.length > 1) {
         crossfadeTriggeredFor = track.id;
         const startVol = audioEl.volume;
+        const applyFadeVol = (v) => {
+          if (typeof audioEl.setVolume === 'function') audioEl.setVolume(v);
+          else audioEl.volume = v;
+        };
         const steps = 12;
         let step = 0;
         const timer = setInterval(() => {
@@ -508,11 +517,11 @@
             clearInterval(timer);
             if (!audioEl.paused && typeof root.handleTrackEnded === 'function') {
               root.handleTrackEnded();
-              setTimeout(() => { audioEl.volume = startVol > 0.05 ? startVol : 1; }, 450);
+              setTimeout(() => { applyFadeVol(startVol > 0.05 ? startVol : 1); }, 450);
             }
             return;
           }
-          audioEl.volume = Math.max(0.05, startVol * (1 - step / steps));
+          applyFadeVol(Math.max(0.05, startVol * (1 - step / steps)));
         }, Math.max(60, Math.round((fade * 450) / steps)));
       }
     }
@@ -540,6 +549,7 @@
     else if (idx > st.currentIndex && to <= st.currentIndex) st.currentIndex += 1;
     haptic(6);
     if (typeof root.renderQueue === 'function') root.renderQueue();
+    if (typeof root.syncNativeQueueNow === 'function') root.syncNativeQueueNow();
   }
 
   function saveQueueAsPlaylist() {
@@ -671,7 +681,10 @@
   function playForgottenGems() {
     const AI = root.SvaraBetaAI;
     const st = root.state;
-    if (!AI || !st) return;
+    if (!AI || !st) {
+      toast('Forgotten Gems is still loading — try again in a moment');
+      return;
+    }
     const gems = AI.buildForgottenGems(st.likedTracks || [], st.recentTracks || [], getBlockedSet(), 18);
     if (!gems.length) {
       toast('Like or listen to a few more songs to unlock Forgotten Gems');
@@ -1269,11 +1282,12 @@
     el = root.document.createElement('div');
     el.id = 'svara-drive-modal';
     el.innerHTML = `
-      <div class="flex items-center justify-between">
+      <canvas id="drive-ferrofluid-canvas" class="drive-ferrofluid-canvas" aria-hidden="true"></canvas>
+      <div class="drive-ui-layer flex items-center justify-between">
         <span class="text-xs font-semibold uppercase tracking-widest text-mut">Driving Mode</span>
         <button type="button" onclick="window.SvaraPro.closeDriveMode()" class="px-4 py-2 rounded-full subtle-bg border border-soft text-xs font-semibold">Exit</button>
       </div>
-      <div id="drive-swipe-stage" class="flex-1 flex flex-col items-center justify-center gap-6 py-4 text-center">
+      <div id="drive-swipe-stage" class="drive-ui-layer flex-1 flex flex-col items-center justify-center gap-5 py-4 text-center">
         <img id="drive-art" class="drive-art" alt="" />
         <div class="w-full max-w-sm space-y-1 px-2">
           <div id="drive-title" class="text-2xl font-bold truncate">Ready to play</div>
@@ -1287,7 +1301,7 @@
           </div>
         </div>
       </div>
-      <div class="space-y-6">
+      <div class="drive-ui-layer space-y-6">
         <div class="flex items-center justify-center gap-7">
           <button type="button" onclick="playPrev()" class="drive-skip-btn" aria-label="Previous">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
@@ -1324,6 +1338,34 @@
     return el;
   }
 
+  function isEasyMode() {
+    return Boolean(proPrefs.easyMode);
+  }
+
+  function applyEasyMode(enabled) {
+    const docEl = root.document && root.document.documentElement;
+    if (!docEl) return;
+    if (enabled) {
+      docEl.setAttribute('data-easy-mode', '1');
+      if (typeof root.setNowPlayingTab === 'function') root.setNowPlayingTab('cover');
+    } else {
+      docEl.removeAttribute('data-easy-mode');
+    }
+  }
+
+  function setEasyMode(enabled) {
+    setProPref('easyMode', Boolean(enabled));
+    toast(enabled ? 'Easy Mode enabled — open Edit to switch back' : 'Easy Mode off');
+    if (root.SvaraCustomize && typeof root.SvaraCustomize.refreshOpenSheets === 'function') {
+      root.SvaraCustomize.refreshOpenSheets();
+    }
+  }
+
+  function toggleEasyMode() {
+    setEasyMode(!isEasyMode());
+    return isEasyMode();
+  }
+
   function openDriveMode() {
     closeSheet();
     if (root.SvaraCustomize && typeof root.SvaraCustomize.closePlayerCustomize === 'function') {
@@ -1333,7 +1375,12 @@
     const el = ensureDriveModal();
     driveOpen = true;
     syncDriveUI();
-    requestAnimationFrame(() => el.classList.add('is-open'));
+    requestAnimationFrame(() => {
+      el.classList.add('is-open');
+      if (root.SvaraFerrofluid && typeof root.SvaraFerrofluid.syncOverlays === 'function') {
+        root.SvaraFerrofluid.syncOverlays();
+      }
+    });
     const native = getNative();
     if (native && typeof native.setKeepScreenOn === 'function') {
       native.setKeepScreenOn({ enabled: true }).catch(() => {});
@@ -1345,6 +1392,9 @@
     driveOpen = false;
     const el = root.document && root.document.getElementById('svara-drive-modal');
     if (el) el.classList.remove('is-open');
+    if (root.SvaraFerrofluid && typeof root.SvaraFerrofluid.syncOverlays === 'function') {
+      root.SvaraFerrofluid.syncOverlays();
+    }
     const native = getNative();
     if (native && typeof native.setKeepScreenOn === 'function') {
       native.setKeepScreenOn({ enabled: false }).catch(() => {});
@@ -1404,6 +1454,7 @@
   // ----- Settings Modal Additions (clean, calm grouped cards) -----
   function renderSettingsExtrasHtml() {
     refreshStorageSummary();
+    setTimeout(refreshBatteryStatus, 60);
     return `
       <div class="p-3.5 rounded-2xl subtle-bg border border-soft space-y-3">
         <div class="flex items-center justify-between">
@@ -1452,24 +1503,46 @@
         </div>
       </div>
 
-      ${(() => {
-        const ua = (root.navigator && root.navigator.userAgent) || '';
-        const isIos = /iPhone|iPad|iPod/i.test(ua) || (root.navigator && root.navigator.platform === 'MacIntel' && root.navigator.maxTouchPoints > 1);
-        const isStandalone = Boolean(root.navigator && root.navigator.standalone) || (root.matchMedia && root.matchMedia('(display-mode: standalone)').matches);
-        if (!isIos || isStandalone) return '';
-        return `
-      <div class="p-3.5 rounded-2xl subtle-bg border border-soft space-y-2">
-        <div class="text-xs font-semibold">Install Svara on iPhone</div>
-        <div class="text-[11px] text-sec leading-relaxed">In Safari, tap the <strong>Share</strong> button (<span aria-hidden="true">↑</span>) at the bottom, then choose <strong>Add to Home Screen</strong> to use Svara as a full-screen app with Lock Screen controls.</div>
-      </div>`;
-      })()}
-
       ${getNative() ? `
+      <div class="p-3.5 rounded-2xl subtle-bg border border-soft space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold">Driving &amp; RoadSync Connection</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full accent-bg">Media3 ExoPlayer</span>
+        </div>
+        <div id="pro-battery-status" class="text-[11px] text-sec leading-relaxed">Checking background battery mode…</div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="window.SvaraPro.requestUnrestrictedBattery()" class="pro-chip">Allow Unrestricted Battery</button>
+        </div>
+        <div class="text-[11px] text-mut leading-relaxed">Tip for Honda RoadSync: keep Unrestricted Battery on and start Svara before riding. Handlebar Play/Next/Prev connect via standard Android Media3 &amp; MediaBrowserService.</div>
+      </div>
       <div class="p-3.5 rounded-2xl subtle-bg border border-soft space-y-2">
         <div class="text-xs font-semibold">Gemini &amp; Assistant Shortcuts</div>
         <div class="text-[11px] text-sec leading-relaxed">Say <em>“Hey Google, play Arijit Singh on Svara”</em> or long-press the Svara app icon for <strong>Made For You</strong>, <strong>Driving Mode</strong>, <strong>Smart AI</strong>, and <strong>Forgotten Gems</strong>.</div>
       </div>` : ''}
     `;
+  }
+
+  function refreshBatteryStatus() {
+    const np = root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.SvaraPlayback;
+    if (!np || typeof np.isBatteryOptimizationIgnored !== 'function') return;
+    np.isBatteryOptimizationIgnored().then((res) => {
+      const el = root.document && root.document.getElementById('pro-battery-status');
+      if (!el) return;
+      el.textContent = res && res.ignored
+        ? 'Battery optimization: Unrestricted (safe for screen-off driving with Google Maps & RoadSync).'
+        : 'Battery optimization: Restricted — tap below so Android does not interrupt audio while driving.';
+    }).catch(() => {});
+  }
+
+  function requestUnrestrictedBattery() {
+    const np = root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.SvaraPlayback;
+    if (!np || typeof np.requestIgnoreBatteryOptimization !== 'function') {
+      toast('Battery setting is available on Android');
+      return;
+    }
+    np.requestIgnoreBatteryOptimization().then(() => {
+      setTimeout(refreshBatteryStatus, 1200);
+    }).catch(() => toast('Could not open battery settings'));
   }
 
   async function syncLauncherIconNow() {
@@ -1623,8 +1696,9 @@
       });
     }
 
-    // Native Bluetooth / headphone unplug auto-pause listener
+    // Native Bluetooth / headphone unplug auto-pause listener (legacy WebView fallback only)
     root.addEventListener('svaraBecomingNoisy', () => {
+      if (root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.SvaraPlayback) return;
       if (root.state && root.state.isPlaying && typeof root.togglePlayPause === 'function') {
         root.togglePlayPause();
         toast('Paused — audio output disconnected');
@@ -1693,19 +1767,28 @@
     openAlbumSettings,
     openDriveMode,
     closeDriveMode,
+    isEasyMode,
+    setEasyMode,
+    toggleEasyMode,
     syncDriveUI,
     toggleDriveLike,
     syncDriveProgress,
     triggerLikeAnimation,
     renderSettingsExtrasHtml,
     syncLauncherIconNow,
+    requestUnrestrictedBattery,
+    refreshBatteryStatus,
     initGestures
   };
 
   root.SvaraPro = SvaraPro;
   if (root.document) {
+    applyEasyMode(isEasyMode());
     if (root.document.readyState === 'loading') {
-      root.document.addEventListener('DOMContentLoaded', initGestures, { once: true });
+      root.document.addEventListener('DOMContentLoaded', () => {
+        applyEasyMode(isEasyMode());
+        initGestures();
+      }, { once: true });
     } else {
       setTimeout(initGestures, 0);
     }

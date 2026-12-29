@@ -818,6 +818,13 @@
 
   let npCanvas = null;
   let npCtx = null;
+  let driveCanvas = null;
+  let driveCtx = null;
+  let webAodCanvas = null;
+  let webAodCtx = null;
+  let webAodOpen = false;
+  let webAodTimer = null;
+  let webAodWakeLock = null;
 
   let rafId = null;
   let cfg = loadState();
@@ -990,13 +997,35 @@
       npCanvas.width = Math.max(180, Math.round(viewW * 0.55));
       npCanvas.height = Math.max(240, Math.round(viewH * 0.55));
     }
+    if (driveCanvas) {
+      driveCanvas.width = Math.max(200, Math.round(viewW * 0.65));
+      driveCanvas.height = Math.max(280, Math.round(viewH * 0.65));
+    }
+    if (webAodCanvas) {
+      webAodCanvas.width = Math.max(200, Math.round(viewW * 0.72));
+      webAodCanvas.height = Math.max(280, Math.round(viewH * 0.72));
+    }
+  }
+
+  function isDriveOverlayOpen() {
+    const doc = root.document;
+    const el = doc && typeof doc.getElementById === 'function' ? doc.getElementById('svara-drive-modal') : null;
+    return Boolean(el && el.classList && el.classList.contains('is-open'));
+  }
+
+  function isOverlayFluidNeeded() {
+    return webAodOpen || isDriveOverlayOpen();
+  }
+
+  function isNonInteractiveOverlay() {
+    return isDriveOverlayOpen() && !webAodOpen;
   }
 
   function ensureCanvas() {
     const doc = root.document;
     if (!doc) return null;
     if (canvas && doc.body.contains(canvas)) return canvas;
-    canvas = doc.getElementById('svara-ferrofluid-canvas');
+    canvas = typeof doc.getElementById === 'function' ? doc.getElementById('svara-ferrofluid-canvas') : null;
     if (!canvas) {
       canvas = doc.createElement('canvas');
       canvas.id = 'svara-ferrofluid-canvas';
@@ -1011,7 +1040,7 @@
 
   function ensureNpCanvas() {
     const doc = root.document;
-    if (!doc) return null;
+    if (!doc || !cfg.enabled) return null;
     const modal = doc.getElementById('now-playing-modal');
     if (!modal || !modal.classList.contains('is-open')) return null;
     if (npCanvas && modal.contains(npCanvas)) return npCanvas;
@@ -1028,6 +1057,34 @@
     npCanvas.width = Math.max(200, Math.round(viewW * 0.80));
     npCanvas.height = Math.max(280, Math.round(viewH * 0.80));
     return npCanvas;
+  }
+
+  function ensureDriveCanvas() {
+    const doc = root.document;
+    if (!doc || !isDriveOverlayOpen() || typeof doc.getElementById !== 'function') return null;
+    const el = doc.getElementById('drive-ferrofluid-canvas');
+    if (!el) return null;
+    if (driveCanvas !== el || !driveCtx) {
+      driveCanvas = el;
+      driveCtx = el.getContext('2d', { alpha: true });
+      driveCanvas.width = Math.max(200, Math.round(viewW * 0.65));
+      driveCanvas.height = Math.max(280, Math.round(viewH * 0.65));
+    }
+    return driveCanvas;
+  }
+
+  function ensureWebAodCanvas() {
+    const doc = root.document;
+    if (!doc || !webAodOpen || typeof doc.getElementById !== 'function') return null;
+    const el = doc.getElementById('web-aod-ferrofluid-canvas');
+    if (!el) return null;
+    if (webAodCanvas !== el || !webAodCtx) {
+      webAodCanvas = el;
+      webAodCtx = el.getContext('2d', { alpha: true });
+      webAodCanvas.width = Math.max(200, Math.round(viewW * 0.72));
+      webAodCanvas.height = Math.max(280, Math.round(viewH * 0.72));
+    }
+    return webAodCanvas;
   }
 
   function isMusicPlaying() {
@@ -1123,14 +1180,23 @@
     if (!canvas) return;
     const nowMs = root.performance ? root.performance.now() : Date.now();
     const playing = isMusicPlaying();
+    const driveOnly = isNonInteractiveOverlay();
+    const allowInteractive = cfg.touchWaves && !driveOnly;
     smoothLevels = smoothAudioFrame(smoothLevels, sampleTargetLevels(nowMs, playing), dt);
+
+    if (!allowInteractive) {
+      pointerState.active = false;
+      pointerState.strength = 0;
+      pointerState.vx = 0;
+      pointerState.vy = 0;
+    }
 
     // Smooth laptop mouse tracking & natural decay once cursor rests
     const ptrFollow = 1 - Math.exp(-14.0 * clamp(dt, 0.004, 0.08));
     pointerState.x += (pointerState.tx - pointerState.x) * ptrFollow;
     pointerState.y += (pointerState.ty - pointerState.y) * ptrFollow;
     const idleAgeMs = nowMs - (pointerState.lastMoveMs || 0);
-    const targetPtrStr = (cfg.touchWaves && pointerState.active && (pointerState.mode !== 'mouse' || idleAgeMs < 1400)) ? 1 : 0;
+    const targetPtrStr = (allowInteractive && pointerState.active && (pointerState.mode !== 'mouse' || idleAgeMs < 1400)) ? 1 : 0;
     const ptrRate = targetPtrStr > pointerState.strength ? 10.0 : 2.6;
     pointerState.strength += (targetPtrStr - pointerState.strength) * (1 - Math.exp(-ptrRate * clamp(dt, 0.004, 0.08)));
 
@@ -1142,9 +1208,9 @@
       halfW: bounds.halfW,
       minY: bounds.minY,
       maxY: bounds.maxY,
-      pointer: cfg.touchWaves ? pointerState : null,
-      touchWaves: cfg.touchWaves,
-      scrollImpulse: pendingScrollImpulse
+      pointer: allowInteractive ? pointerState : null,
+      touchWaves: allowInteractive,
+      scrollImpulse: driveOnly ? 0 : pendingScrollImpulse
     });
     pendingScrollImpulse = 0;
     const vDecay = Math.exp(-7.5 * clamp(dt, 0.004, 0.08));
@@ -1155,8 +1221,9 @@
     const cLerp = 1 - Math.exp(-3.6 * clamp(dt, 0.004, 0.08));
     curPrimaryRgb = mixRgb(curPrimaryRgb, theme.primary, cLerp);
     curSecRgb = mixRgb(curSecRgb, theme.secondary, cLerp);
-    curCoreDark += ((theme.isDark ? 1 : 0) - curCoreDark) * cLerp;
-    curGlass += (cfg.glass / 100 - curGlass) * (1 - Math.exp(-9.0 * clamp(dt, 0.004, 0.08)));
+    const wantDark = webAodOpen ? 1 : (theme.isDark ? 1 : 0);
+    curCoreDark += (wantDark - curCoreDark) * cLerp;
+    curGlass += ((webAodOpen ? 0.52 : cfg.glass / 100) - curGlass) * (1 - Math.exp(-9.0 * clamp(dt, 0.004, 0.08)));
 
     timeSec += dt * (playing ? (0.95 + smoothLevels.rms * 0.9) : 0.45);
 
@@ -1232,10 +1299,18 @@
       npCtx.clearRect(0, 0, npCanvas.width, npCanvas.height);
       npCtx.drawImage(canvas, 0, 0, npCanvas.width, npCanvas.height);
     }
+    if (ensureDriveCanvas() && driveCtx) {
+      driveCtx.clearRect(0, 0, driveCanvas.width, driveCanvas.height);
+      driveCtx.drawImage(canvas, 0, 0, driveCanvas.width, driveCanvas.height);
+    }
+    if (ensureWebAodCanvas() && webAodCtx) {
+      webAodCtx.clearRect(0, 0, webAodCanvas.width, webAodCanvas.height);
+      webAodCtx.drawImage(canvas, 0, 0, webAodCanvas.width, webAodCanvas.height);
+    }
   }
 
   function loop(nowMs) {
-    if (!cfg.enabled || (root.document && root.document.hidden)) {
+    if ((!cfg.enabled && !isOverlayFluidNeeded()) || (root.document && root.document.hidden)) {
       rafId = null;
       return;
     }
@@ -1259,13 +1334,22 @@
   }
 
   function startLoop() {
-    if (!cfg.enabled || !ensureCanvas()) return;
+    if ((!cfg.enabled && !isOverlayFluidNeeded()) || !ensureCanvas()) return;
     if (root.document && root.document.hidden) {
       syncNativeAnalysisFlag(false);
       return;
     }
-    canvas.style.display = 'block';
-    if (npCanvas) npCanvas.style.display = 'block';
+    if (cfg.enabled) {
+      canvas.style.display = 'block';
+      canvas.style.opacity = '1';
+      canvas.style.zIndex = '';
+    } else {
+      // Keep GL canvas backed invisibly while mirrorring to Driving Mode or Web AOD
+      canvas.style.display = 'block';
+      canvas.style.opacity = '0';
+      canvas.style.zIndex = '-1';
+    }
+    if (npCanvas) npCanvas.style.display = cfg.enabled ? 'block' : 'none';
     syncNativeAnalysisFlag(true);
     if (prefersReducedMotion()) { renderFrame(0.016); return; }
     if (rafId !== null) return;
@@ -1288,8 +1372,22 @@
     if (npCanvas && npCtx) {
       npCtx.clearRect(0, 0, npCanvas.width, npCanvas.height);
     }
-    if (canvas && !cfg.enabled) canvas.style.display = 'none';
+    if (driveCanvas && driveCtx) {
+      driveCtx.clearRect(0, 0, driveCanvas.width, driveCanvas.height);
+    }
+    if (webAodCanvas && webAodCtx) {
+      webAodCtx.clearRect(0, 0, webAodCanvas.width, webAodCanvas.height);
+    }
+    if (canvas && !cfg.enabled && !isOverlayFluidNeeded()) canvas.style.display = 'none';
     if (npCanvas && !cfg.enabled) npCanvas.style.display = 'none';
+  }
+
+  function syncOverlays() {
+    if (cfg.enabled || isOverlayFluidNeeded()) {
+      startLoop();
+    } else {
+      stopLoop();
+    }
   }
 
   function syncDomControls() {
@@ -1344,6 +1442,8 @@
     if (cfg.enabled) {
       world = createPhysicsBodies();
       startLoop();
+    } else if (isOverlayFluidNeeded()) {
+      syncOverlays();
     } else {
       stopLoop();
     }
@@ -1352,6 +1452,144 @@
 
   function toggle() {
     setEnabled(!cfg.enabled);
+  }
+
+  function formatAodDateTime() {
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    const mons = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    return {
+      time: `${hh}:${mm}`,
+      date: `${days[d.getDay()]}, ${mons[d.getMonth()]} ${d.getDate()} • SVARA`
+    };
+  }
+
+  function syncWebAodUI() {
+    if (!webAodOpen || !root.document) return;
+    const doc = root.document;
+    const dt = formatAodDateTime();
+    const clockEl = doc.getElementById('web-aod-clock');
+    const dateEl = doc.getElementById('web-aod-date');
+    if (clockEl) clockEl.textContent = dt.time;
+    if (dateEl) dateEl.textContent = dt.date;
+
+    const track = typeof root.getCurrentTrack === 'function' ? root.getCurrentTrack() : null;
+    const playing = isMusicPlaying();
+    const titleEl = doc.getElementById('web-aod-title');
+    const artistEl = doc.getElementById('web-aod-artist');
+    const playIcon = doc.getElementById('web-aod-play-icon');
+    if (titleEl) titleEl.textContent = (track && track.title) || 'Ready to play';
+    if (artistEl) artistEl.textContent = (track && track.artist) || 'Pick a song in Svara';
+    if (playIcon) {
+      playIcon.innerHTML = playing
+        ? '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'
+        : '<path d="M8 5v14l11-7z"/>';
+    }
+  }
+
+  function ensureWebAodModal() {
+    const doc = root.document;
+    if (!doc || typeof doc.getElementById !== 'function') return null;
+    let el = doc.getElementById('svara-web-aod');
+    if (el) return el;
+    el = doc.createElement('div');
+    el.id = 'svara-web-aod';
+    el.innerHTML = `
+      <canvas id="web-aod-ferrofluid-canvas" aria-hidden="true"></canvas>
+      <div class="web-aod-ui pt-2">
+        <div id="web-aod-clock" class="web-aod-clock">00:00</div>
+        <div id="web-aod-date" class="web-aod-date">SVARA</div>
+      </div>
+      <div class="web-aod-ui space-y-5 pb-1" onclick="event.stopPropagation()">
+        <div class="space-y-1 px-2">
+          <div id="web-aod-title" class="text-lg font-semibold truncate">Ready to play</div>
+          <div id="web-aod-artist" class="text-xs text-white/60 truncate">Pick a song in Svara</div>
+        </div>
+        <div class="flex items-center justify-center gap-6">
+          <button type="button" onclick="typeof playPrev==='function'&&playPrev();window.SvaraFerrofluid.syncWebAodUI()" class="web-aod-ctrl-btn" aria-label="Previous">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+          </button>
+          <button type="button" onclick="typeof togglePlayPause==='function'&&togglePlayPause();setTimeout(()=>window.SvaraFerrofluid.syncWebAodUI(),60)" class="web-aod-play-btn" aria-label="Play or Pause">
+            <svg id="web-aod-play-icon" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <button type="button" onclick="typeof playNext==='function'&&playNext();window.SvaraFerrofluid.syncWebAodUI()" class="web-aod-ctrl-btn" aria-label="Next">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+          </button>
+        </div>
+        <div class="flex flex-col items-center gap-2.5">
+          <button type="button" onclick="window.SvaraFerrofluid.closeWebAod()" class="web-aod-exit-pill">Open Svara ↗</button>
+          <div class="text-[11px] text-white/35">Double-tap anywhere to exit AOD</div>
+        </div>
+      </div>
+    `;
+    let lastTapAt = 0;
+    el.addEventListener('dblclick', () => closeWebAod());
+    el.addEventListener('touchend', (e) => {
+      if (e.target !== el) return;
+      const now = Date.now();
+      if (now - lastTapAt < 340) closeWebAod();
+      lastTapAt = now;
+    }, { passive: true });
+    doc.body.appendChild(el);
+    return el;
+  }
+
+  function openWebAod() {
+    const doc = root.document;
+    if (!doc) return;
+    if (typeof root.closeAiDrawer === 'function') root.closeAiDrawer();
+    const el = ensureWebAodModal();
+    if (!el) return;
+    webAodOpen = true;
+    syncWebAodUI();
+    el.classList.add('is-open');
+    syncOverlays();
+    if (webAodTimer) root.clearInterval(webAodTimer);
+    webAodTimer = root.setInterval(syncWebAodUI, 1000);
+    try {
+      if (root.navigator && root.navigator.wakeLock && typeof root.navigator.wakeLock.request === 'function') {
+        root.navigator.wakeLock.request('screen').then((wl) => { webAodWakeLock = wl; }).catch(() => {});
+      }
+    } catch (_) {}
+    try {
+      if (el.requestFullscreen && !doc.fullscreenElement) {
+        el.requestFullscreen().catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  function closeWebAod() {
+    webAodOpen = false;
+    const doc = root.document;
+    const el = doc && typeof doc.getElementById === 'function' ? doc.getElementById('svara-web-aod') : null;
+    if (el) el.classList.remove('is-open');
+    if (webAodTimer) {
+      root.clearInterval(webAodTimer);
+      webAodTimer = null;
+    }
+    if (webAodWakeLock && typeof webAodWakeLock.release === 'function') {
+      webAodWakeLock.release().catch(() => {});
+      webAodWakeLock = null;
+    }
+    try {
+      if (doc && doc.fullscreenElement && doc.exitFullscreen) {
+        doc.exitFullscreen().catch(() => {});
+      }
+    } catch (_) {}
+    syncOverlays();
+  }
+
+  function openAod() {
+    try {
+      const sn = root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.SvaraNative;
+      if (sn && typeof sn.openAod === 'function') {
+        sn.openAod().catch(() => openWebAod());
+        return;
+      }
+    } catch (_) {}
+    openWebAod();
   }
 
   function setGlass(val) {
@@ -1363,6 +1601,9 @@
   }
 
   function renderBetaCardHtml() {
+    const hasNativeAod = Boolean(
+      root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.SvaraNative && typeof root.Capacitor.Plugins.SvaraNative.openAod === 'function'
+    );
     return `
       <div class="p-3 rounded-2xl subtle-bg border border-soft space-y-2.5 ai-card-enter">
         <div class="flex items-center justify-between gap-2.5">
@@ -1393,6 +1634,13 @@
             <button type="button" role="switch" aria-checked="${Boolean(cfg.touchWaves)}" aria-label="Toggle touch and mouse waves" onclick="window.SvaraFerrofluid.toggleTouchWaves()" class="cz-toggle beta-ferro-touch-toggle shrink-0 ${cfg.touchWaves ? 'is-on' : ''}"></button>
           </div>
         </div>
+        <button type="button" onclick="window.SvaraFerrofluid.openAod()" class="w-full mt-2 px-3 py-2 rounded-xl border border-soft bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 text-left transition-colors">
+          <div class="min-w-0">
+            <div class="text-[11px] font-semibold truncate">Ferrofluid AOD${hasNativeAod ? ' (Lock Screen)' : ''}</div>
+            <div class="text-[10px] text-mut truncate">${hasNativeAod ? 'Launch Always-On lock screen fluid clock & controls' : 'Full-screen Always-On fluid clock & controls'}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase accent-soft-bg shrink-0">Open</span>
+        </button>
       </div>
     `;
   }
@@ -1439,7 +1687,7 @@
       };
     };
     const spawnTapRipple = (clientX, clientY, isMouse) => {
-      if (!cfg.enabled || !cfg.touchWaves || !viewW || !viewH) return;
+      if ((!cfg.enabled && !webAodOpen) || isNonInteractiveOverlay() || !cfg.touchWaves || !viewW || !viewH) return;
       const p = toUv(clientX, clientY);
       const bounds = getChamberBounds();
       const maxChamberR = Math.hypot(bounds.halfW, Math.max(Math.abs(bounds.minY), Math.abs(bounds.maxY))) + 0.35;
@@ -1459,7 +1707,7 @@
       world.rippleAmp = clamp(world.rippleAmp + 0.015, 0.004, 0.095);
     };
     doc.addEventListener('pointerdown', (e) => {
-      if (!cfg.enabled || !cfg.touchWaves || !viewW || !viewH) return;
+      if ((!cfg.enabled && !webAodOpen) || isNonInteractiveOverlay() || !cfg.touchWaves || !viewW || !viewH) return;
       const nowMs = root.performance ? root.performance.now() : Date.now();
       const p = toUv(e.clientX, e.clientY);
       const isMouse = e.pointerType === 'mouse' || (!e.pointerType && root.matchMedia && root.matchMedia('(pointer: fine)').matches);
@@ -1475,7 +1723,7 @@
       spawnTapRipple(e.clientX, e.clientY, isMouse);
     }, { passive: true });
     doc.addEventListener('pointermove', (e) => {
-      if (!cfg.enabled || !cfg.touchWaves || !viewW || !viewH) return;
+      if ((!cfg.enabled && !webAodOpen) || isNonInteractiveOverlay() || !cfg.touchWaves || !viewW || !viewH) return;
       const nowMs = root.performance ? root.performance.now() : Date.now();
       const p = toUv(e.clientX, e.clientY);
       const isMouse = e.pointerType === 'mouse' || (!e.pointerType && root.matchMedia && root.matchMedia('(pointer: fine)').matches);
@@ -1536,7 +1784,10 @@
     root.addEventListener('resize', resize, { passive: true });
     root.document.addEventListener('visibilitychange', () => {
       if (root.document.hidden) stopLoop();
-      else if (cfg.enabled) startLoop();
+      else if (cfg.enabled || isOverlayFluidNeeded()) startLoop();
+    });
+    root.document.addEventListener('keydown', (e) => {
+      if (webAodOpen && e && e.key === 'Escape') closeWebAod();
     });
     setupInteractions();
 
@@ -1548,7 +1799,7 @@
       });
     }
 
-    if (cfg.enabled) startLoop();
+    if (cfg.enabled || isOverlayFluidNeeded()) startLoop();
     else syncNativeAnalysisFlag(false);
   }
 
@@ -1562,6 +1813,11 @@
     SPEED_OF_SOUND,
     init,
     toggle,
+    openAod,
+    openWebAod,
+    closeWebAod,
+    syncWebAodUI,
+    syncOverlays,
     setEnabled,
     setGlass,
     setTouchWaves,
