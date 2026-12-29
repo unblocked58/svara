@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
-  <title>Svara Admin Control Center — Multi-Page Telemetry &amp; Cloudflare</title>
+  <title>Svara Admin Control Center — Complete Telemetry, Cloudflare &amp; Controls</title>
   <style>
     :root {
       --bg: #0b0e0d; --surface: #131917; --subtle: #1a221f; --border: rgba(255,255,255,0.09);
@@ -23,8 +23,8 @@
     * { box-sizing: border-box; }
     body { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
     .shell { display: flex; min-height: 100vh; }
-    .sidebar { width: 240px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); padding: 18px 12px; display: flex; flex-direction: column; gap: 6px; position: sticky; top: 0; height: 100vh; }
-    .main { flex: 1; min-width: 0; padding: 20px 22px 72px; max-width: 1380px; }
+    .sidebar { width: 248px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); padding: 18px 12px; display: flex; flex-direction: column; gap: 6px; position: sticky; top: 0; height: 100vh; }
+    .main { flex: 1; min-width: 0; padding: 20px 22px 72px; max-width: 1440px; }
     @media (max-width: 860px) {
       .shell { flex-direction: column; }
       .sidebar { width: 100%; height: auto; position: static; flex-direction: row; overflow-x: auto; padding: 10px; border-right: none; border-bottom: 1px solid var(--border); }
@@ -47,12 +47,13 @@
     .btn.danger { background: var(--danger-soft); color: var(--danger); border-color: rgba(226,109,90,0.35); }
     .btn.sm { padding: 5px 10px; font-size: 11px; border-radius: 8px; }
     .grid { display: grid; gap: 14px; }
+    .g5 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
     .g4 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
     .g3 { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
     .g2 { grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
     .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
-    .kpi-val { font-size: 26px; font-weight: 700; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+    .kpi-val { font-size: 25px; font-weight: 700; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
     .muted { color: var(--muted); font-size: 12px; }
     .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border-radius: 12px; background: var(--subtle); border: 1px solid var(--border); }
     .toggle { width: 48px; height: 26px; border-radius: 999px; border: none; position: relative; cursor: pointer; background: rgba(226,109,90,0.45); transition: background .2s; flex-shrink: 0; }
@@ -78,6 +79,7 @@
     .bar-col:hover .bar { filter: brightness(1.2); }
     .bar.err { background: var(--danger); }
     .bar.info { background: var(--info); }
+    .bar.warn { background: var(--warn); }
     .prog-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
     .prog-head { display: flex; justify-content: space-between; font-size: 12px; }
     .prog-track { height: 7px; border-radius: 999px; background: var(--subtle); overflow: hidden; }
@@ -87,7 +89,7 @@
     code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; background: var(--subtle); padding: 2px 5px; border-radius: 6px; }
     .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; backdrop-filter: blur(4px); }
-    .modal-card { width: 100%; max-width: 700px; max-height: 86vh; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 18px; }
+    .modal-card { width: 100%; max-width: 740px; max-height: 86vh; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 18px; }
   </style>
 </head>
 <body>
@@ -119,13 +121,14 @@
         </div>
         <div>
           <div style="font-weight:700;font-size:15px;">Svara Admin</div>
-          <div class="muted" style="font-size:11px;">Control Center</div>
+          <div class="muted" style="font-size:11px;">Operations Console</div>
         </div>
       </div>
 
-      <button class="nav-item active" data-page="overview"><span>Overview</span><span class="badge" id="nav-badge-live">Live</span></button>
+      <button class="nav-item active" data-page="overview"><span>Overview</span><span class="badge" id="nav-badge-active">0 live</span></button>
+      <button class="nav-item" data-page="content"><span>Music &amp; Searches</span><span class="badge info" id="nav-badge-searches">0</span></button>
       <button class="nav-item" data-page="cloudflare"><span>Cloudflare &amp; Workers</span><span class="badge info" id="nav-badge-cf">CF</span></button>
-      <button class="nav-item" data-page="traffic"><span>Traffic &amp; Endpoints</span></button>
+      <button class="nav-item" data-page="traffic"><span>Traffic, Geo &amp; ISPs</span></button>
       <button class="nav-item" data-page="security"><span>IPs &amp; Security</span><span class="badge danger" id="nav-badge-alerts">0</span></button>
       <button class="nav-item" data-page="controls"><span>Kill Switches &amp; Tools</span></button>
 
@@ -154,16 +157,17 @@
 
       <!-- PAGE 1: OVERVIEW -->
       <div id="page-overview" class="page-panel">
-        <section class="grid g4" style="margin-bottom:14px;">
-          <div class="card"><div class="kpi-label">Live Worker Requests (DO)</div><div class="kpi-val" id="kpi-total">0</div><div class="muted" id="kpi-split">Web: 0 • App: 0</div></div>
-          <div class="card"><div class="kpi-label">Cloudflare 24h / 7d / 30d</div><div class="kpi-val" id="kpi-cf">—</div><div class="muted" id="kpi-cf-sub">Edge invocations</div></div>
-          <div class="card"><div class="kpi-label">Unique IP Addresses</div><div class="kpi-val" id="kpi-ips">0</div><div class="muted" id="kpi-blocked">Blocked IPs: 0</div></div>
-          <div class="card"><div class="kpi-label">Security Alerts &amp; Errors</div><div class="kpi-val" id="kpi-alerts">0</div><div class="muted" id="kpi-errors">Errors &amp; blocked hits</div></div>
+        <section class="grid g5" style="margin-bottom:14px;">
+          <div class="card"><div class="kpi-label">Active Visitors (5m)</div><div class="kpi-val" id="kpi-active">0</div><div class="muted" id="kpi-active-sub">15m: 0 • 24h: 0</div></div>
+          <div class="card"><div class="kpi-label">Tracked Requests (DO)</div><div class="kpi-val" id="kpi-total">0</div><div class="muted" id="kpi-split">Web: 0 • App: 0</div></div>
+          <div class="card"><div class="kpi-label">Edge Cache Hit Rate</div><div class="kpi-val" id="kpi-cache">0%</div><div class="muted" id="kpi-cache-sub">0 cached edge hits</div></div>
+          <div class="card"><div class="kpi-label">Cloudflare 24h / 30d</div><div class="kpi-val" id="kpi-cf">—</div><div class="muted" id="kpi-cf-sub">Edge invocations</div></div>
+          <div class="card"><div class="kpi-label">Real Errors vs Maint</div><div class="kpi-val" id="kpi-alerts">0</div><div class="muted" id="kpi-errors">Real err: 0 • Maint 503: 0</div></div>
         </section>
 
         <section class="card" style="margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <h3 style="margin:0;font-size:15px;">Quick Platform Switches</h3>
+            <h3 style="margin:0;font-size:15px;">Live Platform Kill Switches</h3>
             <span id="cfg-status-badge" class="badge">Synced</span>
           </div>
           <div class="grid g2">
@@ -186,6 +190,8 @@
                 <button class="btn sm active" data-mode="total">All</button>
                 <button class="btn sm" data-mode="web">Web</button>
                 <button class="btn sm" data-mode="android">App</button>
+                <button class="btn sm" data-mode="cache_hits">Cache</button>
+                <button class="btn sm" data-mode="maint">Maint</button>
                 <button class="btn sm" data-mode="errors">Errors</button>
               </div>
             </div>
@@ -199,7 +205,41 @@
         </section>
       </div>
 
-      <!-- PAGE 2: CLOUDFLARE & WORKERS -->
+      <!-- PAGE 2: MUSIC, SEARCHES & COMMUNITY -->
+      <div id="page-content" class="page-panel hidden">
+        <section class="grid g2" style="margin-bottom:14px;">
+          <div class="card">
+            <h3 style="margin:0 0 10px;font-size:15px;">Top Searched Songs, Singers &amp; Movies</h3>
+            <div class="scroll-table">
+              <table>
+                <thead><tr><th>Query</th><th>Searches</th><th>Client</th><th>Last Seen</th></tr></thead>
+                <tbody id="tbody-searches"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <h3 style="margin:0 0 10px;font-size:15px;">Audio Stream Upstreams (/stream)</h3>
+            <div class="scroll-table">
+              <table>
+                <thead><tr><th>Upstream CDN Host</th><th>Streams</th><th>Last Seen</th></tr></thead>
+                <tbody id="tbody-streams"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3 style="margin:0 0 10px;font-size:15px;">Community Public Albums (KV Store)</h3>
+          <div class="scroll-table">
+            <table>
+              <thead><tr><th>Album Name</th><th>Creator</th><th>Tracks</th><th>Rating</th><th>Visibility</th><th>Updated</th></tr></thead>
+              <tbody id="tbody-community"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- PAGE 3: CLOUDFLARE & WORKERS -->
       <div id="page-cloudflare" class="page-panel hidden">
         <section class="card" style="margin-bottom:14px;">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
@@ -236,7 +276,7 @@
               <div class="muted" style="line-height:1.8;">
                 <div>• <code>TELEMETRY_DO</code> (SQLite Durable Object)</div>
                 <div>• <code>SVARA_ALBUMS_KV</code> (<code>e8a4cdf0a25c463d9d138647231190ff</code>)</div>
-                <div>• <code>caches.default</code> (Edge 300s/180s cache)</div>
+                <div>• <code>caches.default</code> (Edge 300s/600s cache)</div>
                 <div>• Workers: <code>svara-yt</code>, <code>svara-party-worker</code></div>
               </div>
             </div>
@@ -254,28 +294,39 @@
         </section>
       </div>
 
-      <!-- PAGE 3: TRAFFIC & ENDPOINTS -->
+      <!-- PAGE 4: TRAFFIC, GEO & ISPs -->
       <div id="page-traffic" class="page-panel hidden">
-        <section class="card" style="margin-bottom:14px;">
-          <h3 style="margin:0 0 10px;font-size:15px;">Top Endpoints &amp; Latency (Click Header to Sort)</h3>
-          <div class="scroll-table" style="max-height:260px;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Endpoint Path</th>
-                  <th class="sortable" data-sort="count">Requests ▾</th>
-                  <th class="sortable" data-sort="errors">Errors</th>
-                  <th class="sortable" data-sort="avg">Avg ms</th>
-                </tr>
-              </thead>
-              <tbody id="tbody-endpoints"></tbody>
-            </table>
+        <section class="grid g2" style="margin-bottom:14px;">
+          <div class="card">
+            <h3 style="margin:0 0 10px;font-size:15px;">Top Endpoints &amp; Latency (Click Header to Sort)</h3>
+            <div class="scroll-table" style="max-height:280px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Endpoint Path</th>
+                    <th class="sortable" data-sort="count">Requests ▾</th>
+                    <th class="sortable" data-sort="errors">Real Errors</th>
+                    <th class="sortable" data-sort="avg">Avg ms</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-endpoints"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <h3 style="margin:0 0 10px;font-size:15px;">Networks / ISPs (Cloudflare ASN)</h3>
+            <div class="scroll-table" style="max-height:280px;">
+              <table>
+                <thead><tr><th>Organization / ISP</th><th>ASN</th><th>IPs</th><th>Requests</th></tr></thead>
+                <tbody id="tbody-orgs"></tbody>
+              </table>
+            </div>
           </div>
         </section>
 
         <section class="card">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
-            <h3 style="margin:0;font-size:15px;">Live Request Stream (Last 200)</h3>
+            <h3 style="margin:0;font-size:15px;">Live Request Stream (Last 250)</h3>
             <div class="row-actions">
               <select id="ev-client-filter" style="width:130px;">
                 <option value="all">All Clients</option>
@@ -288,23 +339,23 @@
                 <option value="err">Errors &gt;= 400</option>
                 <option value="blk">403 / 429</option>
               </select>
-              <input id="ev-text-filter" type="search" placeholder="Filter IP or path…" style="width:190px;" />
+              <input id="ev-text-filter" type="search" placeholder="Filter IP, city, path…" style="width:190px;" />
             </div>
           </div>
           <div class="scroll-table">
             <table>
-              <thead><tr><th>Time</th><th>IP</th><th>Loc/Colo</th><th>Client</th><th>Method</th><th>Path</th><th>Status</th><th>Latency</th></tr></thead>
+              <thead><tr><th>Time</th><th>IP</th><th>Location</th><th>ISP / Org</th><th>Client</th><th>Path</th><th>Cache</th><th>Status</th><th>Latency</th></tr></thead>
               <tbody id="tbody-events"></tbody>
             </table>
           </div>
         </section>
       </div>
 
-      <!-- PAGE 4: IPS & SECURITY -->
+      <!-- PAGE 5: IPS & SECURITY -->
       <div id="page-security" class="page-panel hidden">
         <section class="card" style="margin-bottom:14px;">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
-            <h3 style="margin:0;font-size:15px;">Visitor IP Addresses (Click any row to inspect)</h3>
+            <h3 style="margin:0;font-size:15px;">Visitor IP Addresses (Click any row for Inspector)</h3>
             <div class="row-actions">
               <select id="ip-client-filter" style="width:130px;">
                 <option value="all">All Clients</option>
@@ -312,12 +363,12 @@
                 <option value="android">Android</option>
                 <option value="unknown">Unknown</option>
               </select>
-              <input id="ip-filter" type="search" placeholder="Filter IP, country, path…" style="width:220px;" />
+              <input id="ip-filter" type="search" placeholder="Filter IP, city, ISP, path…" style="width:230px;" />
             </div>
           </div>
           <div class="scroll-table">
             <table>
-              <thead><tr><th>IP Address</th><th>Country</th><th>Client</th><th>Requests</th><th>Errors</th><th>Blocked</th><th>Last Path</th><th>Last Seen</th><th>Action</th></tr></thead>
+              <thead><tr><th>IP Address</th><th>City / Country</th><th>ISP / ASN</th><th>Client</th><th>Requests</th><th>Real Err</th><th>Blocked</th><th>Last Path</th><th>Last Seen</th><th>Action</th></tr></thead>
               <tbody id="tbody-ips"></tbody>
             </table>
           </div>
@@ -354,7 +405,7 @@
         </section>
       </div>
 
-      <!-- PAGE 5: CONTROLS & TOOLS -->
+      <!-- PAGE 6: CONTROLS & TOOLS -->
       <div id="page-controls" class="page-panel hidden">
         <section class="card" style="margin-bottom:14px;">
           <h3 style="margin:0 0 12px;font-size:15px;">Maintenance Message, Rate Limit &amp; Diagnostics</h3>
@@ -392,10 +443,11 @@
           <button id="ipm-close" class="btn sm">Close</button>
         </div>
       </div>
+      <div id="ipm-meta" class="muted" style="margin-bottom:6px;"></div>
       <div id="ipm-ua" class="muted" style="margin-bottom:12px;word-break:break-all;"></div>
       <div class="scroll-table" style="max-height:300px;">
         <table>
-          <thead><tr><th>Time</th><th>Client</th><th>Method</th><th>Path</th><th>Status</th><th>Latency</th></tr></thead>
+          <thead><tr><th>Time</th><th>Client</th><th>Method</th><th>Path</th><th>Cache</th><th>Status</th><th>Latency</th></tr></thead>
           <tbody id="ipm-tbody"></tbody>
         </table>
       </div>
@@ -421,8 +473,9 @@
       let endpointSort = "count";
       const pageTitles = {
         overview: "Overview",
+        content: "Music, Searches & Community",
         cloudflare: "Cloudflare & Workers",
-        traffic: "Traffic & Endpoints",
+        traffic: "Traffic, Geo & ISPs",
         security: "IPs & Security",
         controls: "Kill Switches & Tools"
       };
@@ -434,10 +487,7 @@
         document.getElementById("page-title").textContent = pageTitles[pageId];
         if (location.hash !== "#" + pageId) history.replaceState(null, "", "#" + pageId);
       }
-
-      document.querySelectorAll(".nav-item[data-page]").forEach(b => {
-        b.addEventListener("click", () => switchPage(b.dataset.page));
-      });
+      document.querySelectorAll(".nav-item[data-page]").forEach(b => b.addEventListener("click", () => switchPage(b.dataset.page)));
       window.addEventListener("hashchange", () => switchPage(location.hash.replace(/^#/, "") || "overview"));
 
       function api(path, opts = {}) {
@@ -478,15 +528,22 @@
         if (document.activeElement !== document.getElementById("inp-rate")) document.getElementById("inp-rate").value = cfg.rateLimitPerMin || 120;
 
         const t = data.totals || {};
+        document.getElementById("kpi-active").textContent = (t.active5m || 0).toLocaleString();
+        document.getElementById("kpi-active-sub").textContent = "15m: " + (t.active15m || 0) + " • 24h: " + (t.active24h || 0) + " IPs";
+        document.getElementById("nav-badge-active").textContent = (t.active5m || 0) + " live";
         document.getElementById("kpi-total").textContent = (t.requests || 0).toLocaleString();
         document.getElementById("kpi-split").textContent = "Web: " + (t.web || 0).toLocaleString() + " • App: " + (t.android || 0).toLocaleString();
 
+        const reqTotal = Math.max(1, Number(t.requests) || 1);
+        const cacheRate = Math.round(((Number(t.cacheHits) || 0) / reqTotal) * 100);
+        document.getElementById("kpi-cache").textContent = cacheRate + "%";
+        document.getElementById("kpi-cache-sub").textContent = (t.cacheHits || 0).toLocaleString() + " cached edge hits";
+
         const cf = data.cloudflare || {};
         const r24 = cf.available ? cf.req24h : cf.snapshot24h;
-        const r7 = cf.available ? cf.req7d : cf.snapshot7d;
         const r30 = cf.available ? cf.req30d : cf.snapshot30d;
-        document.getElementById("kpi-cf").textContent = (r24 || 0).toLocaleString() + " / " + (r7 || 0).toLocaleString();
-        document.getElementById("kpi-cf-sub").textContent = "30d Edge: " + (r30 || 0).toLocaleString() + " • Subreq: " + ((cf.subreq30d || cf.snapshot30dSubrequests || 0).toLocaleString());
+        document.getElementById("kpi-cf").textContent = (r24 || 0).toLocaleString() + " / " + (r30 || 0).toLocaleString();
+        document.getElementById("kpi-cf-sub").textContent = "Subreq: " + ((cf.subreq30d || cf.snapshot30dSubrequests || 0).toLocaleString());
         document.getElementById("cf-mode-badge").textContent = cf.available ? "Live GraphQL" : "Snapshot + Live DO";
         document.getElementById("nav-badge-cf").textContent = cf.available ? "Live" : "Snap";
         document.getElementById("cf-note").textContent = cf.note || "Live Cloudflare GraphQL + Durable Object telemetry";
@@ -523,25 +580,42 @@
           "<tr><td><code>" + esc(w.scriptName) + "</code></td><td>" + (w.requests || 0).toLocaleString() + "</td><td>" + (w.errors || 0) + "</td><td>" + ((w.cpuP99Us || 0) / 1000).toFixed(1) + "ms</td></tr>"
         ).join("");
 
-        const ips = data.ips || [];
-        document.getElementById("kpi-ips").textContent = ips.length.toLocaleString();
-        document.getElementById("kpi-blocked").textContent = "Blocked IPs: " + (cfg.blockedIps || []).length;
-
         const alerts = data.alerts || [];
         const openAlerts = alerts.filter(a => !a.resolved).length;
-        document.getElementById("kpi-alerts").textContent = openAlerts.toLocaleString();
+        document.getElementById("kpi-alerts").textContent = (t.errors || 0).toLocaleString() + " / " + (t.maintBlocked || 0).toLocaleString();
         document.getElementById("nav-badge-alerts").textContent = openAlerts;
-        document.getElementById("kpi-errors").textContent = "Errors: " + (t.errors || 0).toLocaleString() + " • Blocked hits: " + (t.blocked || 0).toLocaleString();
+        document.getElementById("kpi-errors").textContent = "Open alerts: " + openAlerts + " • Blocked hits: " + (t.blocked || 0).toLocaleString();
+        document.getElementById("nav-badge-searches").textContent = (data.topSearches || []).length;
         document.getElementById("meta-sub").textContent = "Worker: " + baseUrl + " • Updated " + fmtTime(Date.now());
 
         renderHourly(data.hourly || []);
         renderEndpoints(data.endpoints || []);
         renderCountries(data.countries || [], t.requests || 1);
         renderStatusBuckets(data.statusBuckets || []);
-        renderIpTable(ips, blockedSet);
+        renderContent(data.topSearches || [], data.streamHosts || [], data.communityAlbums || []);
+        renderOrgs(data.orgs || []);
+        renderIpTable(data.ips || [], blockedSet);
         renderAlerts(alerts, blockedSet);
         renderEvents(data.recent || []);
         renderBlocked(cfg.blockedIps || []);
+      }
+
+      function renderContent(searches, streams, albums) {
+        document.getElementById("tbody-searches").innerHTML = searches.map(s =>
+          "<tr><td><strong>" + esc(s.query) + "</strong></td><td>" + (s.count || 0) + "</td><td><span class='badge'>" + esc(s.last_client || "—") + "</span></td><td>" + esc(fmtTime(s.last_seen)) + "</td></tr>"
+        ).join("") || '<tr><td colspan="4" class="muted">Searches will appear here as users search songs</td></tr>';
+        document.getElementById("tbody-streams").innerHTML = streams.map(st =>
+          "<tr><td><code>" + esc(st.host) + "</code></td><td>" + (st.count || 0) + "</td><td>" + esc(fmtTime(st.last_seen)) + "</td></tr>"
+        ).join("") || '<tr><td colspan="3" class="muted">Upstream stream hosts appear as songs stream</td></tr>';
+        document.getElementById("tbody-community").innerHTML = albums.map(a =>
+          "<tr><td><strong>" + esc(a.name) + "</strong></td><td>" + esc(a.creatorName) + "</td><td>" + (a.trackCount || 0) + "</td><td>" + (a.ratingAvg || 0) + " (" + (a.ratingCount || 0) + ")</td><td><span class='badge'>" + (a.isPublic ? "Public" : "Private") + "</span></td><td>" + esc(fmtTime(a.updatedAt)) + "</td></tr>"
+        ).join("") || '<tr><td colspan="6" class="muted">No Community Public Albums yet</td></tr>';
+      }
+
+      function renderOrgs(orgs) {
+        document.getElementById("tbody-orgs").innerHTML = orgs.map(o =>
+          "<tr><td>" + esc(o.org || "Unknown ISP") + "</td><td><code>" + esc(o.asn || "—") + "</code></td><td>" + (o.unique_ips || 0) + "</td><td><strong>" + (o.requests || 0).toLocaleString() + "</strong></td></tr>"
+        ).join("") || '<tr><td colspan="4" class="muted">Waiting for ASN/ISP metadata…</td></tr>';
       }
 
       function renderHourly(hours) {
@@ -551,13 +625,13 @@
         document.getElementById("hourly-bars").innerHTML = slice.map((h, idx) => {
           const v = Number(h[chartMode]) || 0;
           const pct = Math.max(4, Math.round((v / maxH) * 96));
-          const cls = chartMode === "errors" ? "err" : (chartMode === "android" ? "info" : "");
+          const cls = chartMode === "errors" ? "err" : (chartMode === "maint" ? "warn" : (chartMode === "android" ? "info" : ""));
           return '<div class="bar-col" data-hidx="' + idx + '"><div class="bar ' + cls + '" style="height:' + pct + 'px;"></div><span style="font-size:9px;color:var(--muted);">' + esc(String(h.hour || "").slice(11, 13)) + '</span></div>';
         }).join("") || '<div class="muted">Waiting for hourly traffic…</div>';
         document.querySelectorAll("#hourly-bars .bar-col").forEach(el => {
           const show = () => {
             const h = slice[Number(el.dataset.hidx)];
-            if (h) document.getElementById("hourly-hover").textContent = h.hour + " — All: " + (h.total || 0) + " • Web: " + (h.web || 0) + " • App: " + (h.android || 0) + " • Err: " + (h.errors || 0);
+            if (h) document.getElementById("hourly-hover").textContent = h.hour + " — All: " + (h.total || 0) + " • Web: " + (h.web || 0) + " • App: " + (h.android || 0) + " • Cache: " + (h.cache_hits || 0) + " • Maint: " + (h.maint || 0) + " • Err: " + (h.errors || 0);
           };
           el.addEventListener("mouseenter", show);
           el.addEventListener("click", show);
@@ -600,14 +674,15 @@
         const cf = document.getElementById("ip-client-filter").value;
         const rows = ips.filter(r => {
           if (cf !== "all" && (r.last_client || "unknown") !== cf) return false;
-          return !q || (r.ip + " " + r.last_country + " " + r.last_client + " " + r.last_path).toLowerCase().includes(q);
+          return !q || (r.ip + " " + (r.last_city || "") + " " + (r.last_country || "") + " " + (r.last_org || "") + " " + (r.last_path || "")).toLowerCase().includes(q);
         });
         document.getElementById("tbody-ips").innerHTML = rows.map(r => {
           const isBlocked = blockedSet.has(r.ip);
+          const loc = [r.last_city, r.last_country].filter(Boolean).join(", ") || "—";
           return "<tr class='clickable' data-inspect-ip='" + esc(r.ip) + "'>" +
-            "<td><code>" + esc(r.ip) + "</code></td><td>" + esc(r.last_country || "—") + "</td><td><span class='badge'>" + esc(r.last_client || "web") + "</span></td><td><strong>" + (r.count || 0).toLocaleString() + "</strong></td><td>" + (r.err_count || 0) + "</td><td>" + (r.blocked_count || 0) + "</td><td><code>" + esc(r.last_path || "/") + "</code></td><td>" + esc(fmtTime(r.last_seen)) + "</td>" +
+            "<td><code>" + esc(r.ip) + "</code></td><td>" + esc(loc) + "</td><td>" + esc((r.last_org || "—") + (r.last_asn ? " (" + r.last_asn + ")" : "")) + "</td><td><span class='badge'>" + esc(r.last_client || "web") + "</span></td><td><strong>" + (r.count || 0).toLocaleString() + "</strong></td><td>" + (r.err_count || 0) + "</td><td>" + (r.blocked_count || 0) + "</td><td><code>" + esc(r.last_path || "/") + "</code></td><td>" + esc(fmtTime(r.last_seen)) + "</td>" +
             "<td><button class='btn sm " + (isBlocked ? "" : "danger") + "' onclick='event.stopPropagation();window._toggleBlockIp(\"" + esc(r.ip) + "\"," + (!isBlocked) + ")'>" + (isBlocked ? "Unblock" : "Block") + "</button></td></tr>";
-        }).join("") || '<tr><td colspan="9" class="muted">No matching IP records yet</td></tr>';
+        }).join("") || '<tr><td colspan="10" class="muted">No matching IP records yet</td></tr>';
         document.querySelectorAll("tr[data-inspect-ip]").forEach(tr => tr.addEventListener("click", () => openIpInspector(tr.getAttribute("data-inspect-ip"))));
       }
 
@@ -617,7 +692,8 @@
         const blockedSet = new Set(((latestData.config || {}).blockedIps) || []);
         const isBlocked = blockedSet.has(ip);
         document.getElementById("ipm-title").textContent = "IP: " + ip;
-        document.getElementById("ipm-sub").textContent = rec ? ((rec.last_country || "—") + " • " + (rec.last_client || "unknown") + " • " + (rec.count || 0) + " req • " + (rec.err_count || 0) + " errors") : "IP details";
+        document.getElementById("ipm-sub").textContent = rec ? (([rec.last_city, rec.last_region, rec.last_country].filter(Boolean).join(", ") || "—") + " • " + (rec.last_client || "unknown") + " • " + (rec.count || 0) + " req") : "IP details";
+        document.getElementById("ipm-meta").textContent = rec ? ("ISP/Network: " + (rec.last_org || "—") + " (" + (rec.last_asn || "—") + ") • Protocol: " + (rec.last_proto || "—")) : "";
         document.getElementById("ipm-ua").textContent = "Last User-Agent: " + ((rec && rec.last_ua) || "—");
         const blkBtn = document.getElementById("ipm-block-btn");
         blkBtn.textContent = isBlocked ? "Unblock IP" : "Block IP";
@@ -625,8 +701,8 @@
         blkBtn.onclick = async () => { await window._toggleBlockIp(ip, !isBlocked); openIpInspector(ip); };
         const evs = (latestData.recent || []).filter(e => e.ip === ip);
         document.getElementById("ipm-tbody").innerHTML = evs.map(e =>
-          "<tr><td>" + esc(fmtTime(e.ts)) + "</td><td>" + esc(e.client) + "</td><td>" + esc(e.method) + "</td><td><code>" + esc(e.path) + "</code></td><td>" + esc(e.status) + "</td><td>" + (e.ms || 0) + "ms</td></tr>"
-        ).join("") || '<tr><td colspan="6" class="muted">No recent events cached for this IP</td></tr>';
+          "<tr><td>" + esc(fmtTime(e.ts)) + "</td><td>" + esc(e.client) + "</td><td>" + esc(e.method) + "</td><td><code>" + esc(e.path) + "</code></td><td>" + esc(e.cache_state || "—") + "</td><td>" + esc(e.status) + "</td><td>" + (e.ms || 0) + "ms</td></tr>"
+        ).join("") || '<tr><td colspan="7" class="muted">No recent events cached for this IP</td></tr>';
         document.getElementById("ip-modal").classList.remove("hidden");
       }
 
@@ -649,13 +725,14 @@
           if (sf === "ok" && ev.status >= 400) return false;
           if (sf === "err" && ev.status < 400) return false;
           if (sf === "blk" && ev.status !== 403 && ev.status !== 429) return false;
-          if (q && !(String(ev.ip) + " " + String(ev.path)).toLowerCase().includes(q)) return false;
+          if (q && !(String(ev.ip) + " " + String(ev.city || "") + " " + String(ev.org || "") + " " + String(ev.path)).toLowerCase().includes(q)) return false;
           return true;
         });
         document.getElementById("tbody-events").innerHTML = filtered.map(ev => {
           const stCls = ev.status >= 500 || ev.status === 403 || ev.status === 429 ? "danger" : (ev.status >= 400 ? "warn" : "");
-          return "<tr><td>" + esc(fmtTime(ev.ts)) + "</td><td><code>" + esc(ev.ip) + "</code></td><td>" + esc((ev.country || "—") + (ev.colo ? "/" + ev.colo : "")) + "</td><td>" + esc(ev.client || "—") + "</td><td>" + esc(ev.method || "GET") + "</td><td><code>" + esc(ev.path || "/") + "</code></td><td><span class='badge " + stCls + "'>" + esc(ev.status) + "</span></td><td>" + (ev.ms || 0) + "ms</td></tr>";
-        }).join("") || '<tr><td colspan="8" class="muted">No matching events</td></tr>';
+          const loc = [ev.city, ev.country, ev.colo].filter(Boolean).join("/") || "—";
+          return "<tr><td>" + esc(fmtTime(ev.ts)) + "</td><td><code>" + esc(ev.ip) + "</code></td><td>" + esc(loc) + "</td><td>" + esc(ev.org || "—") + "</td><td>" + esc(ev.client || "—") + "</td><td><code>" + esc(ev.path || "/") + "</code></td><td>" + esc(ev.cache_state || "—") + "</td><td><span class='badge " + stCls + "'>" + esc(ev.status) + "</span></td><td>" + (ev.ms || 0) + "ms</td></tr>";
+        }).join("") || '<tr><td colspan="9" class="muted">No matching events</td></tr>';
       }
 
       function renderBlocked(list) {
@@ -725,8 +802,8 @@
       });
       document.getElementById("btn-export-csv").addEventListener("click", () => {
         if (!latestData) return;
-        const rows = [["ip", "country", "client", "requests", "errors", "blocked", "last_path", "last_seen"]];
-        for (const r of (latestData.ips || [])) rows.push([r.ip, r.last_country || "", r.last_client || "", r.count || 0, r.err_count || 0, r.blocked_count || 0, r.last_path || "", new Date(r.last_seen || 0).toISOString()]);
+        const rows = [["ip", "city", "country", "org", "asn", "client", "requests", "errors", "blocked", "last_path", "last_seen"]];
+        for (const r of (latestData.ips || [])) rows.push([r.ip, r.last_city || "", r.last_country || "", r.last_org || "", r.last_asn || "", r.last_client || "", r.count || 0, r.err_count || 0, r.blocked_count || 0, r.last_path || "", new Date(r.last_seen || 0).toISOString()]);
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\n")], { type: "text/csv" }));
         a.download = "svara-ips-" + new Date().toISOString().slice(0, 10) + ".csv";
