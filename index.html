@@ -1806,10 +1806,7 @@
         if (mediaSourceNode) resumeAudioCtxIfNeeded();
         const targetVol = state.isMuted ? 0 : state.volume / 100;
         lastInternalAudioOpAt = Date.now();
-        const altUrl = (!isLiveRadio && track.directUrl && audioEl.src !== track.directUrl)
-          ? track.directUrl
-          : ((!isLiveRadio && track.previewUrl && audioEl.src !== track.previewUrl) ? track.previewUrl : track.previewUrl);
-        audioEl.src = altUrl;
+        audioEl.src = track.previewUrl;
         applyPlaybackRate();
         audioEl.volume = (state.gentleFade && !document.hidden) ? 0 : targetVol;
         updateProgressUI(0, track.durationSec || 30);
@@ -1896,10 +1893,7 @@
           if (mediaSourceNode) resumeAudioCtxIfNeeded();
           if (!audioEl.getAttribute('src') || audioEl.src !== track.previewUrl || audioEl.error) {
             lastInternalAudioOpAt = Date.now();
-            const altUrl = (!isLiveRadio && track.directUrl && audioEl.src !== track.directUrl)
-          ? track.directUrl
-          : ((!isLiveRadio && track.previewUrl && audioEl.src !== track.previewUrl) ? track.previewUrl : track.previewUrl);
-        audioEl.src = altUrl;
+            audioEl.src = track.previewUrl;
             applyPlaybackRate();
           }
           const targetVol = state.isMuted ? 0 : state.volume / 100;
