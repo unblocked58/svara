@@ -2640,14 +2640,32 @@
       return (data && typeof data === 'object' && !Array.isArray(data)) ? data : {};
     }
 
+    function prioritizeNewSongsShuffled(list) {
+      const curYear = new Date().getFullYear();
+      const getYear = (t) => {
+        const y = parseInt(String((t && t.year) || (t && t.releaseDate ? String(t.releaseDate).slice(0, 4) : '') || ''), 10);
+        return Number.isFinite(y) && y > 1950 ? y : 0;
+      };
+      const tierNew = [];
+      const tierRecent = [];
+      const tierOlder = [];
+      for (const t of (list || [])) {
+        const y = getYear(t);
+        if (y >= curYear - 1) tierNew.push(t);
+        else if (y >= curYear - 4) tierRecent.push(t);
+        else tierOlder.push(t);
+      }
+      return [...shuffleArray(tierNew), ...shuffleArray(tierRecent), ...shuffleArray(tierOlder)];
+    }
+
     function shuffleFreshTracks(tracks, langId = '') {
       const unique = dedupeTracks(tracks);
-      if (!langId || unique.length === 0) return shuffleArray(unique);
+      if (!langId || unique.length === 0) return prioritizeNewSongsShuffled(unique);
       const recentMap = getRecentShownMap();
       const recentIds = new Set(Array.isArray(recentMap[langId]) ? recentMap[langId] : []);
       const unseen = unique.filter(t => t && t.id && !recentIds.has(t.id));
       const seen = unique.filter(t => !t || !t.id || recentIds.has(t.id));
-      const ordered = [...shuffleArray(unseen), ...shuffleArray(seen)];
+      const ordered = [...prioritizeNewSongsShuffled(unseen), ...prioritizeNewSongsShuffled(seen)];
       const newRecent = ordered.slice(0, 30).map(t => t.id).filter(Boolean);
       const merged = Array.from(new Set([...newRecent, ...(Array.isArray(recentMap[langId]) ? recentMap[langId] : [])])).slice(0, 60);
       recentMap[langId] = merged;
@@ -3411,8 +3429,8 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
         const mapList = (arr) => dedupeTracks((Array.isArray(arr) ? arr : []).map(t => mapSaavnTrack(t, key === 'all' ? 'Global' : key)).filter(t => t && t.previewUrl));
-        const newList = shuffleArray(mapList(json.newSongs)).slice(0, 14);
-        const popList = shuffleArray(mapList(json.popularSongs)).slice(0, 14);
+        const newList = prioritizeNewSongsShuffled(mapList(json.newSongs)).slice(0, 14);
+        const popList = prioritizeNewSongsShuffled(mapList(json.popularSongs)).slice(0, 14);
         if (newList.length) state.homeNewSongs[key] = newList;
         if (popList.length) state.homePopularSongs[key] = popList;
         state.homeDiscoveryMeta[key] = { loading: false, at: Date.now() };
@@ -4882,42 +4900,6 @@
           </section>
 
           ${(() => {
-            const AI = window.SvaraBetaAI;
-            if (!AI || typeof AI.rankPersonalized !== 'function') return '';
-            const pool = [...(state.likedTracks || []), ...(state.recentTracks || []), ...Object.values(state.languageTracks || {}).flat()];
-            const blocked = (window.SvaraPro && typeof window.SvaraPro.getBlockedSet === 'function') ? window.SvaraPro.getBlockedSet() : null;
-            const personal = AI.rankPersonalized(pool, null, blocked, 10);
-            const seeds = AI.getPersonalSeeds();
-            if (!personal.length || ((seeds.totalPlays || 0) < 1 && !(state.likedTracks || []).length)) return '';
-            window._madeForYouTracks = personal;
-            const hint = seeds.topArtists.length ? `Based on ${seeds.topArtists.slice(0, 2).map(a => a.label).join(', ')}` : `Curated for your ${seeds.timeBucket} listening`;
-            return `
-              <section class="space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="min-w-0">
-                    <h2 class="text-lg font-semibold">Made For You</h2>
-                    <p class="text-xs text-sec truncate">${escapeHtml(hint)} • Private on device</p>
-                  </div>
-                  <button type="button" onclick="playMadeForYouMix()" class="px-3 py-1.5 rounded-full accent-bg text-xs font-medium shrink-0">Play Mix</button>
-                </div>
-                <div class="flex gap-3 overflow-x-auto pb-1 no-scrollbar -mx-3 sm:-mx-4 px-3 sm:px-4 scroll-px-3 sm:scroll-px-4">
-                  ${personal.slice(0, 8).map((t, idx) => `
-                    <button type="button" onclick="playTrackList(window._madeForYouTracks, ${idx})" class="shrink-0 w-36 sm:w-40 lg:w-44 surface border border-soft rounded-2xl p-2.5 text-left space-y-2">
-                      <div class="aspect-square rounded-xl overflow-hidden subtle-bg">
-                        <img src="${t.art || DEFAULT_ART}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" class="w-full h-full object-cover" />
-                      </div>
-                      <div>
-                        <div class="text-xs font-semibold truncate">${escapeHtml(formatDisplayTitle(t.title))}</div>
-                        <div class="text-[11px] text-mut truncate">${escapeHtml(t.artist)}</div>
-                      </div>
-                    </button>
-                  `).join('')}
-                </div>
-              </section>
-            `;
-          })()}
-
-          ${(() => {
             const discKey = String(state.selectedLanguage || 'all').toLowerCase();
             const newSongs = state.homeNewSongs[discKey] || state.homeNewSongs['all'] || [];
             const popSongs = state.homePopularSongs[discKey] || state.homePopularSongs['all'] || [];
@@ -4955,6 +4937,42 @@
             };
             return renderCarouselShelf('home-new-songs-section', 'New Songs', 'NEW', 'Fresh releases & newly dropped tracks', '_homeNewSongsList', newSongs)
               + renderCarouselShelf('home-popular-songs-section', 'Popular Songs', 'TOP', 'Most played & trending hits right now', '_homePopularSongsList', popSongs);
+          })()}
+
+          ${(() => {
+            const AI = window.SvaraBetaAI;
+            if (!AI || typeof AI.rankPersonalized !== 'function') return '';
+            const pool = [...(state.likedTracks || []), ...(state.recentTracks || []), ...Object.values(state.languageTracks || {}).flat()];
+            const blocked = (window.SvaraPro && typeof window.SvaraPro.getBlockedSet === 'function') ? window.SvaraPro.getBlockedSet() : null;
+            const personal = prioritizeNewSongsShuffled(AI.rankPersonalized(pool, null, blocked, 14)).slice(0, 10);
+            const seeds = AI.getPersonalSeeds();
+            if (!personal.length || ((seeds.totalPlays || 0) < 1 && !(state.likedTracks || []).length)) return '';
+            window._madeForYouTracks = personal;
+            const hint = seeds.topArtists.length ? `Based on ${seeds.topArtists.slice(0, 2).map(a => a.label).join(', ')}` : `Curated for your ${seeds.timeBucket} listening`;
+            return `
+              <section class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <h2 class="text-lg font-semibold">Made For You</h2>
+                    <p class="text-xs text-sec truncate">${escapeHtml(hint)} • Private on device</p>
+                  </div>
+                  <button type="button" onclick="playMadeForYouMix()" class="px-3 py-1.5 rounded-full accent-bg text-xs font-medium shrink-0">Play Mix</button>
+                </div>
+                <div class="flex gap-3 overflow-x-auto pb-1 no-scrollbar -mx-3 sm:-mx-4 px-3 sm:px-4 scroll-px-3 sm:scroll-px-4">
+                  ${personal.slice(0, 8).map((t, idx) => `
+                    <button type="button" onclick="playTrackList(window._madeForYouTracks, ${idx})" class="shrink-0 w-36 sm:w-40 lg:w-44 surface border border-soft rounded-2xl p-2.5 text-left space-y-2">
+                      <div class="aspect-square rounded-xl overflow-hidden subtle-bg">
+                        <img src="${t.art || DEFAULT_ART}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" class="w-full h-full object-cover" />
+                      </div>
+                      <div>
+                        <div class="text-xs font-semibold truncate">${escapeHtml(formatDisplayTitle(t.title))}</div>
+                        <div class="text-[11px] text-mut truncate">${escapeHtml(t.artist)}</div>
+                      </div>
+                    </button>
+                  `).join('')}
+                </div>
+              </section>
+            `;
           })()}
 
           ${(() => {
