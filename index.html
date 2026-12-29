@@ -7916,6 +7916,51 @@
       setTimeout(() => { window._svaraStatusCheckPending = false; checkPlatformStatus(); }, 500);
     }
 
+    function renderMaintenanceGate(allowed, message) {
+      window._svaraPlatformDisabled = !allowed;
+      let gate = document.getElementById('svara-maintenance-gate');
+      if (!allowed) {
+        try { if (typeof ytPlayer !== 'undefined' && ytPlayer && typeof ytPlayer.stopVideo === 'function') ytPlayer.stopVideo(); } catch (_) {}
+        try { if (typeof ytPlayer !== 'undefined' && ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo(); } catch (_) {}
+        try { internalPauseAudio(); } catch (_) {}
+        try { if (typeof audio !== 'undefined' && audio) audio.pause(); } catch (_) {}
+        if (state.isPlaying) {
+          state.isPlaying = false;
+          updatePlayerUI();
+        }
+        if (!gate) {
+          gate = document.createElement('div');
+          gate.id = 'svara-maintenance-gate';
+          gate.className = 'fixed inset-0 z-[999] flex items-center justify-center p-6 text-center';
+          gate.style.background = 'var(--bg-app, #0c0f0e)';
+          document.body.appendChild(gate);
+        }
+        gate.innerHTML = `
+          <div class="max-w-sm w-full surface border border-soft rounded-3xl p-6 space-y-3 shadow-2xl">
+            <div class="svara-brand-icon w-12 h-12 mx-auto rounded-2xl accent-bg flex items-center justify-center shadow-md">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                <path d="M7.5 15.5C7.5 12.46 9.51 10 12 10C14.49 10 16.5 12.46 16.5 15.5" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="12" cy="17" r="2" fill="white"/>
+              </svg>
+            </div>
+            <h2 class="text-lg font-semibold">Svara Unavailable</h2>
+            <p class="text-xs text-sec leading-relaxed">${escapeHtml(message || 'Svara is temporarily paused by the administrator.')}</p>
+            <button type="button" onclick="checkPlatformStatus()" class="px-4 py-2 rounded-full accent-bg text-xs font-semibold">Check Again</button>
+          </div>
+        `;
+        gate.classList.remove('hidden');
+      } else {
+        if (gate) gate.remove();
+        if (!window._svaraInitialBootLoaded) {
+          window._svaraInitialBootLoaded = true;
+          loadLanguageTracks('all', { fresh: true });
+          loadLatestReleases('all', { force: true, silent: true });
+          loadHomeDiscovery('all', { force: true });
+        }
+      }
+    }
+
     async function checkPlatformStatus() {
       try {
         const res = await fetch(`${WORKER_BASE}/status`, { cache: 'no-store', signal: AbortSignal.timeout(4500) });
@@ -7923,42 +7968,11 @@
         const j = await res.json();
         const isNative = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
         const allowed = j.blocked ? false : (isNative ? j.appEnabled !== false : j.webEnabled !== false);
-        window._svaraPlatformDisabled = !allowed;
-        let gate = document.getElementById('svara-maintenance-gate');
-        if (!allowed) {
-          try { if (typeof ytPlayer !== 'undefined' && ytPlayer && typeof ytPlayer.stopVideo === 'function') ytPlayer.stopVideo(); } catch (_) {}
-          try { if (typeof ytPlayer !== 'undefined' && ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo(); } catch (_) {}
-          try { internalPauseAudio(); } catch (_) {}
-          try { if (typeof audio !== 'undefined' && audio) audio.pause(); } catch (_) {}
-          if (state.isPlaying) {
-            state.isPlaying = false;
-            updatePlayerUI();
-          }
-          if (!gate) {
-            gate = document.createElement('div');
-            gate.id = 'svara-maintenance-gate';
-            gate.className = 'fixed inset-0 z-[999] flex items-center justify-center p-6 text-center';
-            gate.style.background = 'var(--bg-app, #0c0f0e)';
-            document.body.appendChild(gate);
-          }
-          gate.innerHTML = `
-            <div class="max-w-sm w-full surface border border-soft rounded-3xl p-6 space-y-3 shadow-2xl">
-              <div class="svara-brand-icon w-12 h-12 mx-auto rounded-2xl accent-bg flex items-center justify-center shadow-md">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="white" stroke-width="2" stroke-linecap="round"/>
-                  <path d="M7.5 15.5C7.5 12.46 9.51 10 12 10C14.49 10 16.5 12.46 16.5 15.5" stroke="white" stroke-width="2" stroke-linecap="round"/>
-                  <circle cx="12" cy="17" r="2" fill="white"/>
-                </svg>
-              </div>
-              <h2 class="text-lg font-semibold">Svara Unavailable</h2>
-              <p class="text-xs text-sec leading-relaxed">${escapeHtml(j.maintenanceMessage || 'Svara is temporarily paused by the administrator.')}</p>
-              <button type="button" onclick="checkPlatformStatus()" class="px-4 py-2 rounded-full accent-bg text-xs font-semibold">Check Again</button>
-            </div>
-          `;
-          gate.classList.remove('hidden');
-        } else if (gate) {
-          gate.remove();
-        }
+        const msg = j.maintenanceMessage || 'Svara is temporarily paused by the administrator.';
+        try {
+          localStorage.setItem('svara_platform_status_v1', JSON.stringify({ allowed, message: msg, at: Date.now() }));
+        } catch (_) {}
+        renderMaintenanceGate(allowed, msg);
       } catch (_) {}
     }
 
@@ -7966,9 +7980,23 @@
     if (window.SvaraCommunity && typeof window.SvaraCommunity.syncPublicAlbums === 'function') {
       window.SvaraCommunity.syncPublicAlbums(false).catch(() => {});
     }
-    loadLanguageTracks('all', { fresh: true });
-    loadLatestReleases('all', { force: true, silent: true });
-    loadHomeDiscovery('all', { force: true });
+    (() => {
+      let cachedBlocked = null;
+      try {
+        const raw = JSON.parse(localStorage.getItem('svara_platform_status_v1') || 'null');
+        if (raw && raw.allowed === false && (Date.now() - Number(raw.at || 0)) < 24 * 3600 * 1000) {
+          cachedBlocked = raw;
+        }
+      } catch (_) {}
+      if (cachedBlocked) {
+        renderMaintenanceGate(false, cachedBlocked.message);
+      } else {
+        window._svaraInitialBootLoaded = true;
+        loadLanguageTracks('all', { fresh: true });
+        loadLatestReleases('all', { force: true, silent: true });
+        loadHomeDiscovery('all', { force: true });
+      }
+    })();
     checkPlatformStatus();
     setInterval(checkPlatformStatus, 15000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkPlatformStatus(); });
