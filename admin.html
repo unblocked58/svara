@@ -130,6 +130,7 @@
       <button class="nav-item" data-page="cloudflare"><span>Cloudflare &amp; Workers</span><span class="badge info" id="nav-badge-cf">CF</span></button>
       <button class="nav-item" data-page="traffic"><span>Traffic, Geo &amp; ISPs</span></button>
       <button class="nav-item" data-page="security"><span>IPs &amp; Security</span><span class="badge danger" id="nav-badge-alerts">0</span></button>
+      <button class="nav-item" data-page="soc"><span>SOC Incidents &amp; Hunt</span><span class="badge warn" id="nav-badge-inc">0</span></button>
       <button class="nav-item" data-page="controls"><span>Kill Switches &amp; Tools</span></button>
 
       <div class="sidebar-foot" style="margin-top:auto;padding-top:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
@@ -389,7 +390,7 @@
           </div>
           <div class="scroll-table">
             <table>
-              <thead><tr><th>IP Address</th><th>City / Country</th><th>ISP / ASN</th><th>Client</th><th>Requests</th><th>Real Err</th><th>Blocked</th><th>Last Path</th><th>Last Seen</th><th>Action</th></tr></thead>
+              <thead><tr><th>IP Address</th><th>Risk</th><th>City / Country</th><th>ISP / ASN</th><th>Client</th><th>Requests</th><th>Real Err</th><th>Blocked</th><th>Last Path</th><th>Last Seen</th><th>Action</th></tr></thead>
               <tbody id="tbody-ips"></tbody>
             </table>
           </div>
@@ -426,7 +427,29 @@
         </section>
       </div>
 
-      <!-- PAGE 6: CONTROLS & TOOLS -->
+      <!-- PAGE 6: SOC INCIDENTS, MITRE ATT&CK & THREAT HUNTING -->
+      <div id="page-soc" class="page-panel hidden">
+        <section class="card" style="margin-bottom:14px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+            <div>
+              <h3 style="margin:0;font-size:15px;">Threat Hunting Console (IPs, Requests, Alerts, Songs, Searches)</h3>
+              <div class="muted">Cross-correlate any IP, path, user-agent, song title, or MITRE technique</div>
+            </div>
+            <div style="display:flex;gap:8px;flex:1;max-width:420px;">
+              <input id="inp-hunt-q" type="search" placeholder="Hunt IP, /stream, .env, bot, song…" />
+              <button id="btn-run-hunt" class="btn primary">Hunt</button>
+            </div>
+          </div>
+          <div id="hunt-results" class="muted">Enter a term above and click Hunt to search across all Worker &amp; music telemetry.</div>
+        </section>
+
+        <section class="card">
+          <h3 style="margin:0 0 10px;font-size:15px;">Auto-Correlated Security Incidents &amp; MITRE ATT&amp;CK</h3>
+          <div id="incidents-list"></div>
+        </section>
+      </div>
+
+      <!-- PAGE 7: CONTROLS & TOOLS -->
       <div id="page-controls" class="page-panel hidden">
         <section class="card" style="margin-bottom:14px;">
           <h3 style="margin:0 0 12px;font-size:15px;">Maintenance Message, Rate Limit &amp; Diagnostics</h3>
@@ -460,11 +483,13 @@
           <div class="muted" id="ipm-sub">—</div>
         </div>
         <div class="row-actions">
+          <button id="ipm-rep-btn" class="btn sm">Check Threat Intel (URLhaus / AbuseIPDB)</button>
           <button id="ipm-block-btn" class="btn sm danger">Block IP</button>
           <button id="ipm-close" class="btn sm">Close</button>
         </div>
       </div>
       <div id="ipm-meta" class="muted" style="margin-bottom:6px;"></div>
+      <div id="ipm-rep-out" class="muted" style="margin-bottom:6px;"></div>
       <div id="ipm-ua" class="muted" style="margin-bottom:12px;word-break:break-all;"></div>
       <div class="scroll-table" style="max-height:300px;">
         <table>
@@ -498,6 +523,7 @@
         cloudflare: "Cloudflare & Workers",
         traffic: "Traffic, Geo & ISPs",
         security: "IPs & Security",
+        soc: "SOC Incidents & Threat Hunt",
         controls: "Kill Switches & Tools"
       };
 
@@ -622,9 +648,69 @@
         renderOrgs(data.orgs || []);
         renderIpTable(data.ips || [], blockedSet);
         renderAlerts(alerts, blockedSet);
+        renderIncidents(data.incidents || []);
         renderEvents(data.recent || []);
         renderBlocked(cfg.blockedIps || []);
       }
+
+      function renderIncidents(list) {
+        const openCount = list.filter(i => i.stage !== "Resolved").length;
+        document.getElementById("nav-badge-inc").textContent = openCount;
+        document.getElementById("incidents-list").innerHTML = list.map(inc => {
+          const sevCls = inc.severity === "critical" || inc.severity === "high" ? "danger" : (inc.severity === "medium" ? "warn" : "");
+          let ev = [];
+          try { ev = JSON.parse(inc.evidence_json || "[]"); } catch (e) {}
+          return "<div class='card' style='background:var(--subtle);margin-bottom:10px;border-left:3px solid " + (inc.severity === "high" || inc.severity === "critical" ? "var(--danger)" : "var(--warn)") + ";'>" +
+            "<div style='display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;'>" +
+              "<div style='display:flex;flex-wrap:wrap;gap:6px;align-items:center;'><code>" + esc(inc.id) + "</code><span class='badge " + sevCls + "'>" + esc(inc.severity) + "</span><span class='badge info'>" + esc(inc.mitre || "T1071") + "</span><strong>" + esc(inc.title || inc.kind) + "</strong></div>" +
+              "<span class='badge'>" + esc(inc.stage) + " (" + (inc.alert_count || 1) + " alerts)</span>" +
+            "</div>" +
+            "<div class='muted' style='margin-bottom:8px;'>Last seen: " + esc(fmtTime(inc.last_seen)) + " • Evidence: " + esc(ev.slice(0, 2).map(x => x.detail || x.kind).join(" | ")) + "</div>" +
+            "<div class='row-actions'>" +
+              ["Detected", "Investigating", "Contained", "Resolved"].map(st =>
+                "<button class='btn sm " + (inc.stage === st ? "active" : "") + "' onclick='window._setIncidentStage(\"" + esc(inc.id) + "\",\"" + st + "\")'>" + st + "</button>"
+              ).join("") +
+              (inc.ip ? "<button class='btn sm danger' onclick='window._toggleBlockIp(\"" + esc(inc.ip) + "\", true)'>Block " + esc(inc.ip) + "</button>" : "") +
+            "</div>" +
+          "</div>";
+        }).join("") || '<div class="muted">No correlated security incidents detected yet.</div>';
+      }
+
+      window._setIncidentStage = async (id, stage) => {
+        await api("/admin/api/incident", { method: "POST", body: JSON.stringify({ id, stage }) });
+        loadOverview();
+      };
+
+      function runThreatHunt() {
+        if (!latestData) return;
+        const q = (document.getElementById("inp-hunt-q").value || "").trim().toLowerCase();
+        const out = document.getElementById("hunt-results");
+        if (!q) { out.innerHTML = '<div class="muted">Enter a search term to hunt across all telemetry.</div>'; return; }
+        const hits = [];
+        for (const r of (latestData.ips || [])) {
+          const hay = [r.ip, r.last_city, r.last_country, r.last_org, r.last_ua, r.last_path].join(" ").toLowerCase();
+          if (hay.includes(q)) hits.push({ src: "IP", badge: "Risk " + (r.threatScore || 0), title: r.ip + " (" + (r.last_org || r.last_country || "") + ")", detail: r.last_ua || r.last_path });
+        }
+        for (const i of (latestData.incidents || [])) {
+          const hay = [i.id, i.ip, i.kind, i.mitre, i.title, i.evidence_json].join(" ").toLowerCase();
+          if (hay.includes(q)) hits.push({ src: "Incident", badge: i.severity, title: i.id + " • " + (i.mitre || ""), detail: i.title });
+        }
+        for (const e of (latestData.recent || [])) {
+          const hay = [e.ip, e.path, e.org, e.city, e.ua, e.status].join(" ").toLowerCase();
+          if (hay.includes(q)) hits.push({ src: "Event", badge: String(e.status), title: e.ip + " " + e.method + " " + e.path, detail: fmtTime(e.ts) + " • " + (e.org || e.city || "") });
+        }
+        for (const s of (latestData.topSongs || [])) {
+          if ((s.title + " " + s.artist + " " + s.source).toLowerCase().includes(q)) hits.push({ src: "Song", badge: s.plays + " plays", title: s.title, detail: s.artist });
+        }
+        for (const sq of (latestData.topSearches || [])) {
+          if (String(sq.query || "").toLowerCase().includes(q)) hits.push({ src: "Search", badge: sq.count + "x", title: sq.query, detail: sq.last_client });
+        }
+        out.innerHTML = hits.slice(0, 60).map(h =>
+          "<div style='padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:10px;'><div><span class='badge info'>" + esc(h.src) + "</span> <strong>" + esc(h.title) + "</strong><div class='muted'>" + esc(h.detail) + "</div></div><span class='badge'>" + esc(h.badge) + "</span></div>"
+        ).join("") || '<div class="muted">No telemetry matches found for "' + esc(q) + '".</div>';
+      }
+      document.getElementById("btn-run-hunt").addEventListener("click", runThreatHunt);
+      document.getElementById("inp-hunt-q").addEventListener("keydown", (e) => { if (e.key === "Enter") runThreatHunt(); });
 
       function renderLiveSessions(sessions) {
         document.getElementById("tbody-live-sessions").innerHTML = sessions.map(s => {
@@ -728,11 +814,13 @@
         });
         document.getElementById("tbody-ips").innerHTML = rows.map(r => {
           const isBlocked = blockedSet.has(r.ip);
+          const score = Number(r.threatScore) || 0;
+          const riskCls = score >= 60 ? "danger" : (score >= 25 ? "warn" : "");
           const loc = [r.last_city, r.last_country].filter(Boolean).join(", ") || "—";
           return "<tr class='clickable' data-inspect-ip='" + esc(r.ip) + "'>" +
-            "<td><code>" + esc(r.ip) + "</code></td><td>" + esc(loc) + "</td><td>" + esc((r.last_org || "—") + (r.last_asn ? " (" + r.last_asn + ")" : "")) + "</td><td><span class='badge'>" + esc(r.last_client || "web") + "</span></td><td><strong>" + (r.count || 0).toLocaleString() + "</strong></td><td>" + (r.err_count || 0) + "</td><td>" + (r.blocked_count || 0) + "</td><td><code>" + esc(r.last_path || "/") + "</code></td><td>" + esc(fmtTime(r.last_seen)) + "</td>" +
+            "<td><code>" + esc(r.ip) + "</code></td><td><span class='badge " + riskCls + "'>" + score + "/100</span></td><td>" + esc(loc) + "</td><td>" + esc((r.last_org || "—") + (r.last_asn ? " (" + r.last_asn + ")" : "")) + "</td><td><span class='badge'>" + esc(r.last_client || "web") + "</span></td><td><strong>" + (r.count || 0).toLocaleString() + "</strong></td><td>" + (r.err_count || 0) + "</td><td>" + (r.blocked_count || 0) + "</td><td><code>" + esc(r.last_path || "/") + "</code></td><td>" + esc(fmtTime(r.last_seen)) + "</td>" +
             "<td><button class='btn sm " + (isBlocked ? "" : "danger") + "' onclick='event.stopPropagation();window._toggleBlockIp(\"" + esc(r.ip) + "\"," + (!isBlocked) + ")'>" + (isBlocked ? "Unblock" : "Block") + "</button></td></tr>";
-        }).join("") || '<tr><td colspan="10" class="muted">No matching IP records yet</td></tr>';
+        }).join("") || '<tr><td colspan="11" class="muted">No matching IP records yet</td></tr>';
         document.querySelectorAll("tr[data-inspect-ip]").forEach(tr => tr.addEventListener("click", () => openIpInspector(tr.getAttribute("data-inspect-ip"))));
       }
 
@@ -743,7 +831,18 @@
         const isBlocked = blockedSet.has(ip);
         document.getElementById("ipm-title").textContent = "IP: " + ip;
         document.getElementById("ipm-sub").textContent = rec ? (([rec.last_city, rec.last_region, rec.last_country].filter(Boolean).join(", ") || "—") + " • " + (rec.last_client || "unknown") + " • " + (rec.count || 0) + " req") : "IP details";
-        document.getElementById("ipm-meta").textContent = rec ? ("ISP/Network: " + (rec.last_org || "—") + " (" + (rec.last_asn || "—") + ") • Protocol: " + (rec.last_proto || "—")) : "";
+        document.getElementById("ipm-meta").textContent = rec ? ("ISP/Network: " + (rec.last_org || "—") + " (" + (rec.last_asn || "—") + ") • Protocol: " + (rec.last_proto || "—") + " • Risk Score: " + (rec.threatScore || 0) + "/100") : "";
+        document.getElementById("ipm-rep-out").textContent = "";
+        document.getElementById("ipm-rep-btn").onclick = async () => {
+          const repOut = document.getElementById("ipm-rep-out");
+          repOut.textContent = "Querying URLhaus & AbuseIPDB…";
+          try {
+            const rep = await api("/admin/api/reputation?ip=" + encodeURIComponent(ip));
+            const uh = rep.urlhaus?.query_status || "unavailable";
+            const ab = rep.abuse ? ("AbuseIPDB Score: " + rep.abuse.abuseConfidenceScore + "% (" + rep.abuse.totalReports + " reports)") : "AbuseIPDB: set ABUSEIPDB_KEY secret on Worker for score";
+            repOut.textContent = "URLhaus: " + uh + " • " + ab;
+          } catch (e) { repOut.textContent = "Threat intel lookup failed: " + e.message; }
+        };
         document.getElementById("ipm-ua").textContent = "Last User-Agent: " + ((rec && rec.last_ua) || "—");
         const blkBtn = document.getElementById("ipm-block-btn");
         blkBtn.textContent = isBlocked ? "Unblock IP" : "Block IP";
