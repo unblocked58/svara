@@ -6663,6 +6663,19 @@
       return phoneticNormalize(label);
     }
 
+    function sendSvaraTelemetry(payload) {
+      try {
+        if (!payload || window._svaraPlatformDisabled) return;
+        const isNative = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+        fetch(`${WORKER_BASE}/telemetry/event`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Svara-Client': isNative ? 'android' : 'web' },
+          body: JSON.stringify(payload),
+          keepalive: true
+        }).catch(() => {});
+      } catch (_) {}
+    }
+
     function startSessionTasteTrack(track) {
       if (!track) return;
       sessionTaste.currentId = track.id || null;
@@ -6671,6 +6684,7 @@
       sessionTaste.startedAt = Date.now();
       sessionTaste.rewarded = false;
       if (window.SvaraBetaAI && typeof window.SvaraBetaAI.recordListenEvent === 'function') window.SvaraBetaAI.recordListenEvent(track, 'play');
+      sendSvaraTelemetry({ type: 'play', title: track.title, artist: track.artist, source: track.source || (track.isYouTube ? 'YouTube' : 'JioSaavn'), language: track.language || '' });
     }
 
     function adjustTasteScore(map, rawLabel, delta) {

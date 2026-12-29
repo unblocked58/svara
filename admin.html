@@ -184,18 +184,13 @@
 
         <section class="grid g2" style="margin-bottom:14px;">
           <div class="card">
-            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
-              <div><h3 style="margin:0;font-size:14px;">Interactive Hourly Traffic</h3><div class="muted" id="hourly-hover">Hover or click a bar</div></div>
-              <div class="row-actions" id="chart-mode-btns">
-                <button class="btn sm active" data-mode="total">All</button>
-                <button class="btn sm" data-mode="web">Web</button>
-                <button class="btn sm" data-mode="android">App</button>
-                <button class="btn sm" data-mode="cache_hits">Cache</button>
-                <button class="btn sm" data-mode="maint">Maint</button>
-                <button class="btn sm" data-mode="errors">Errors</button>
-              </div>
+            <h3 style="margin:0 0 10px;font-size:14px;">Live Listeners &amp; Now Playing (Last 20m)</h3>
+            <div class="scroll-table" style="max-height:240px;">
+              <table>
+                <thead><tr><th>Song &amp; Artist</th><th>Client</th><th>Location / ISP</th><th>Active</th></tr></thead>
+                <tbody id="tbody-live-sessions"></tbody>
+              </table>
             </div>
-            <div id="hourly-bars" class="bars"></div>
           </div>
           <div class="card">
             <h3 style="margin:0 0 10px;font-size:14px;">Country &amp; HTTP Status Mix</h3>
@@ -203,10 +198,35 @@
             <div id="status-bars"></div>
           </div>
         </section>
+
+        <section class="card" style="margin-bottom:14px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+            <div><h3 style="margin:0;font-size:14px;">Interactive Hourly Traffic</h3><div class="muted" id="hourly-hover">Hover or click a bar</div></div>
+            <div class="row-actions" id="chart-mode-btns">
+              <button class="btn sm active" data-mode="total">All</button>
+              <button class="btn sm" data-mode="web">Web</button>
+              <button class="btn sm" data-mode="android">App</button>
+              <button class="btn sm" data-mode="cache_hits">Cache</button>
+              <button class="btn sm" data-mode="maint">Maint</button>
+              <button class="btn sm" data-mode="errors">Errors</button>
+            </div>
+          </div>
+          <div id="hourly-bars" class="bars"></div>
+        </section>
       </div>
 
       <!-- PAGE 2: MUSIC, SEARCHES & COMMUNITY -->
       <div id="page-content" class="page-panel hidden">
+        <section class="card" style="margin-bottom:14px;">
+          <h3 style="margin:0 0 10px;font-size:15px;">Top Played Songs</h3>
+          <div class="scroll-table" style="max-height:260px;">
+            <table>
+              <thead><tr><th>Song</th><th>Artist</th><th>Source</th><th>Language</th><th>Plays</th><th>Last Played</th></tr></thead>
+              <tbody id="tbody-top-songs"></tbody>
+            </table>
+          </div>
+        </section>
+
         <section class="grid g2" style="margin-bottom:14px;">
           <div class="card">
             <h3 style="margin:0 0 10px;font-size:15px;">Top Searched Songs, Singers &amp; Movies</h3>
@@ -229,10 +249,10 @@
         </section>
 
         <section class="card">
-          <h3 style="margin:0 0 10px;font-size:15px;">Community Public Albums (KV Store)</h3>
+          <h3 style="margin:0 0 10px;font-size:15px;">Community Public Albums (KV Store — Moderation)</h3>
           <div class="scroll-table">
             <table>
-              <thead><tr><th>Album Name</th><th>Creator</th><th>Tracks</th><th>Rating</th><th>Visibility</th><th>Updated</th></tr></thead>
+              <thead><tr><th>Album Name</th><th>Creator</th><th>Tracks</th><th>Rating</th><th>Visibility</th><th>Updated</th><th>Action</th></tr></thead>
               <tbody id="tbody-community"></tbody>
             </table>
           </div>
@@ -278,6 +298,7 @@
                 <div>• <code>SVARA_ALBUMS_KV</code> (<code>e8a4cdf0a25c463d9d138647231190ff</code>)</div>
                 <div>• <code>caches.default</code> (Edge 300s/600s cache)</div>
                 <div>• Workers: <code>svara-yt</code>, <code>svara-party-worker</code></div>
+                <div id="infra-live-health" style="margin-top:4px;">Checking live infra…</div>
               </div>
             </div>
           </div>
@@ -579,6 +600,10 @@
         document.getElementById("tbody-cf-workers").innerHTML = workers.map(w =>
           "<tr><td><code>" + esc(w.scriptName) + "</code></td><td>" + (w.requests || 0).toLocaleString() + "</td><td>" + (w.errors || 0) + "</td><td>" + ((w.cpuP99Us || 0) / 1000).toFixed(1) + "ms</td></tr>"
         ).join("");
+        const infra = data.infra || {};
+        const pw = infra.partyWorker || {};
+        document.getElementById("infra-live-health").innerHTML =
+          "• Party Worker: <span class='badge " + (pw.status === "online" ? "" : "danger") + "'>" + esc(pw.status || "unknown") + " (" + (pw.ms || 0) + "ms)</span> • YT Key Slots: <strong>" + (infra.ytKeySlots || 0) + "</strong>";
 
         const alerts = data.alerts || [];
         const openAlerts = alerts.filter(a => !a.resolved).length;
@@ -588,11 +613,12 @@
         document.getElementById("nav-badge-searches").textContent = (data.topSearches || []).length;
         document.getElementById("meta-sub").textContent = "Worker: " + baseUrl + " • Updated " + fmtTime(Date.now());
 
+        renderLiveSessions(data.liveSessions || []);
         renderHourly(data.hourly || []);
         renderEndpoints(data.endpoints || []);
         renderCountries(data.countries || [], t.requests || 1);
         renderStatusBuckets(data.statusBuckets || []);
-        renderContent(data.topSearches || [], data.streamHosts || [], data.communityAlbums || []);
+        renderContent(data.topSongs || [], data.topSearches || [], data.streamHosts || [], data.communityAlbums || []);
         renderOrgs(data.orgs || []);
         renderIpTable(data.ips || [], blockedSet);
         renderAlerts(alerts, blockedSet);
@@ -600,7 +626,20 @@
         renderBlocked(cfg.blockedIps || []);
       }
 
-      function renderContent(searches, streams, albums) {
+      function renderLiveSessions(sessions) {
+        document.getElementById("tbody-live-sessions").innerHTML = sessions.map(s => {
+          const loc = [s.city, s.country].filter(Boolean).join(", ") || "—";
+          return "<tr><td><strong>" + esc(s.title || "Playing") + "</strong><div class='muted'>" + esc(s.artist || "") + "</div></td>" +
+            "<td><span class='badge'>" + esc(s.client || "web") + "</span> <span class='muted'>" + esc(s.source || "") + "</span></td>" +
+            "<td>" + esc(loc) + "<div class='muted'>" + esc(s.org || s.ip || "") + "</div></td>" +
+            "<td>" + esc(fmtTime(s.last_seen)) + "</td></tr>";
+        }).join("") || '<tr><td colspan="4" class="muted">No active listeners in the last 20m yet</td></tr>';
+      }
+
+      function renderContent(songs, searches, streams, albums) {
+        document.getElementById("tbody-top-songs").innerHTML = songs.map(s =>
+          "<tr><td><strong>" + esc(s.title) + "</strong></td><td>" + esc(s.artist || "—") + "</td><td><span class='badge'>" + esc(s.source || "Saavn") + "</span></td><td>" + esc(s.language || "—") + "</td><td><strong>" + (s.plays || 0) + "</strong></td><td>" + esc(fmtTime(s.last_seen)) + "</td></tr>"
+        ).join("") || '<tr><td colspan="6" class="muted">Song plays will appear here as users listen</td></tr>';
         document.getElementById("tbody-searches").innerHTML = searches.map(s =>
           "<tr><td><strong>" + esc(s.query) + "</strong></td><td>" + (s.count || 0) + "</td><td><span class='badge'>" + esc(s.last_client || "—") + "</span></td><td>" + esc(fmtTime(s.last_seen)) + "</td></tr>"
         ).join("") || '<tr><td colspan="4" class="muted">Searches will appear here as users search songs</td></tr>';
@@ -608,9 +647,20 @@
           "<tr><td><code>" + esc(st.host) + "</code></td><td>" + (st.count || 0) + "</td><td>" + esc(fmtTime(st.last_seen)) + "</td></tr>"
         ).join("") || '<tr><td colspan="3" class="muted">Upstream stream hosts appear as songs stream</td></tr>';
         document.getElementById("tbody-community").innerHTML = albums.map(a =>
-          "<tr><td><strong>" + esc(a.name) + "</strong></td><td>" + esc(a.creatorName) + "</td><td>" + (a.trackCount || 0) + "</td><td>" + (a.ratingAvg || 0) + " (" + (a.ratingCount || 0) + ")</td><td><span class='badge'>" + (a.isPublic ? "Public" : "Private") + "</span></td><td>" + esc(fmtTime(a.updatedAt)) + "</td></tr>"
-        ).join("") || '<tr><td colspan="6" class="muted">No Community Public Albums yet</td></tr>';
+          "<tr><td><strong>" + esc(a.name) + "</strong></td><td>" + esc(a.creatorName) + "</td><td>" + (a.trackCount || 0) + "</td><td>" + (a.ratingAvg || 0) + " (" + (a.ratingCount || 0) + ")</td><td><span class='badge'>" + (a.isPublic ? "Public" : "Hidden") + "</span></td><td>" + esc(fmtTime(a.updatedAt)) + "</td>" +
+          "<td class='row-actions'><button class='btn sm' onclick='window._toggleAlbum(\"" + esc(a.id) + "\")'>" + (a.isPublic ? "Hide" : "Publish") + "</button><button class='btn sm danger' onclick='window._deleteAlbum(\"" + esc(a.id) + "\")'>Delete</button></td></tr>"
+        ).join("") || '<tr><td colspan="7" class="muted">No Community Public Albums yet</td></tr>';
       }
+
+      window._toggleAlbum = async (id) => {
+        await api("/admin/api/albums/toggle", { method: "POST", body: JSON.stringify({ id }) });
+        loadOverview();
+      };
+      window._deleteAlbum = async (id) => {
+        if (!confirm("Delete community album " + id + "?")) return;
+        await api("/admin/api/albums/delete", { method: "POST", body: JSON.stringify({ id }) });
+        loadOverview();
+      };
 
       function renderOrgs(orgs) {
         document.getElementById("tbody-orgs").innerHTML = orgs.map(o =>
