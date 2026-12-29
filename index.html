@@ -2790,38 +2790,79 @@
       showToast(`Blended ${getMyMixLabel()}`);
     };
 
-    async function fetchJumbledWorldMix() {
-      const picked = pickRandomMixLanguages(3);
-      const jobs = [];
-      for (const lang of picked) {
-        const seed = pickFreshLanguageSeed(lang);
-        if (state.catalogMode === 'all') {
-          jobs.push(fetchJioSaavnTracks(seed.query, lang.label, seed.page, 24).then(r => filterTracksByLanguage(r.tracks, lang.id)));
-        } else if (state.catalogMode === 'jiosaavn') {
-          jobs.push(fetchJioSaavnTracks(seed.query, lang.label, seed.page, 24).then(r => filterTracksByLanguage(r.tracks, lang.id)));
-        } else if (state.catalogMode === 'radio') {
-          jobs.push(fetchRadioStations(seed.query, lang.label));
-        } else if (state.catalogMode === 'youtube') {
-          jobs.push(fetchTracksFromYouTube(seed.query, lang.label));
-        } else {
-          jobs.push(queryAudiusSingle(seed.query, lang.label).then(list => filterTracksByLanguage(list, lang.id)));
-        }
+    function buildUserInterestSeeds() {
+      const counts = new Map();
+      const addSeed = (raw, weight = 1) => {
+        const clean = String(raw || '').replace(/\(.*?\)|\[.*?\]/g, '').trim();
+        if (!clean || clean.length < 2) return;
+        const lower = clean.toLowerCase();
+        if (['unknown', 'unknown artist', 'single', 'global', 'various artists', 'svara'].includes(lower)) return;
+        counts.set(clean, (counts.get(clean) || 0) + weight);
+      };
+      const recent = Array.isArray(state.recentTracks) ? state.recentTracks.slice(0, 25) : [];
+      const liked = Array.isArray(state.likedTracks) ? state.likedTracks.slice(0, 25) : [];
+      const searches = Array.isArray(state.searchHistory) ? state.searchHistory.slice(0, 12) : [];
+
+      for (const t of liked) {
+        if (!t) continue;
+        String(t.artist || '').split(/,|&|\bfeat\.?\b|\bft\.?\b/i).slice(0, 2).forEach(a => addSeed(a, 3));
+        addSeed(t.album, 2);
       }
-      if (state.catalogMode === 'all') {
-        const lead = picked[0];
-        const leadSeed = pickFreshLanguageSeed(lead);
-        jobs.push(queryAudiusSingle(leadSeed.query, lead.label).then(list => filterTracksByLanguage(list, lead.id)));
+      for (const t of recent) {
+        if (!t) continue;
+        String(t.artist || '').split(/,|&|\bfeat\.?\b|\bft\.?\b/i).slice(0, 2).forEach(a => addSeed(a, 2));
+        addSeed(t.album, 2);
+      }
+      for (const q of searches) {
+        addSeed(q, 2);
+      }
+      return Array.from(counts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 12)
+        .map(([term]) => term);
+    }
+
+    async function fetchJumbledWorldMix() {
+      const userSeeds = buildUserInterestSeeds();
+      const usePersonal = userSeeds.length > 0 && (state.catalogMode === 'all' || state.catalogMode === 'jiosaavn' || state.catalogMode === 'youtube');
+      const jobs = [];
+      let leadQuery = 'hindi';
+
+      if (usePersonal) {
+        const chosenSeeds = shuffleArray(userSeeds).slice(0, 4);
+        leadQuery = chosenSeeds[0] || 'hindi';
+        for (const term of chosenSeeds) {
+          if (state.catalogMode === 'youtube') {
+            jobs.push(fetchTracksFromYouTube(`${term} official song`, 'For You'));
+          } else {
+            jobs.push(fetchJioSaavnTracks(term, 'For You', 1, 16).then(r => r.tracks));
+          }
+        }
+      } else {
+        const picked = pickRandomMixLanguages(3);
+        leadQuery = picked[0] ? picked[0].query : 'hindi';
+        for (const lang of picked) {
+          const seed = pickFreshLanguageSeed(lang);
+          if (state.catalogMode === 'all' || state.catalogMode === 'jiosaavn') {
+            jobs.push(fetchJioSaavnTracks(seed.query, lang.label, seed.page, 24).then(r => filterTracksByLanguage(r.tracks, lang.id)));
+          } else if (state.catalogMode === 'radio') {
+            jobs.push(fetchRadioStations(seed.query, lang.label));
+          } else if (state.catalogMode === 'youtube') {
+            jobs.push(fetchTracksFromYouTube(seed.query, lang.label));
+          } else {
+            jobs.push(queryAudiusSingle(seed.query, lang.label).then(list => filterTracksByLanguage(list, lang.id)));
+          }
+        }
       }
       const settled = await Promise.allSettled(jobs);
       const allTracks = settled.flatMap(r => r.status === 'fulfilled' && Array.isArray(r.value) ? r.value : []);
       const jumbled = shuffleFreshTracks(allTracks, 'all');
-      const leadLang = picked[0];
       return {
         tracks: jumbled,
         hasMore: state.catalogMode === 'all' || state.catalogMode === 'jiosaavn',
-        page: 1 + Math.floor(Math.random() * 4),
-        total: jumbled.length + 100,
-        query: leadLang ? leadLang.query : 'hindi'
+        page: 1,
+        total: jumbled.length + 80,
+        query: leadQuery
       };
     }
 
@@ -3370,8 +3411,8 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
         const mapList = (arr) => dedupeTracks((Array.isArray(arr) ? arr : []).map(t => mapSaavnTrack(t, key === 'all' ? 'Global' : key)).filter(t => t && t.previewUrl));
-        const newList = mapList(json.newSongs).slice(0, 14);
-        const popList = mapList(json.popularSongs).slice(0, 14);
+        const newList = shuffleArray(mapList(json.newSongs)).slice(0, 14);
+        const popList = shuffleArray(mapList(json.popularSongs)).slice(0, 14);
         if (newList.length) state.homeNewSongs[key] = newList;
         if (popList.length) state.homePopularSongs[key] = popList;
         state.homeDiscoveryMeta[key] = { loading: false, at: Date.now() };
