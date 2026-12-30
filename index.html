@@ -5512,23 +5512,6 @@
               </div>
             </div>
 
-            <div class="surface border border-soft rounded-2xl p-3.5 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm" style="background:${(APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0]).bg}; border:1px solid rgba(128,128,128,0.18);">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="${(APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0]).fg}" stroke-width="2.1" stroke-linecap="round"/>
-                    <path d="M7.5 15.5C7.5 12.46 9.51 10 12 10C14.49 10 16.5 12.46 16.5 15.5" stroke="${(APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0]).fg}" stroke-width="2" stroke-linecap="round"/>
-                    <circle cx="12" cy="17" r="2" fill="${(APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0]).fg}"/>
-                  </svg>
-                </div>
-                <div class="min-w-0">
-                  <div class="text-sm font-semibold truncate">App Icon &amp; Settings</div>
-                  <div class="text-xs text-sec truncate">Icon: ${(APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0]).label} • YouTube PiP: ${state.ytPipEnabled ? 'ON' : 'OFF'}</div>
-                </div>
-              </div>
-              <button type="button" onclick="openSettingsModal()" class="px-3.5 py-2 rounded-full accent-soft-bg text-xs font-semibold shrink-0">Customize</button>
-            </div>
-
             <div class="space-y-3">
               <div class="flex items-center justify-between">
                 <h2 class="text-base font-semibold">Your Playlists</h2>
