@@ -1,7 +1,9 @@
-const SVARA_SW_CACHE = 'svara-shell-v20261229b';
+const SVARA_SW_CACHE = 'svara-shell-v20261230a';
 const SHELL_ASSETS = [
   './',
   './styles.css',
+  './motion.css',
+  './motion.js',
   './ferrofluid.css',
   './ferrofluid.js',
   './pro-features.css',

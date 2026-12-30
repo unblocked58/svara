@@ -62,6 +62,7 @@
     })();
   </script>
   <link rel="stylesheet" href="./styles.css?v=20261228b" />
+  <link rel="stylesheet" href="./motion.css?v=20261230a" />
   <link rel="stylesheet" href="./customize.css?v=20261225f" />
   <link rel="stylesheet" href="./pro-features.css?v=20261229a" />
   <link rel="stylesheet" href="./party-mode.css?v=20261228d" />
@@ -74,6 +75,7 @@
   <script src="./ferrofluid.js?v=20261229a"></script>
   <script src="./beta-ai.js?v=20261225f"></script>
   <script src="./pro-features.js?v=20261229a"></script>
+  <script src="./motion.js?v=20261230a" defer></script>
   <script>window.SVARA_PARTY_URL = 'https://svara-party-worker.grandhi-12103606.workers.dev';</script>
   <script defer src="./party-mode.js?v=20261228o"></script>
 </head>
@@ -681,7 +683,7 @@
       <div class="w-full grid grid-cols-1 lg:grid-cols-2 gap-8 xl:gap-16 items-center">
         <!-- Left: Art + Visualizer + Controls -->
         <div class="flex flex-col items-center space-y-5">
-          <div class="w-60 h-60 sm:w-72 sm:h-72 rounded-3xl overflow-hidden shadow-2xl border border-soft bg-[var(--bg-subtle)]">
+          <div id="np-art-frame" class="w-60 h-60 sm:w-72 sm:h-72 rounded-3xl overflow-hidden shadow-2xl border border-soft bg-[var(--bg-subtle)]">
             <img id="np-art" src="" alt="" class="w-full h-full object-cover" />
           </div>
           <canvas id="np-visualizer" width="320" height="56" class="w-full max-w-xs h-14 rounded-xl"></canvas>
@@ -4221,10 +4223,23 @@
     // =========================================================================
     function showToast(msg) {
       const el = document.getElementById('toast');
+      if (!el) return;
       document.getElementById('toast-msg').textContent = msg;
-      el.classList.remove('hidden');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+      clearTimeout(window._toastHideTimer);
+      el.classList.remove('is-hiding');
+      if (!el.classList.contains('hidden')) {
+        el.classList.add('hidden');
+        void el.offsetWidth;
+      }
+      el.classList.remove('hidden');
+      window._toastTimer = setTimeout(() => {
+        el.classList.add('is-hiding');
+        window._toastHideTimer = setTimeout(() => {
+          el.classList.add('hidden');
+          el.classList.remove('is-hiding');
+        }, 230);
+      }, 2400);
     }
 
     function updateNavActive() {
@@ -4349,6 +4364,7 @@
 
       if (typeof syncWidgetNow === 'function') syncWidgetNow(false);
       if (typeof syncYouTubePip === 'function') syncYouTubePip();
+      if (typeof window.svaraSyncPlayerMotion === 'function') window.svaraSyncPlayerMotion(track, state.isPlaying);
 
       lucide.createIcons();
     }
@@ -4634,7 +4650,7 @@
             const active = current && current.id === t.id;
             const liked = isLiked(t.id);
             return `
-              <div class="group flex items-center gap-3 px-3.5 py-2.5 hover:bg-[var(--bg-hover)] transition-colors">
+              <div class="svara-track-row group flex items-center gap-3 px-3.5 py-2.5 hover:bg-[var(--bg-hover)] transition-colors">
                 <button onclick="playFromRendered('${listName}', ${idx})" class="w-7 text-center text-xs text-mut shrink-0 flex items-center justify-center">
                   ${active && state.isPlaying
                     ? `<div class="flex items-end gap-0.5 h-3.5"><span class="w-0.5 bg-[var(--accent)] rounded-full eq-bar-1"></span><span class="w-0.5 bg-[var(--accent)] rounded-full eq-bar-2"></span><span class="w-0.5 bg-[var(--accent)] rounded-full eq-bar-3"></span></div>`
@@ -4872,7 +4888,7 @@
 
         container.innerHTML = `
           <!-- Clean Compact Hero Banner -->
-          <section class="relative rounded-3xl overflow-hidden border border-soft shadow-sm">
+          <section class="svara-hero-banner relative rounded-3xl overflow-hidden border border-soft shadow-sm">
             <img src="${HERO_BANNER_IMG}" alt="Serene hills" class="w-full h-44 md:h-52 object-cover" />
             <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/10 flex flex-col justify-end p-5 md:p-7 text-white">
               <span class="text-[11px] uppercase tracking-widest opacity-85 mb-1">${greeting} • Svara</span>
@@ -5456,6 +5472,10 @@
       }
 
       lucide.createIcons();
+      if (typeof window.svaraAnimateViewEnter === 'function') {
+        const viewSig = `${state.view}:${state.selectedLanguage}:${state.searchQuery}:${state.activePlaylistId}:${state.isLoading ? 'L' : 'R'}`;
+        window.svaraAnimateViewEnter(container, viewSig);
+      }
     }
 
     window.playPlaylist = function(plId) {
@@ -5630,10 +5650,21 @@
       lucide.createIcons();
     }
 
-    document.getElementById('btn-theme-toggle').addEventListener('click', () => {
-      state.theme = state.theme === 'dark' ? 'light' : 'dark';
-      saveStorage('svara_theme', state.theme);
-      applyTheme();
+    window.svaraToggleTheme = function(sourceEl, ev) {
+      const commit = () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveStorage('svara_theme', state.theme);
+        applyTheme();
+      };
+      if (typeof window.svaraRunThemeTransition === 'function') {
+        window.svaraRunThemeTransition(commit, sourceEl, ev);
+      } else {
+        commit();
+      }
+    };
+
+    document.getElementById('btn-theme-toggle').addEventListener('click', (e) => {
+      window.svaraToggleTheme(e.currentTarget, e);
     });
 
     document.querySelectorAll('.nav-btn, .nav-btn-mobile').forEach(btn => {
@@ -6450,6 +6481,8 @@
 
     function openNowPlaying() {
       const modal = document.getElementById('now-playing-modal');
+      if (!modal) return;
+      clearTimeout(window._npHideTimer);
       modal.classList.remove('hidden');
       modal.scrollTop = 0;
       const curr = getCurrentTrack();
@@ -6461,10 +6494,17 @@
       fetchLyricsForTrack(curr);
       startVisualizer();
       lucide.createIcons({ root: modal });
+      requestAnimationFrame(() => modal.classList.add('is-open'));
     }
 
     function closeNowPlaying() {
-      document.getElementById('now-playing-modal')?.classList.add('hidden');
+      const modal = document.getElementById('now-playing-modal');
+      if (!modal) return;
+      modal.classList.remove('is-open');
+      clearTimeout(window._npHideTimer);
+      window._npHideTimer = setTimeout(() => {
+        if (!modal.classList.contains('is-open')) modal.classList.add('hidden');
+      }, 440);
       stopVisualizer();
     }
 
@@ -7464,7 +7504,7 @@
       if (state.queueOpen) { toggleQueueDrawer(false); return true; }
       if (state.aiOpen) { toggleAiDrawer(false, { skipBtnAnim: true }); return true; }
       const npEl = document.getElementById('now-playing-modal');
-      if (npEl && !npEl.classList.contains('hidden')) { closeNowPlaying(); return true; }
+      if (npEl && (!npEl.classList.contains('hidden') || npEl.classList.contains('is-open'))) { closeNowPlaying(); return true; }
       return false;
     }
 
@@ -7572,7 +7612,7 @@
             <span>App Icon &amp; Settings</span>
             <span class="ml-auto text-[10px] text-mut">${escapeHtml(activeTheme.label)}</span>
           </button>
-          <button type="button" onclick="document.getElementById('btn-theme-toggle')?.click(); renderLeftSidebar();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
+          <button type="button" onclick="window.svaraToggleTheme(this, event); renderLeftSidebar();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sec hover:bg-[var(--bg-hover)] text-left">
             <i data-lucide="${state.theme === 'dark' ? 'sun' : 'moon'}" class="w-4 h-4 shrink-0"></i>
             <span>Appearance</span>
             <span class="ml-auto text-[10px] text-mut">${state.theme === 'dark' ? 'Dark' : 'Light'}</span>
