@@ -1,4 +1,4 @@
-const SVARA_SW_CACHE = 'svara-shell-v20261230c';
+const SVARA_SW_CACHE = 'svara-shell-v20261230d';
 const SHELL_ASSETS = [
   './',
   './styles.css',

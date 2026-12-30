@@ -338,21 +338,22 @@
   const prevTabRects = new Map();
   window.svaraTrackActiveFlip = function (groupKey, activeEl) {
     if (!activeEl || prefersReducedMotion()) return;
+    if (activeEl.matches && activeEl.matches('.bnav-btn, .nav-btn, .nav-btn-mobile')) return;
+    if (typeof activeEl.getAnimations === 'function') {
+      activeEl.getAnimations().forEach(a => { try { a.cancel(); } catch (_) {} });
+    }
     const nextRect = activeEl.getBoundingClientRect();
     if (!nextRect.width) return;
     const prev = prevTabRects.get(groupKey);
     prevTabRects.set(groupKey, nextRect);
     if (!prev || prev === nextRect) return;
-    const dx = prev.left - nextRect.left;
-    const dy = prev.top - nextRect.top;
-    if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
     runWaapi(
       activeEl,
       [
-        { transform: `translate3d(${dx * 0.28}px, ${dy * 0.28}px, 0) scale(0.95)` },
-        { transform: 'translate3d(0, 0, 0) scale(1)' }
+        { opacity: 0.72, transform: 'scale(0.97)' },
+        { opacity: 1, transform: 'scale(1)' }
       ],
-      { duration: 280, easing: SPRING_EASE }
+      { duration: 220, easing: SPRING_EASE }
     );
   };
 

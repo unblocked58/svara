@@ -75,7 +75,7 @@
   <script src="./ferrofluid.js?v=20261230c"></script>
   <script src="./beta-ai.js?v=20261225f"></script>
   <script src="./pro-features.js?v=20261230c"></script>
-  <script src="./motion.js?v=20261230c" defer></script>
+  <script src="./motion.js?v=20261230d" defer></script>
   <script>window.SVARA_PARTY_URL = 'https://svara-party-worker.grandhi-12103606.workers.dev';</script>
   <script defer src="./party-mode.js?v=20261228o"></script>
 </head>
@@ -4356,17 +4356,12 @@
     }
 
     function updateNavActive() {
-      let activeDesk = null;
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const active = btn.dataset.nav === state.view;
         btn.classList.toggle('accent-soft-bg', active);
         btn.classList.toggle('text-sec', !active);
         btn.classList.toggle('hover:bg-[var(--bg-hover)]', !active);
-        if (active) activeDesk = btn;
       });
-      if (activeDesk && typeof window.svaraTrackActiveFlip === 'function') {
-        window.svaraTrackActiveFlip('nav-desk', activeDesk);
-      }
       document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
         const active = btn.dataset.nav === state.view;
         btn.classList.toggle('accent-soft-bg', active);
