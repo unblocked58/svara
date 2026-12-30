@@ -206,9 +206,13 @@
     if (!mini || !full || !mini.src) return;
     const srcEl = opening ? mini : full;
     const dstEl = opening ? full : mini;
+    const modal = document.getElementById('now-playing-modal');
     const sRect = srcEl.getBoundingClientRect();
     const dRect = dstEl.getBoundingClientRect();
     if (!sRect.width || !sRect.height || !dRect.width || !dRect.height) return;
+
+    const modalOffsetY = (opening && modal) ? Math.max(0, modal.getBoundingClientRect().top) : 0;
+    const finalDstTop = dRect.top - modalOffsetY;
 
     const ghost = document.createElement('img');
     ghost.src = full.src || mini.src;
@@ -222,7 +226,7 @@
     document.body.appendChild(ghost);
 
     const dx = (dRect.left + dRect.width / 2) - (sRect.left + sRect.width / 2);
-    const dy = (dRect.top + dRect.height / 2) - (sRect.top + sRect.height / 2);
+    const dy = (finalDstTop + dRect.height / 2) - (sRect.top + sRect.height / 2);
     const sx = dRect.width / sRect.width;
     const sy = dRect.height / sRect.height;
 

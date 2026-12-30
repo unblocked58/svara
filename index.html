@@ -62,20 +62,20 @@
     })();
   </script>
   <link rel="stylesheet" href="./styles.css?v=20261228b" />
-  <link rel="stylesheet" href="./motion.css?v=20261230b" />
+  <link rel="stylesheet" href="./motion.css?v=20261230c" />
   <link rel="stylesheet" href="./customize.css?v=20261225f" />
   <link rel="stylesheet" href="./pro-features.css?v=20261229a" />
   <link rel="stylesheet" href="./party-mode.css?v=20261228d" />
-  <link rel="stylesheet" href="./ferrofluid.css?v=20261230b" />
+  <link rel="stylesheet" href="./ferrofluid.css?v=20261230c" />
   <script src="./elastic-search.js?v=20261228a"></script>
   <script src="./smart-search.js?v=20261228b"></script>
-  <script src="./community-albums.js?v=20261230b"></script>
-  <script src="./albums.js?v=20261230b"></script>
+  <script src="./community-albums.js?v=20261230c"></script>
+  <script src="./albums.js?v=20261230c"></script>
   <script src="./customize.js?v=20261226i"></script>
-  <script src="./ferrofluid.js?v=20261230b"></script>
+  <script src="./ferrofluid.js?v=20261230c"></script>
   <script src="./beta-ai.js?v=20261225f"></script>
-  <script src="./pro-features.js?v=20261230b"></script>
-  <script src="./motion.js?v=20261230b" defer></script>
+  <script src="./pro-features.js?v=20261230c"></script>
+  <script src="./motion.js?v=20261230c" defer></script>
   <script>window.SVARA_PARTY_URL = 'https://svara-party-worker.grandhi-12103606.workers.dev';</script>
   <script defer src="./party-mode.js?v=20261228o"></script>
 </head>
@@ -478,8 +478,8 @@
   </div>
 
   <!-- Create / Add to Playlist Modal -->
-  <div id="playlist-modal" class="hidden svara-modal-overlay fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="surface border border-soft rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+  <div id="playlist-modal" class="hidden svara-modal-overlay fixed inset-0 z-[70] bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="surface border border-soft rounded-2xl max-w-sm sm:max-w-md w-full p-5 shadow-xl space-y-4 max-h-[90dvh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h2 id="pl-modal-title" class="font-semibold text-base">Create Playlist</h2>
         <button id="btn-close-pl-modal" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec">
@@ -537,7 +537,7 @@
 </div>
   
   <!-- Ambient Sound Mixer & Equalizer Modal -->
-  <div id="mixer-modal" class="hidden svara-modal-overlay fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="mixer-modal" class="hidden svara-modal-overlay fixed inset-0 z-[70] bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="surface border border-soft rounded-3xl max-w-md w-full p-5 shadow-xl space-y-5">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -625,7 +625,7 @@
   </aside>
 
   <!-- App Icon & Android Settings Modal -->
-  <div id="settings-modal" class="hidden svara-modal-overlay fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4" onclick="if (event.target.id === 'settings-modal') closeSettingsModal()">
+  <div id="settings-modal" class="hidden svara-modal-overlay fixed inset-0 z-[70] bg-black/45 backdrop-blur-xs flex items-center justify-center p-4" onclick="if (event.target.id === 'settings-modal') closeSettingsModal()">
     <div class="surface border border-soft rounded-3xl max-w-md w-full p-5 shadow-xl space-y-4 max-h-[85dvh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -641,7 +641,7 @@
   </div>
 
   <!-- Focus / Sleep Timer Modal -->
-  <div id="timer-modal" class="hidden svara-modal-overlay fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="timer-modal" class="hidden svara-modal-overlay fixed inset-0 z-[70] bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="surface border border-soft rounded-3xl max-w-sm w-full p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -8222,6 +8222,9 @@
 
     window.openSmartAlbum = function(key) {
       if (!key) return;
+      if (!window._smartAlbumsMap || !window._smartAlbumsMap.has(key)) {
+        buildSmartAlbums(state.albumsScope || 'all');
+      }
       state.activeAlbumKey = key;
       state.view = 'albums';
       updateNavActive();
