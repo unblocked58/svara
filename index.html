@@ -389,8 +389,11 @@
           <button id="btn-prev" title="Previous (J)" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec transition-colors">
             <i data-lucide="skip-back" class="w-4 h-4"></i>
           </button>
-          <button id="btn-play-pause" title="Play / Pause (Space)" class="w-10 h-10 rounded-full accent-bg flex items-center justify-center shadow-sm transition-transform active:scale-95">
-            <i id="play-pause-icon" data-lucide="play" class="w-4 h-4 ml-0.5"></i>
+          <button id="btn-play-pause" title="Play / Pause (Space)" aria-label="Play" data-playing="false" class="pm-btn w-10 h-10 rounded-full accent-bg flex items-center justify-center shadow-sm">
+            <span class="pm-icon-wrap" aria-hidden="true">
+              <svg class="pm-glyph pm-play w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <svg class="pm-glyph pm-pause w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            </span>
           </button>
           <button id="btn-next" title="Next (K)" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec transition-colors">
             <i data-lucide="skip-forward" class="w-4 h-4"></i>
@@ -705,8 +708,11 @@
             <button onclick="playPrev()" class="p-2.5 rounded-full subtle-bg hover:bg-[var(--bg-hover)] text-sec">
               <i data-lucide="skip-back" class="w-5 h-5"></i>
             </button>
-            <button onclick="togglePlayPause()" id="btn-np-play-pause" class="w-14 h-14 rounded-full accent-bg flex items-center justify-center shadow-lg transition-transform active:scale-95">
-              <i data-lucide="play" class="w-6 h-6 ml-0.5"></i>
+            <button onclick="togglePlayPause()" id="btn-np-play-pause" aria-label="Play" data-playing="false" class="pm-btn w-14 h-14 rounded-full accent-bg flex items-center justify-center shadow-lg">
+              <span class="pm-icon-wrap" aria-hidden="true">
+                <svg class="pm-glyph pm-play w-6 h-6 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <svg class="pm-glyph pm-pause w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+              </span>
             </button>
             <button onclick="playNext()" class="p-2.5 rounded-full subtle-bg hover:bg-[var(--bg-hover)] text-sec">
               <i data-lucide="skip-forward" class="w-5 h-5"></i>
@@ -1638,6 +1644,76 @@
       }
     });
 
+    function getTimeOfDayVibes(langLabel = '') {
+      const hr = new Date().getHours();
+      const langPrefix = langLabel && langLabel !== 'Global' && langLabel !== 'World Mix' ? `${langLabel.toLowerCase()} ` : '';
+      if (hr >= 5 && hr < 11) {
+        return {
+          windowName: 'Morning Calm',
+          seeds: [`${langPrefix}morning acoustic`, `${langPrefix}soft melody`, 'peaceful acoustic unplugged'],
+          pills: [
+            { label: 'Morning Acoustic', query: `${langPrefix}morning acoustic unplugged` },
+            { label: 'Chai & Rain Lofi', query: 'rainy lofi chill' },
+            { label: 'Instrumental Piano', query: 'peaceful piano instrumental' }
+          ]
+        };
+      }
+      if (hr >= 11 && hr < 17) {
+        return {
+          windowName: 'Afternoon Flow',
+          seeds: [`${langPrefix}indie acoustic`, `${langPrefix}feel good melody`, 'trending melodic hits'],
+          pills: [
+            { label: 'Focus & Study Lofi', query: 'study lofi beats' },
+            { label: 'Feel-Good Indie', query: `${langPrefix}indie acoustic` },
+            { label: 'Studio Ghibli OST', query: 'joe hisaishi ghibli' }
+          ]
+        };
+      }
+      if (hr >= 17 && hr < 21) {
+        return {
+          windowName: 'Evening Drive',
+          seeds: [`${langPrefix}romantic melody`, `${langPrefix}90s classics`, 'evening drive chill'],
+          pills: [
+            { label: 'Evening Drive', query: `${langPrefix}roadtrip drive songs` },
+            { label: '90s Classics', query: `${langPrefix}90s evergreen hits` },
+            { label: 'Sufi & Ghazals', query: 'coke studio sufi' }
+          ]
+        };
+      }
+      return {
+        windowName: 'Late Night',
+        seeds: [`${langPrefix}late night lofi`, `${langPrefix}slowed reverb`, 'midnight acoustic calm'],
+        pills: [
+          { label: 'Midnight Lo-Fi', query: `${langPrefix}late night lofi` },
+          { label: 'Slowed & Reverb', query: `${langPrefix}slowed reverb` },
+          { label: 'Acoustic Sleep', query: 'midnight acoustic sleep' }
+        ]
+      };
+    }
+
+    function interleaveByArtist(tracks, maxPerArtist = 3) {
+      const counts = new Map();
+      const filtered = [];
+      for (const t of (Array.isArray(tracks) ? tracks : [])) {
+        if (!t || !t.id) continue;
+        const ak = String(getPrimaryArtist(t) || t.artist || '').toLowerCase().trim() || t.id;
+        const c = counts.get(ak) || 0;
+        if (c < maxPerArtist) {
+          counts.set(ak, c + 1);
+          filtered.push(t);
+        }
+      }
+      const out = [];
+      const pool = filtered.slice();
+      while (pool.length) {
+        const prevAk = out.length ? String(getPrimaryArtist(out[out.length - 1]) || '').toLowerCase().trim() : '';
+        let pickIdx = pool.findIndex(t => String(getPrimaryArtist(t) || '').toLowerCase().trim() !== prevAk);
+        if (pickIdx < 0) pickIdx = 0;
+        out.push(pool.splice(pickIdx, 1)[0]);
+      }
+      return out;
+    }
+
     let autoQueueLoading = false;
     async function tryAutoQueueMore() {
       if (!state.autoQueue || autoQueueLoading) return false;
@@ -1648,19 +1724,28 @@
         const artistFirst = String(curr.artist || '').split(/,|&/)[0].trim();
         const langObj = LANGUAGES.find(l => l.id === state.selectedLanguage) || LANGUAGES[1] || LANGUAGES[0];
         const topTasteArtist = getTopSessionTasteArtist();
-        const query = (curr.source !== 'Radio' && artistFirst && artistFirst !== 'Unknown Artist')
+        const vibeCtx = getTimeOfDayVibes(curr.language || langObj.label);
+        const primarySeed = (curr.source !== 'Radio' && artistFirst && artistFirst !== 'Unknown Artist')
           ? artistFirst
           : (topTasteArtist || langObj.query);
-        const saavnRes = await fetchJioSaavnTracks(query, curr.language || langObj.label, 1 + Math.floor(Math.random() * 2), 20);
+        const secondarySeed = vibeCtx.seeds[Math.floor(Math.random() * vibeCtx.seeds.length)] || langObj.query;
+
+        const [res1, res2] = await Promise.all([
+          fetchJioSaavnTracks(primarySeed, curr.language || langObj.label, 1 + Math.floor(Math.random() * 2), 18).catch(() => ({ tracks: [] })),
+          secondarySeed !== primarySeed
+            ? fetchJioSaavnTracks(secondarySeed, curr.language || langObj.label, 1 + Math.floor(Math.random() * 2), 18).catch(() => ({ tracks: [] }))
+            : Promise.resolve({ tracks: [] })
+        ]);
         const existingIds = new Set(state.queue.map(t => t.id));
-        const rawAdditions = Array.isArray(saavnRes && saavnRes.tracks) ? saavnRes.tracks : [];
+        const recentSkipIds = new Set((state.recentTracks || []).slice(0, 8).map(t => t && t.id).filter(Boolean));
+        const rawAdditions = [...(res1 && res1.tracks ? res1.tracks : []), ...(res2 && res2.tracks ? res2.tracks : [])];
         const latestMode = state.catalogMode === 'radio' ? 'all' : state.catalogMode;
         const cachedLang = (state.languageTracks && (state.languageTracks[`${state.catalogMode}:${state.selectedLanguage}`] || state.languageTracks[state.selectedLanguage])) || [];
         const cachedLatest = (state.latestTracks && (state.latestTracks[`${latestMode}:${state.selectedLanguage}`] || state.latestTracks[state.selectedLanguage])) || [];
         const cachedPopular = (state.homePopularSongs && state.homePopularSongs[state.selectedLanguage]) || [];
         const cachedNew = (state.homeNewSongs && state.homeNewSongs[state.selectedLanguage]) || [];
         const candidatePool = dedupeTracks([...rawAdditions, ...cachedLang, ...cachedLatest, ...cachedPopular, ...cachedNew]);
-        const additions = candidatePool.filter(t => t.id && !existingIds.has(t.id) && !isLiveRadioTrack(t));
+        const additions = candidatePool.filter(t => t.id && !existingIds.has(t.id) && !recentSkipIds.has(t.id) && !isLiveRadioTrack(t));
         if (additions.length === 0) return false;
 
         let nextBatch = [];
@@ -1676,7 +1761,7 @@
             coPlayStore,
             excludeIds,
             recentArtists,
-            maxConsecutiveArtist: 2,
+            maxConsecutiveArtist: 1,
             preferredSources: ['jiosaavn', 'audius', 'radio', 'youtube'],
             limit: 12
           });
@@ -1684,11 +1769,13 @@
         if (!Array.isArray(nextBatch) || nextBatch.length === 0) {
           const boosted = shuffleArray(additions)
             .sort((a, b) => getTasteBoost(b) - getTasteBoost(a));
-          nextBatch = shuffleArray(boosted.slice(0, 14)).slice(0, 12);
+          nextBatch = interleaveByArtist(boosted, 2).slice(0, 12);
+        } else {
+          nextBatch = interleaveByArtist(nextBatch, 2).slice(0, 12);
         }
         state.queue = [...state.queue, ...nextBatch];
         renderQueue();
-        showToast(`Auto-Queue added ${nextBatch.length} similar songs`);
+        showToast(`Auto-Queue added ${nextBatch.length} fresh tracks`);
         return true;
       } catch (e) {
         return false;
@@ -1923,6 +2010,7 @@
 
     function playNext(opts = {}) {
       if (state.queue.length === 0) return;
+      if (typeof window.svaraSetSkipDirection === 'function') window.svaraSetSkipDirection(1);
       if (state.isShuffle && state.queue.length > 1) {
         let nextIdx = Math.floor(Math.random() * state.queue.length);
         if (nextIdx === state.currentIndex) nextIdx = (nextIdx + 1) % state.queue.length;
@@ -1941,6 +2029,7 @@
         audioEl.currentTime = 0;
         return;
       }
+      if (typeof window.svaraSetSkipDirection === 'function') window.svaraSetSkipDirection(-1);
       const prevIdx = (state.currentIndex - 1 + state.queue.length) % state.queue.length;
       playTrackAt(prevIdx);
     }
@@ -3335,11 +3424,16 @@
         }
         return;
       }
+      const AI = window.SvaraBetaAI;
+      const seeds = (AI && typeof AI.getPersonalSeeds === 'function') ? AI.getPersonalSeeds() : null;
+      const prefLang = (seeds && seeds.topLangs && seeds.topLangs[0]) ? seeds.topLangs[0].id : '';
       const langId = (state.selectedLanguage === 'all' || state.selectedLanguage === 'mymix')
-        ? LANGUAGES[1 + Math.floor(Math.random() * 6)].id
+        ? (prefLang && LANGUAGES.some(l => l.id === prefLang) ? prefLang : LANGUAGES[1 + Math.floor(Math.random() * 6)].id)
         : state.selectedLanguage;
       const langObj = LANGUAGES.find(l => l.id === langId) || LANGUAGES[0];
       const seed = pickFreshLanguageSeed(langObj);
+      const vibeCtx = getTimeOfDayVibes(langObj.label);
+      const tasteSeed = (seeds && seeds.topArtists && seeds.topArtists[0]) ? `${seeds.topArtists[0].label} ${langObj.label}` : '';
       const cacheKey = `${state.catalogMode}:${langId}`;
       state.selectedLanguage = langId;
       state.activeQuickPick = null;
@@ -3351,23 +3445,34 @@
       }
       renderCurrentView();
       try {
-        const result = await fetchTracksFromAPI(seed.query, langObj.label, {
-          page: seed.page,
-          shuffle: true,
-          langId
+        const vibeSeed = vibeCtx.seeds[Math.floor(Math.random() * vibeCtx.seeds.length)];
+        const queries = Array.from(new Set([seed.query, vibeSeed, tasteSeed].filter(Boolean))).slice(0, 3);
+        const batches = await Promise.allSettled(queries.map((q, qi) =>
+          fetchTracksFromAPI(q, langObj.label, {
+            page: qi === 0 ? seed.page : 1,
+            shuffle: true,
+            langId
+          })
+        ));
+        let pooled = [];
+        batches.forEach(b => {
+          if (b.status === 'fulfilled' && b.value && Array.isArray(b.value.tracks)) pooled.push(...b.value.tracks);
         });
-        const ordered = prioritizePlayableFirst(result.tracks);
+        const recentIds = new Set((state.recentTracks || []).slice(0, 10).map(t => t && t.id).filter(Boolean));
+        const freshOnly = dedupeTracks(pooled).filter(t => !recentIds.has(t.id));
+        const base = freshOnly.length >= 8 ? freshOnly : dedupeTracks(pooled);
+        const ordered = interleaveByArtist(prioritizePlayableFirst(shuffleArray(base)), 2);
         state.languageTracks[cacheKey] = ordered;
         state.languageMeta[cacheKey] = {
-          page: result.page || seed.page,
-          hasMore: !!result.hasMore,
-          total: result.total || ordered.length,
+          page: seed.page,
+          hasMore: true,
+          total: ordered.length,
           query: seed.query,
           loadingMore: false
         };
         if (ordered.length) {
           playTrackList(ordered, 0);
-          showToast(`Playing fresh ${langObj.label} mix`);
+          showToast(`${vibeCtx.windowName} • ${langObj.label} Discovery`);
         } else {
           showToast('No songs returned — try again or Live Radio');
         }
@@ -3840,11 +3945,19 @@
         });
       }
 
-      // 4. Known artists / Quick Picks (phonetic + typo-tolerant)
+      // 4. Known artists / Quick Picks + Rotating Vibe Discovery Prompts
       getAllKnownArtists()
         .filter(a => textMatchesQueryFuzzy(`${a.label} ${a.query}`, q))
-        .slice(0, qPhon ? 3 : 5)
+        .slice(0, qPhon ? 3 : 4)
         .forEach(a => pushQuery('artist', a.label, a.query, 'Quick search'));
+
+      if (!qPhon) {
+        const langObj = LANGUAGES.find(l => l.id === state.selectedLanguage);
+        const langTxt = (langObj && langObj.id !== 'all') ? langObj.label : '';
+        const vibes = getTimeOfDayVibes(langTxt);
+        (vibes.pills || []).forEach(v => pushQuery('artist', v.label, v.query, `${vibes.windowName} suggestion`));
+        pushQuery('artist', '90s Acoustic Classics', `${langTxt ? langTxt.toLowerCase() + ' ' : ''}90s unplugged melody`, 'Discover');
+      }
 
       // Keep up to 8 local items, then append up to 5 live JioSaavn autocomplete suggestions below
       const localItems = items.slice(0, 8);
@@ -4243,12 +4356,17 @@
     }
 
     function updateNavActive() {
+      let activeDesk = null;
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const active = btn.dataset.nav === state.view;
         btn.classList.toggle('accent-soft-bg', active);
         btn.classList.toggle('text-sec', !active);
         btn.classList.toggle('hover:bg-[var(--bg-hover)]', !active);
+        if (active) activeDesk = btn;
       });
+      if (activeDesk && typeof window.svaraTrackActiveFlip === 'function') {
+        window.svaraTrackActiveFlip('nav-desk', activeDesk);
+      }
       document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
         const active = btn.dataset.nav === state.view;
         btn.classList.toggle('accent-soft-bg', active);
@@ -4276,9 +4394,11 @@
         badgeEl.textContent = track.source === 'Radio' ? 'Live Radio' : (track.isYouTube ? 'YouTube' : (track.source === 'Audius' ? 'Audius Full' : 'Full Track'));
       }
 
-      const playBtn = document.getElementById('btn-play-pause');
-      if (playBtn) {
-        playBtn.innerHTML = `<i id="play-pause-icon" data-lucide="${state.isPlaying ? 'pause' : 'play'}" class="w-4 h-4 ${state.isPlaying ? '' : 'ml-0.5'}"></i>`;
+      if (typeof window.svaraSetPlayPauseMorph === 'function') {
+        window.svaraSetPlayPauseMorph(state.isPlaying);
+      } else {
+        const playBtn = document.getElementById('btn-play-pause');
+        if (playBtn) playBtn.setAttribute('data-playing', state.isPlaying ? 'true' : 'false');
       }
 
       const likeBtn = document.getElementById('btn-player-like');
@@ -4310,8 +4430,6 @@
         document.getElementById('np-title').textContent = track ? formatDisplayTitle(track.title) : 'Ready to play';
         document.getElementById('np-artist').textContent = track ? `${track.artist} • ${track.language || 'Music'}` : 'Pick a language or search a song';
         document.getElementById('np-source-label').textContent = badgeEl.textContent;
-        const npPlay = document.getElementById('btn-np-play-pause');
-        if (npPlay) npPlay.innerHTML = `<i data-lucide="${state.isPlaying ? 'pause' : 'play'}" class="w-6 h-6 ${state.isPlaying ? '' : 'ml-0.5'}"></i>`;
         const npLike = document.getElementById('btn-np-like');
         if (npLike) {
           npLike.classList.toggle('text-[var(--warm)]', liked);
@@ -4957,6 +5075,61 @@
           </section>
 
           ${(() => {
+            if (!window.SvaraAlbums || typeof window.SvaraAlbums.getHomeMoodAlbums !== 'function') return '';
+            const built = buildSmartAlbums('all');
+            const moodList = window.SvaraAlbums.getHomeMoodAlbums(built.albums).slice(0, 8);
+            if (!moodList.length) return '';
+            const hr = new Date().getHours();
+            const winLbl = hr < 11 ? 'Morning calm & soft starts' : (hr < 17 ? 'Afternoon focus & energy' : (hr < 21 ? 'Evening grooves & nostalgia' : 'Late night lo-fi & chill'));
+            return `
+              <section id="home-mood-albums-section" class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <h2 class="text-lg font-semibold flex items-center gap-2">
+                      <span>Mood Albums</span>
+                      <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold accent-soft-bg">CURATED</span>
+                    </h2>
+                    <p class="text-xs text-sec truncate">${winLbl} • Tap any mood for an instant mix</p>
+                  </div>
+                  <button type="button" onclick="state.view='albums';state.albumsTab='mood';state.activeAlbumKey=null;updateNavActive();renderCurrentView();" class="text-xs font-medium text-[var(--accent)] shrink-0">See all</button>
+                </div>
+                <div class="svara-carousel flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-3 sm:-mx-4 px-3 sm:px-4 scroll-px-3 sm:scroll-px-4">
+                  ${moodList.map(m => `<div class="shrink-0 w-40 sm:w-44">${window.SvaraAlbums.renderMoodAlbumCardHtml(m)}</div>`).join('')}
+                </div>
+              </section>
+            `;
+          })()}
+
+          ${(() => {
+            const langLbl = (activeLangObj && activeLangObj.id !== 'all' && activeLangObj.id !== 'mymix') ? activeLangObj.label : '';
+            const vibeCtx = getTimeOfDayVibes(langLbl);
+            const discoverCards = [
+              ...(vibeCtx.pills || []),
+              { label: '90s Bollywood', query: '90s bollywood hits' },
+              { label: '90s Telugu Classics', query: '90s telugu melody' },
+              { label: 'Indie Acoustic Gems', query: 'indian indie acoustic' }
+            ].slice(0, 6);
+            return `
+              <section class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 class="text-sm font-semibold">Discover Something Fresh • ${escapeHtml(vibeCtx.windowName)}</h2>
+                    <p class="text-[11px] text-sec">Handpicked starting points beyond your usual feed</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  ${discoverCards.map(d => `
+                    <button type="button" data-sug-query="${escapeHtml(d.query)}" onclick="applySearchSuggestion(this.dataset.sugQuery)" class="svara-chip-btn px-3.5 py-1.5 rounded-full surface border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec transition-colors flex items-center gap-1.5">
+                      <i data-lucide="sparkles" class="w-3 h-3 text-[var(--accent)]"></i>
+                      <span>${escapeHtml(d.label)}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </section>
+            `;
+          })()}
+
+          ${(() => {
             const discKey = String(state.selectedLanguage || 'all').toLowerCase();
             const newSongs = state.homeNewSongs[discKey] || state.homeNewSongs['all'] || [];
             const popSongs = state.homePopularSongs[discKey] || state.homePopularSongs['all'] || [];
@@ -5223,6 +5396,21 @@
                 </section>
                 ` : ''}
                 <section class="space-y-3">
+                  <h2 class="text-sm font-semibold text-sec">Suggested Vibes &amp; Moods</h2>
+                  <div class="flex flex-wrap gap-2">
+                    ${[
+                      ...(getTimeOfDayVibes(state.selectedLanguage !== 'all' ? state.selectedLanguage : '').pills || []),
+                      { label: 'Late Night Drive', query: 'late night drive songs' },
+                      { label: 'Indie Hidden Gems', query: 'indian indie folk acoustic' },
+                      { label: 'Sufi & Ghazals', query: 'coke studio sufi ghazal' },
+                      { label: 'High-Energy Workout', query: 'workout high energy anthem' },
+                      { label: 'Rainy Acoustic', query: 'rainy day acoustic' }
+                    ].slice(0, 8).map(p => {
+                      return `<button data-sug-query="${escapeHtml(p.query)}" onclick="applySearchSuggestion(this.dataset.sugQuery)" class="svara-chip-btn px-3.5 py-1.5 rounded-full accent-soft-bg border border-transparent text-xs font-medium hover:opacity-90 transition-opacity">${escapeHtml(p.label)}</button>`;
+                    }).join('')}
+                  </div>
+                </section>
+                <section class="space-y-3">
                   <h2 class="text-sm font-semibold text-sec">Popular artists & eras</h2>
                   <div class="flex flex-wrap gap-2">
                     ${[
@@ -5316,6 +5504,7 @@
                 <p class="text-sm text-sec">${state.likedTracks.length} liked songs • ${state.playlists.length} playlists • Stored locally (no cookies)</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
+                ${state.likedTracks.length ? `<button onclick="makePrivateAlbumFromLiked()" class="px-3.5 py-2 rounded-full surface border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec flex items-center gap-1.5"><i data-lucide="disc-3" class="w-3.5 h-3.5"></i> Make Private Album</button>` : ''}
                 <button onclick="exportAllPlaylists()" class="px-3.5 py-2 rounded-full surface border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec flex items-center gap-1.5">
                   <i data-lucide="download" class="w-3.5 h-3.5"></i> Export
                 </button>
@@ -5462,6 +5651,7 @@
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                ${pl.tracks.length ? `<button onclick="window.SvaraCommunity&&window.SvaraCommunity.createPrivateAlbumFromTracks('${escapeHtml(pl.name)}', state.playlists.find(p=>p.id==='${pl.id}')?.tracks || [])" class="px-3.5 py-2.5 rounded-full subtle-bg border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec flex items-center gap-1.5"><i data-lucide="disc-3" class="w-3.5 h-3.5"></i> Make Private Album</button>` : ''}
                 <button onclick="exportSinglePlaylist('${pl.id}')" class="px-3.5 py-2.5 rounded-full subtle-bg border border-soft hover:bg-[var(--bg-hover)] text-xs font-medium text-sec flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> Share JSON</button>
                 ${pl.tracks.length ? `<button onclick="playPlaylist('${pl.id}')" class="px-5 py-2.5 rounded-full accent-bg text-sm font-medium flex items-center gap-2"><i data-lucide="play" class="w-4 h-4"></i> Play Playlist</button>` : ''}
               </div>
@@ -5472,8 +5662,9 @@
       }
 
       lucide.createIcons();
+      if (typeof window.svaraSetTopLoading === 'function') window.svaraSetTopLoading(Boolean(state.isLoading));
       if (typeof window.svaraAnimateViewEnter === 'function') {
-        const viewSig = `${state.view}:${state.selectedLanguage}:${state.searchQuery}:${state.activePlaylistId}:${state.isLoading ? 'L' : 'R'}`;
+        const viewSig = `${state.view}:${state.selectedLanguage}:${state.searchQuery}:${state.activePlaylistId}:${state.albumsTab || ''}:${state.activeAlbumKey || ''}:${state.isLoading ? 'L' : 'R'}`;
         window.svaraAnimateViewEnter(container, viewSig);
       }
     }
@@ -5559,11 +5750,28 @@
       document.getElementById('pl-modal-title').textContent = `Add "${track.title}"`;
       window._pendingTrackForPl = track;
       const inQueue = state.queue.some(t => t.id === track.id);
+      const privAlbums = (window.SvaraCommunity && typeof window.SvaraCommunity.getMyPrivateAlbums === 'function')
+        ? window.SvaraCommunity.getMyPrivateAlbums()
+        : [];
       document.getElementById('pl-modal-body').innerHTML = `
         <button onclick="addPendingTrackToQueue()" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl accent-soft-bg hover:opacity-90 text-sm text-left transition-opacity">
           <span class="font-medium flex items-center gap-2"><i data-lucide="list-plus" class="w-4 h-4"></i>${inQueue ? 'Already in Queue' : 'Add to Queue'}</span>
           <span class="text-xs">${state.queue.length} song${state.queue.length === 1 ? '' : 's'}</span>
         </button>
+        <div class="flex items-center justify-between pt-1">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-mut">Private Albums</div>
+          <button type="button" onclick="createPrivateAlbumWithPendingTrack()" class="px-2.5 py-1 rounded-full accent-soft-bg hover:opacity-85 text-[11px] font-semibold transition-opacity">+ New Private Album</button>
+        </div>
+        ${privAlbums.length ? `
+          <div class="space-y-1.5 max-h-36 overflow-y-auto">
+            ${privAlbums.map(alb => `
+              <button onclick="addTrackToPrivateAlbum('${escapeHtml(alb.id)}')" class="w-full flex items-center justify-between px-3.5 py-2 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sm text-left transition-colors">
+                <span class="font-medium truncate">${escapeHtml(alb.name)}</span>
+                <span class="text-xs text-mut">${(alb.tracks || []).length} songs</span>
+              </button>
+            `).join('')}
+          </div>
+        ` : `<div class="text-[11px] text-mut px-1">Make a Private Album starting with this song.</div>`}
         <div class="flex items-center justify-between pt-1">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-mut">Playlists</div>
           <button type="button" onclick="toggleInlineNewPlaylist()" class="px-2.5 py-1 rounded-full accent-soft-bg hover:opacity-85 text-[11px] font-semibold transition-opacity">+ New</button>
@@ -5572,7 +5780,7 @@
           <input id="pl-inline-new-input" type="text" placeholder="New playlist name..." onkeydown="if(event.key==='Enter'){event.preventDefault();createInlinePlaylistAndAdd();}" class="flex-1 min-w-0 px-3 py-2 rounded-xl subtle-bg border border-soft text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
           <button type="button" onclick="createInlinePlaylistAndAdd()" class="px-3 py-2 rounded-xl accent-bg text-xs font-semibold shrink-0">Create</button>
         </div>
-        <div class="space-y-1.5 max-h-56 overflow-y-auto">
+        <div class="space-y-1.5 max-h-48 overflow-y-auto">
           ${state.playlists.map(pl => `
             <button onclick="addTrackToPlaylist('${pl.id}')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl subtle-bg hover:bg-[var(--bg-hover)] text-sm text-left transition-colors">
               <span class="font-medium truncate">${escapeHtml(pl.name)}</span>
@@ -5584,6 +5792,38 @@
       modal.classList.remove('hidden');
       lucide.createIcons({ root: modal });
     }
+
+    window.addTrackToPrivateAlbum = function(albumId) {
+      const track = window._pendingTrackForPl;
+      if (!track || !window.SvaraCommunity || typeof window.SvaraCommunity.addSingleTrackToAlbum !== 'function') return;
+      const res = window.SvaraCommunity.addSingleTrackToAlbum(albumId, track);
+      closePlaylistModal();
+      if (!res.ok) { showToast(res.error || 'Could not add song'); return; }
+      showToast(res.already ? `Already in "${res.album.name}"` : `Added to "${res.album.name}"`);
+      if (state.view === 'albums') renderCurrentView();
+    };
+
+    window.createPrivateAlbumWithPendingTrack = function() {
+      const track = window._pendingTrackForPl;
+      closePlaylistModal();
+      if (!window.SvaraCommunity || typeof window.SvaraCommunity.openCreateAlbumModal !== 'function') return;
+      window.SvaraCommunity.openCreateAlbumModal({
+        isPublic: false,
+        name: '',
+        tracks: track ? [track] : [],
+        trackIds: track ? [track.id] : []
+      });
+    };
+
+    window.makePrivateAlbumFromLiked = function() {
+      if (!window.SvaraCommunity || typeof window.SvaraCommunity.openCreateAlbumModal !== 'function') return;
+      window.SvaraCommunity.openCreateAlbumModal({
+        isPublic: false,
+        name: 'My Liked Collection',
+        tracks: (state.likedTracks || []).slice(0, 40),
+        trackIds: (state.likedTracks || []).slice(0, 40).map(t => t && t.id).filter(Boolean)
+      });
+    };
 
     window.toggleInlineNewPlaylist = function() {
       const wrap = document.getElementById('pl-inline-new-wrap');
@@ -6017,6 +6257,7 @@
           }
         }
       });
+      if (typeof window.svaraUpdateLyricFocus === 'function') window.svaraUpdateLyricFocus(idx);
     }
 
     async function fetchLyricsForTrack(track) {
@@ -6494,12 +6735,18 @@
       fetchLyricsForTrack(curr);
       startVisualizer();
       lucide.createIcons({ root: modal });
-      requestAnimationFrame(() => modal.classList.add('is-open'));
+      requestAnimationFrame(() => {
+        modal.classList.add('is-open');
+        if (typeof window.svaraMorphArtToNowPlaying === 'function') window.svaraMorphArtToNowPlaying(true);
+      });
     }
 
     function closeNowPlaying() {
       const modal = document.getElementById('now-playing-modal');
       if (!modal) return;
+      if (modal.classList.contains('is-open') && typeof window.svaraMorphArtToNowPlaying === 'function') {
+        window.svaraMorphArtToNowPlaying(false);
+      }
       modal.classList.remove('is-open');
       clearTimeout(window._npHideTimer);
       window._npHideTimer = setTimeout(() => {
@@ -7981,6 +8228,10 @@
       renderCurrentView();
       const scroller = document.getElementById('main-scroll');
       if (scroller) scroller.scrollTop = 0;
+      const alb = window._smartAlbumsMap && window._smartAlbumsMap.get(key);
+      if (key.startsWith('mood:') && (!alb || (alb.tracks || []).length < 12) && !state.albumFetchLoading) {
+        fetchMoreForSmartAlbum(key);
+      }
     };
 
     window.closeSmartAlbum = function() {
@@ -8024,11 +8275,25 @@
       renderCurrentView();
       try {
         const q = alb.searchQuery || alb.title;
-        const [saavnRes, ytTracks] = await Promise.all([
-          fetchJioSaavnTracks(q, alb.category === 'language' ? alb.title : 'Global', 1, 25).catch(() => ({ tracks: [] })),
-          fetchTracksFromYouTube(q, alb.category === 'language' ? alb.title : 'Global').catch(() => [])
-        ]);
-        const fresh = [...(saavnRes.tracks || []), ...(ytTracks || [])];
+        let fresh = [];
+        if (key.startsWith('mood:')) {
+          const langObj = LANGUAGES.find(l => l.id === state.selectedLanguage);
+          const langTag = (langObj && langObj.id !== 'all' && langObj.id !== 'mymix') ? langObj.label.split(' ')[0].toLowerCase() : '';
+          const queries = Array.from(new Set([
+            q,
+            langTag ? `${langTag} ${alb.title.toLowerCase()} songs` : `hindi ${alb.title.toLowerCase()} songs`,
+            `latest ${alb.title.toLowerCase()} hits`
+          ])).slice(0, 3);
+          const batches = await Promise.all(queries.map(sq => fetchJioSaavnTracks(sq, 'Global', 1, 20).catch(() => ({ tracks: [] }))));
+          batches.forEach(b => { if (b && Array.isArray(b.tracks)) fresh.push(...b.tracks); });
+        } else {
+          const [saavnRes, ytTracks] = await Promise.all([
+            fetchJioSaavnTracks(q, alb.category === 'language' ? alb.title : 'Global', 1, 25).catch(() => ({ tracks: [] })),
+            fetchTracksFromYouTube(q, alb.category === 'language' ? alb.title : 'Global').catch(() => [])
+          ]);
+          fresh = [...(saavnRes.tracks || []), ...(ytTracks || [])];
+        }
+        fresh = interleaveByArtist(dedupeTracks(fresh), 3);
         if (alb.isCommunity && alb.communityId && window.SvaraCommunity && typeof window.SvaraCommunity.appendTracksToAlbum === 'function') {
           const prevCount = alb.tracks.length;
           const updated = window.SvaraCommunity.appendTracksToAlbum(alb.communityId, fresh);
@@ -8169,7 +8434,19 @@
 
     async function checkPlatformStatus() {
       try {
-        const res = await fetch(`${WORKER_BASE}/status`, { cache: 'no-store', signal: AbortSignal.timeout(4500) });
+        const curr = typeof getCurrentTrack === 'function' ? getCurrentTrack() : null;
+        let stUrl = `${WORKER_BASE}/status`;
+        if (state && state.isPlaying && curr && curr.title) {
+          const sp = new URLSearchParams({
+            playing: '1',
+            title: String(curr.title || '').slice(0, 100),
+            artist: String(curr.artist || '').slice(0, 80),
+            src: String(curr.source || (curr.isYouTube ? 'YouTube' : 'JioSaavn')).slice(0, 24),
+            lang: String(curr.language || '').slice(0, 24)
+          });
+          stUrl += '?' + sp.toString();
+        }
+        const res = await fetch(stUrl, { cache: 'no-store', signal: AbortSignal.timeout(4500) });
         if (!res.ok) return;
         const j = await res.json();
         const isNative = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
@@ -8205,6 +8482,20 @@
     })();
     checkPlatformStatus();
     setInterval(checkPlatformStatus, 15000);
+    setInterval(() => {
+      try {
+        const curr = typeof getCurrentTrack === 'function' ? getCurrentTrack() : null;
+        if (state && state.isPlaying && curr && curr.title && typeof sendSvaraTelemetry === 'function') {
+          sendSvaraTelemetry({
+            type: 'heartbeat',
+            title: curr.title,
+            artist: curr.artist || '',
+            source: curr.source || (curr.isYouTube ? 'YouTube' : 'JioSaavn'),
+            language: curr.language || ''
+          });
+        }
+      } catch (_) {}
+    }, 25000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkPlatformStatus(); });
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol) && !(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform())) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});

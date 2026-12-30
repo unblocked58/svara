@@ -62,16 +62,16 @@
   ]);
 
   const ALBUM_MOOD_RULES = [
-    { id: 'romantic',     label: 'Romantic',   query: 'romantic love songs',         re: /\b(love|ishq|pyaar|pyar|mohabbat|dil|prem|prema|kadhal|kaadhal|priya|heart|romantic|valentine|tum|tere|tera|jaan|darling|crush|humsafar|sajna|saathiya)\b/i },
-    { id: 'chill',        label: 'Chill',      query: 'chill acoustic unplugged',    re: /\b(chill|acoustic|unplugged|calm|peace|breeze|soft|ambient|rain|coffee|chai|morning|evening|unwind|soothing|gentle|melody|melodies)\b/i },
-    { id: 'lofi',         label: 'Late Night', query: 'lofi late night chill',       re: /\b(lofi|lo-fi|reverb|slowed|night|midnight|sleep|dream|moon|chaand|chand|raat|insomnia|moonlight|stars)\b/i },
-    { id: 'sad',          label: 'Heartbreak', query: 'sad heartbreak songs',        re: /\b(sad|alone|broken|cry|tears|miss|bewafa|judai|yaad|tanhai|pain|hurt|goodbye|dard|alvida|breakup|lonely)\b/i },
-    { id: 'party',        label: 'Party',      query: 'party dance hits',            re: /\b(party|dance|club|dj|remix|beat|nach|bhangra|mass|groove|disco|bass|celebrate|banger|swag|dhamaka)\b/i },
-    { id: 'devotional',   label: 'Devotional', query: 'devotional bhajan spiritual', re: /\b(bhajan|aarti|chalisa|mantra|shiv|shiva|mahadev|krishna|ram|rama|hanuman|ganesh|devi|allah|jesus|gospel|sufi|qawwali|om|devotional|stotra|bhakti)\b/i },
-    { id: 'travel',       label: 'Roadtrip',   query: 'roadtrip travel songs',       re: /\b(safar|road|travel|drive|highway|journey|fly|sky|wander|mountain|ocean|ride|horizon|breeze|adventure)\b/i },
-    { id: 'energy',       label: 'Workout',    query: 'workout high energy anthem',  re: /\b(workout|gym|power|beast|fire|pump|run|energy|anthem|rise|rage|motivation|tiger|war|vikram|kgf|salaar|pushpa|roar)\b/i },
-    { id: 'instrumental', label: 'OST & BGM',  query: 'instrumental soundtrack ost', re: /\b(ost|bgm|score|soundtrack|instrumental|piano|flute|guitar|violin|ghibli|symphony|theme|orchestra|karaoke|lullaby)\b/i },
-    { id: 'retro',        label: 'Retro',      query: '90s evergreen retro hits',    re: /\b(retro|classic|old|golden|90s|80s|70s|evergreen|vintage|nostalgia)\b/i }
+    { id: 'chill',        label: 'Chill',      subtitle: 'Soft acoustics, calm melodies & easy flow',     accent: '#4A7C59', query: 'chill acoustic unplugged',    re: /\b(chill|acoustic|unplugged|calm|peace|breeze|soft|ambient|rain|coffee|chai|morning|evening|unwind|soothing|gentle|melody|melodies)\b/i },
+    { id: 'lofi',         label: 'Late Night', subtitle: 'Midnight lofi, soft reverb & dreamy vocals',   accent: '#5A6D8C', query: 'lofi late night chill',       re: /\b(lofi|lo-fi|reverb|slowed|night|midnight|sleep|dream|moon|chaand|chand|raat|insomnia|moonlight|stars)\b/i },
+    { id: 'romantic',     label: 'Romantic',   subtitle: 'Warm love duets, heartfelt strings & ballads', accent: '#C87A5B', query: 'romantic love songs',         re: /\b(love|ishq|pyaar|pyar|mohabbat|dil|prem|prema|kadhal|kaadhal|priya|heart|romantic|valentine|tum|tere|tera|jaan|darling|crush|humsafar|sajna|saathiya)\b/i },
+    { id: 'sad',          label: 'Heartbreak', subtitle: 'Soulful healing tracks & quiet emotion',       accent: '#6B7280', query: 'sad heartbreak songs',        re: /\b(sad|alone|broken|cry|tears|miss|bewafa|judai|yaad|tanhai|pain|hurt|goodbye|dard|alvida|breakup|lonely)\b/i },
+    { id: 'energy',       label: 'Workout',    subtitle: 'High-tempo anthems & bass-driven momentum',    accent: '#B45309', query: 'workout high energy anthem',  re: /\b(workout|gym|power|beast|fire|pump|run|energy|anthem|rise|rage|motivation|tiger|war|vikram|kgf|salaar|pushpa|roar)\b/i },
+    { id: 'party',        label: 'Party',      subtitle: 'Dancefloor bangers, club hooks & celebrations', accent: '#9D4EDD', query: 'party dance hits',            re: /\b(party|dance|club|dj|remix|beat|nach|bhangra|mass|groove|disco|bass|celebrate|banger|swag|dhamaka)\b/i },
+    { id: 'travel',       label: 'Roadtrip',   subtitle: 'Open-highway grooves & breezy singalongs',     accent: '#0F766E', query: 'roadtrip travel songs',       re: /\b(safar|road|travel|drive|highway|journey|fly|sky|wander|mountain|ocean|ride|horizon|breeze|adventure)\b/i },
+    { id: 'instrumental', label: 'OST & BGM',  subtitle: 'Focus scores, piano themes & instrumentals',   accent: '#4B6D88', query: 'instrumental soundtrack ost', re: /\b(ost|bgm|score|soundtrack|instrumental|piano|flute|guitar|violin|ghibli|symphony|theme|orchestra|karaoke|lullaby)\b/i },
+    { id: 'retro',        label: 'Retro',      subtitle: '90s evergreen classics & timeless nostalgia',  accent: '#8C6D53', query: '90s evergreen retro hits',    re: /\b(retro|classic|old|golden|90s|80s|70s|evergreen|vintage|nostalgia)\b/i },
+    { id: 'devotional',   label: 'Devotional', subtitle: 'Sacred chants, sufi soul & peaceful hymns',    accent: '#9A6B3B', query: 'devotional bhajan spiritual', re: /\b(bhajan|aarti|chalisa|mantra|shiv|shiva|mahadev|krishna|ram|rama|hanuman|ganesh|devi|allah|jesus|gospel|sufi|qawwali|om|devotional|stotra|bhakti)\b/i }
   ];
 
   const EDITION_SUFFIX_RE = /\s*[\(\[\-–—]\s*(?:original\s+motion\s+picture\s+soundtrack|motion\s+picture\s+soundtrack|soundtrack|ost|deluxe(?:\s+edition)?|expanded(?:\s+edition)?|special\s+edition|anniversary\s+edition|collector'?s?\s+edition|remastered(?:\s+\d{4})?|bonus\s+track\s+version|single|ep|lp|version\s+\d+|side\s+[ab])\s*[\)\]]?\s*$/gi;
@@ -1088,6 +1088,27 @@
       });
     });
 
+    // Pre-register curated Mood Album shells so Mood Albums always appear & populate cleanly
+    for (const rule of ALBUM_MOOD_RULES) {
+      const mKey = `mood:${rule.id}`;
+      if (!map.has(mKey)) {
+        map.set(mKey, {
+          key: mKey,
+          category: 'mood',
+          categoryLabel: 'Mood',
+          releaseType: 'MOOD MIX',
+          title: rule.label,
+          subtitle: rule.subtitle || '',
+          tagline: rule.subtitle || '',
+          accentColor: rule.accent || '#4A7C59',
+          searchQuery: rule.query,
+          isCuratedMood: true,
+          tracks: [],
+          trackIds: new Set()
+        });
+      }
+    }
+
     // Add complex 12-D DNA auto-clustered Smart Mix albums
     const autoClusters = buildAutoSmartClusters(sanitizedTracks, dnaMap, defaultArt);
     for (const sm of autoClusters) {
@@ -1165,12 +1186,11 @@
       return alb;
     }).filter(Boolean).filter(alb => {
       if (alb.hidden) return false;
-      if (alb.isCommunity || alb.isCustom || alb.category === 'saved') return true;
+      if (alb.isCommunity || alb.isCustom || alb.category === 'saved' || alb.category === 'mood') return alb.category === 'mood' ? showCats.moods !== false : true;
       if (alb.category === 'era' && alb.categoryLabel === 'Era Edition' && alb.count < 3) return false;
       if (alb.count < minSongs) return false;
       if (alb.category === 'singer' && showCats.singers === false) return false;
       if (alb.category === 'movie' && showCats.movies === false) return false;
-      if (alb.category === 'mood' && showCats.moods === false) return false;
       if (alb.category === 'era' && showCats.eras === false) return false;
       if (alb.category === 'language' && showCats.languages === false) return false;
       return alb.count > 0;
@@ -1285,17 +1305,56 @@
 
   function renderMoodTileHtml(album) {
     const safeKey = escapeHtmlSafe(album.key);
+    const countTxt = album.count > 0 ? `${album.count} song${album.count === 1 ? '' : 's'}` : 'Tap to load mix';
     return `
       <button type="button" data-album-key="${safeKey}" onclick="openSmartAlbum(this.dataset.albumKey)" class="calm-mood-tile svara-press flex items-center justify-between gap-2.5 text-left px-3.5 py-3 rounded-2xl min-w-0">
         <div class="min-w-0 flex-1">
           <div class="text-[13px] font-semibold truncate">${escapeHtmlSafe(album.title)}</div>
-          <div class="text-[11px] text-mut truncate mt-0.5">${album.count} song${album.count === 1 ? '' : 's'}</div>
+          <div class="text-[11px] text-mut truncate mt-0.5">${escapeHtmlSafe(countTxt)}</div>
         </div>
         <div class="w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-[var(--bg-subtle)]">
           ${renderImgTag(album, 'w-full h-full object-cover', false)}
         </div>
       </button>
     `;
+  }
+
+  function renderMoodAlbumCardHtml(album) {
+    const safeKey = escapeHtmlSafe(album.key);
+    const countTxt = album.count > 0 ? `${album.count} songs` : 'Curated Mood';
+    const tint = album.accentColor || '#4A7C59';
+    return `
+      <div class="album-card group surface border border-soft rounded-2xl p-2.5 flex flex-col gap-2 min-w-0">
+        <button type="button" data-album-key="${safeKey}" onclick="openSmartAlbum(this.dataset.albumKey)" class="svara-press w-full text-left space-y-2">
+          <div class="w-full aspect-square rounded-xl overflow-hidden bg-[var(--bg-subtle)] relative border border-soft" style="background:linear-gradient(135deg, ${tint}33, rgba(16,20,18,0.85));">
+            ${album.count >= 4 ? renderMosaicOrImgHtml(album, 'w-full h-full object-cover', false) : renderImgTag(album, 'w-full h-full object-cover', false)}
+            <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-full text-[9px] font-bold tracking-wide bg-black/65 text-white backdrop-blur-sm">MOOD</span>
+            <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-black/60 text-white backdrop-blur-sm">${escapeHtmlSafe(countTxt)}</span>
+          </div>
+          <div class="min-w-0 px-0.5">
+            <div class="text-[13px] font-semibold leading-snug truncate">${escapeHtmlSafe(album.title)}</div>
+            <div class="text-[11px] text-mut truncate">${escapeHtmlSafe(album.subtitle || album.searchQuery || 'Mood mix')}</div>
+          </div>
+        </button>
+      </div>
+    `;
+  }
+
+  function getHomeMoodAlbums(albums, hour = new Date().getHours()) {
+    const moodList = (Array.isArray(albums) ? albums : []).filter(a => a && a.category === 'mood');
+    const timeOrder = hour < 11
+      ? ['chill', 'devotional', 'instrumental', 'romantic', 'travel', 'retro', 'lofi', 'party', 'energy', 'sad']
+      : (hour < 17
+        ? ['instrumental', 'chill', 'travel', 'energy', 'romantic', 'retro', 'party', 'lofi', 'devotional', 'sad']
+        : (hour < 21
+          ? ['romantic', 'travel', 'party', 'chill', 'retro', 'energy', 'lofi', 'sad', 'instrumental', 'devotional']
+          : ['lofi', 'chill', 'sad', 'romantic', 'instrumental', 'retro', 'travel', 'devotional', 'party', 'energy']));
+    const rankMap = new Map(timeOrder.map((id, idx) => [`mood:${id}`, idx]));
+    return moodList.slice().sort((a, b) => {
+      const ra = rankMap.has(a.key) ? rankMap.get(a.key) : 99;
+      const rb = rankMap.has(b.key) ? rankMap.get(b.key) : 99;
+      return ra - rb;
+    });
   }
 
   function renderAlbumsView(ctx) {
@@ -1361,8 +1420,11 @@
                   <button type="button" data-album-key="${safeKey}" onclick="shuffleSmartAlbum(this.dataset.albumKey)" class="svara-press px-3.5 py-2 rounded-full subtle-bg border border-soft text-xs font-medium text-sec">Shuffle</button>
                   <button type="button" data-album-key="${safeKey}" onclick="saveSmartAlbumAsPlaylist(this.dataset.albumKey)" class="svara-press px-3.5 py-2 rounded-full subtle-bg border border-soft text-xs font-medium text-sec">Save</button>
                 ` : ''}
-                <button type="button" data-album-key="${safeKey}" onclick="fetchMoreForSmartAlbum(this.dataset.albumKey)" ${state.albumFetchLoading ? 'disabled' : ''} class="svara-press px-3.5 py-2 rounded-full accent-soft-bg text-xs font-semibold disabled:opacity-60">
-                  ${state.albumFetchLoading ? 'Loading…' : 'More Songs'}
+                ${isOwner ? `
+                  <button type="button" onclick="window.SvaraCommunity.openAddSongsToAlbumModal('${escapeHtmlSafe(alb.communityId)}')" class="svara-press px-3.5 py-2 rounded-full accent-soft-bg text-xs font-semibold">+ Add Songs</button>
+                ` : ''}
+                <button type="button" data-album-key="${safeKey}" onclick="fetchMoreForSmartAlbum(this.dataset.albumKey)" ${state.albumFetchLoading ? 'disabled' : ''} class="svara-press px-3.5 py-2 rounded-full subtle-bg border border-soft text-xs font-semibold text-sec disabled:opacity-60">
+                  ${state.albumFetchLoading ? 'Loading…' : (alb.category === 'mood' ? 'Refresh Mood' : 'More Songs')}
                 </button>
                 ${isOwner ? (
                   alb.isPublic
@@ -1386,8 +1448,9 @@
             ${alb.count
               ? renderTrackRows(alb.tracks, 'smartAlbumView')
               : `<div class="p-8 text-center rounded-2xl subtle-bg space-y-2">
-                   <div class="text-sm font-semibold">No songs here yet</div>
-                   <p class="text-xs text-sec">Tap "More Songs" to fetch tracks for "${escapeHtmlSafe(alb.searchQuery)}".</p>
+                   <div class="text-sm font-semibold">${alb.category === 'mood' ? 'Loading mood mix…' : 'No songs here yet'}</div>
+                   <p class="text-xs text-sec">${isOwner ? 'Tap "+ Add Songs" to pick tracks from your library or search live.' : `Tap "More Songs" to fetch tracks for "${escapeHtmlSafe(alb.searchQuery)}".`}</p>
+                   ${isOwner ? `<button type="button" onclick="window.SvaraCommunity.openAddSongsToAlbumModal('${escapeHtmlSafe(alb.communityId)}')" class="svara-press mt-2 px-4 py-2 rounded-full accent-bg text-xs font-semibold">+ Add Songs</button>` : ''}
                  </div>`
             }
           </div>
@@ -1397,6 +1460,8 @@
 
     const simpleTabs = [
       { id: 'featured',  label: 'All' },
+      { id: 'mood',      label: 'Moods' },
+      { id: 'private',   label: 'Private' },
       { id: 'community', label: 'Public' },
       { id: 'singer',    label: 'Singers' },
       { id: 'movie',     label: 'Movies' },
@@ -1476,14 +1541,53 @@
           `}
         </div>
       `;
+    } else if (activeTab === 'mood') {
+      const moodAlbums = getHomeMoodAlbums(albums.filter(a => a.category === 'mood' && matchesQuery(a, a.subtitle)));
+      assignUniqueCovers(moodAlbums, new Set(), ctx.defaultArt || '');
+      bodyHtml = moodAlbums.length ? `
+        <div class="space-y-4 pt-1">
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-x-3.5 gap-y-5">
+            ${moodAlbums.map(renderMoodAlbumCardHtml).join('')}
+          </div>
+        </div>
+      ` : `<div class="p-8 text-center rounded-2xl subtle-bg text-xs text-sec">No matching mood albums.</div>`;
+    } else if (activeTab === 'private') {
+      const privAlbums = albums.filter(a => ((a.isCommunity && !a.isPublic) || a.isCustom) && matchesQuery(a, a.subtitle));
+      assignUniqueCovers(privAlbums, new Set(), ctx.defaultArt || '');
+      bodyHtml = `
+        <div class="space-y-4 pt-1">
+          <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl subtle-bg border border-soft">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold">Private Albums (Only on your device)</div>
+              <div class="text-[11px] text-mut">Build personal albums from Liked Songs, Playlists, Queue, or live search</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="window.SvaraCommunity&&window.SvaraCommunity.openCreateAlbumModal({isPublic:false})" class="svara-press px-3.5 py-1.5 rounded-full accent-bg text-xs font-semibold">+ Private Album</button>
+              <button type="button" onclick="window.makePrivateAlbumFromLiked&&window.makePrivateAlbumFromLiked()" class="svara-press px-3 py-1.5 rounded-full surface border border-soft text-xs font-medium text-sec">From Liked</button>
+            </div>
+          </div>
+          ${privAlbums.length ? `
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-x-3.5 gap-y-5">
+              ${privAlbums.map(renderAlbumCardHtml).join('')}
+            </div>
+          ` : `
+            <div class="p-8 text-center rounded-2xl subtle-bg space-y-2">
+              <div class="text-sm font-semibold">No private albums yet</div>
+              <p class="text-xs text-sec">Pick songs from your library or live search to make your own private album.</p>
+              <button type="button" onclick="window.SvaraCommunity&&window.SvaraCommunity.openCreateAlbumModal({isPublic:false})" class="svara-press mt-2 px-4 py-2 rounded-full accent-bg text-xs font-semibold">Create Private Album</button>
+            </div>
+          `}
+        </div>
+      `;
     } else if (activeTab === 'featured') {
       const publicTop = albums.filter(a => a.isCommunity && a.isPublic && matchesQuery(a)).slice(0, 4);
+      const privateTop = albums.filter(a => a.isCommunity && !a.isPublic && matchesQuery(a)).slice(0, 4);
       const rawSmartMixes = albums.filter(a => a.category === 'smartmix' && matchesQuery(a));
       const smartMixLimit = rawSmartMixes.length >= 4 ? 4 : (rawSmartMixes.length >= 2 ? 2 : rawSmartMixes.length);
       const smartMixes = rawSmartMixes.slice(0, smartMixLimit);
       const singers = albums.filter(a => a.category === 'singer' && matchesQuery(a));
       const movies = albums.filter(a => a.category === 'movie' && matchesQuery(a));
-      const moods = albums.filter(a => a.category === 'mood' && matchesQuery(a));
+      const moods = getHomeMoodAlbums(albums.filter(a => a.category === 'mood' && matchesQuery(a)));
       const savedCustom = albums.filter(a => (a.category === 'custom' || a.category === 'saved') && matchesQuery(a));
 
       const topSingers = singers.slice(0, 10);
@@ -1497,6 +1601,19 @@
       assignUniqueCovers(topMoods, usedOnFeatured, ctx.defaultArt || '');
 
       const sections = [];
+      if (privateTop.length) {
+        sections.push(`
+          <section class="space-y-3">
+            <div class="flex items-center justify-between px-0.5">
+              <h2 class="text-sm font-semibold">Your Private Albums</h2>
+              <button type="button" onclick="setAlbumsTab('private')" class="text-xs font-medium text-[var(--accent)]">See all</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-x-3.5 gap-y-5">
+              ${privateTop.map(renderAlbumCardHtml).join('')}
+            </div>
+          </section>
+        `);
+      }
       if (publicTop.length) {
         sections.push(`
           <section class="space-y-3">
@@ -1741,7 +1858,9 @@
     renderAlbumsView,
     renderAlbumCardHtml,
     renderSingerAvatarHtml,
-    renderMoodTileHtml
+    renderMoodTileHtml,
+    renderMoodAlbumCardHtml,
+    getHomeMoodAlbums
   };
 
   root.SvaraMedia = SvaraMedia;

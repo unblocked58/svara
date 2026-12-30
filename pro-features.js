@@ -920,7 +920,7 @@
         </div>
         <button type="button" class="pro-action-row" onclick="window.SvaraPro.sheetAction('next')">Play Next</button>
         <button type="button" class="pro-action-row" onclick="window.SvaraPro.sheetAction('queue')">Add to Queue</button>
-        <button type="button" class="pro-action-row" onclick="window.SvaraPro.sheetAction('playlist')">Add to Playlist</button>
+        <button type="button" class="pro-action-row" onclick="window.SvaraPro.sheetAction('playlist')">Add to Playlist / Private Album</button>
         ${canDownload ? `<button type="button" class="pro-action-row" onclick="window.SvaraPro.sheetAction('download')">Download Offline</button>` : ''}
         <button type="button" class="pro-action-row" onclick="window.SvaraPro.sheetAction('similar')">Find Similar (Beta AI)</button>
         ${primaryArtist ? `<button type="button" class="pro-action-row" onclick="window.SvaraPro.sheetAction('artist')">Go to ${esc(primaryArtist)}</button>` : ''}

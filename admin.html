@@ -596,9 +596,12 @@
         if (document.activeElement !== document.getElementById("inp-rate")) document.getElementById("inp-rate").value = cfg.rateLimitPerMin || 120;
 
         const t = data.totals || {};
-        document.getElementById("kpi-active").textContent = (t.active5m || 0).toLocaleString();
-        document.getElementById("kpi-active-sub").textContent = "15m: " + (t.active15m || 0) + " • 24h: " + (t.active24h || 0) + " IPs";
-        document.getElementById("nav-badge-active").textContent = (t.active5m || 0) + " live";
+        const active5 = Math.max(Number(t.active5m) || 0, Number(t.activeDevices5m) || 0, Number(t.activeIps5m) || 0, Number(t.activeSessions5m) || 0);
+        const ips5 = Number(t.activeIps5m ?? t.active5m) || 0;
+        const devs5 = Number(t.activeDevices5m) || 0;
+        document.getElementById("kpi-active").textContent = active5.toLocaleString();
+        document.getElementById("kpi-active-sub").textContent = "Dev: " + devs5 + " • IPs: " + ips5 + " • 15m: " + (t.active15m || 0) + " • 24h: " + (t.active24h || 0);
+        document.getElementById("nav-badge-active").textContent = active5 + " live";
         document.getElementById("kpi-total").textContent = (t.requests || 0).toLocaleString();
         document.getElementById("kpi-split").textContent = "Web: " + (t.web || 0).toLocaleString() + " • App: " + (t.android || 0).toLocaleString();
 
@@ -950,9 +953,13 @@
       async function saveControls(patch) {
         const b = document.getElementById("cfg-status-badge");
         b.textContent = "Saving…";
-        await api("/admin/api/config", { method: "POST", body: JSON.stringify(patch) });
-        b.textContent = "Saved";
-        loadOverview();
+        try {
+          await api("/admin/api/config", { method: "POST", body: JSON.stringify(patch) });
+          b.textContent = "Saved";
+          loadOverview();
+        } catch (err) {
+          b.textContent = "Error: " + err.message;
+        }
       }
 
       document.getElementById("sw-web").addEventListener("click", () => saveControls({ webEnabled: !document.getElementById("sw-web").classList.contains("on") }));

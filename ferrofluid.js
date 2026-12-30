@@ -1466,6 +1466,28 @@
     };
   }
 
+  const AOD_BRIGHT_KEY = 'svara_web_aod_brightness';
+  let webAodBrightness = 0.78;
+  try {
+    const savedB = root.localStorage && Number(root.localStorage.getItem(AOD_BRIGHT_KEY));
+    if (Number.isFinite(savedB) && savedB >= 0.12 && savedB <= 1.0) webAodBrightness = savedB;
+  } catch (_) {}
+
+  function applyWebAodBrightness(level, persist = false) {
+    webAodBrightness = clamp(Number(level) || 0.78, 0.12, 1.0);
+    if (persist) {
+      try { if (root.localStorage) root.localStorage.setItem(AOD_BRIGHT_KEY, webAodBrightness.toFixed(2)); } catch (_) {}
+    }
+    const doc = root.document;
+    if (!doc) return;
+    const veil = doc.getElementById('web-aod-dim-veil');
+    const fill = doc.getElementById('web-aod-bright-fill');
+    const pct = doc.getElementById('web-aod-bright-pct');
+    if (veil) veil.style.opacity = String(clamp(1 - webAodBrightness, 0, 0.86).toFixed(3));
+    if (fill) fill.style.height = `${Math.round(webAodBrightness * 100)}%`;
+    if (pct) pct.textContent = `${Math.round(webAodBrightness * 100)}%`;
+  }
+
   function syncWebAodUI() {
     if (!webAodOpen || !root.document) return;
     const doc = root.document;
@@ -1498,6 +1520,12 @@
     el.id = 'svara-web-aod';
     el.innerHTML = `
       <canvas id="web-aod-ferrofluid-canvas" aria-hidden="true"></canvas>
+      <div id="web-aod-dim-veil" aria-hidden="true"></div>
+      <div id="web-aod-bright-zone" aria-label="Slide right edge up or down to adjust brightness" title="Slide right edge up/down for brightness"></div>
+      <div id="web-aod-bright-hud" aria-hidden="true">
+        <span id="web-aod-bright-pct">78%</span>
+        <div class="web-aod-bright-track"><div id="web-aod-bright-fill"></div></div>
+      </div>
       <div class="web-aod-ui pt-2">
         <div id="web-aod-clock" class="web-aod-clock">00:00</div>
         <div id="web-aod-date" class="web-aod-date">SVARA</div>
@@ -1520,12 +1548,56 @@
         </div>
         <div class="flex flex-col items-center gap-2.5">
           <button type="button" onclick="window.SvaraFerrofluid.closeWebAod()" class="web-aod-exit-pill">Open Svara ↗</button>
-          <div class="text-[11px] text-white/35">Double-tap anywhere to exit AOD</div>
+          <div class="text-[11px] text-white/40">Slide right edge ↕ for brightness • Double-tap anywhere to exit</div>
         </div>
       </div>
     `;
+    const brightZone = el.querySelector('#web-aod-bright-zone');
+    const brightHud = el.querySelector('#web-aod-bright-hud');
+    let hudTimer = null;
+    let brightDragging = false;
+    let brightStartY = 0;
+    let brightStartVal = webAodBrightness;
+    const showHud = () => {
+      if (!brightHud) return;
+      brightHud.classList.add('is-visible');
+      if (hudTimer) root.clearTimeout(hudTimer);
+      hudTimer = root.setTimeout(() => brightHud.classList.remove('is-visible'), 1350);
+    };
+    if (brightZone) {
+      brightZone.addEventListener('pointerdown', (e) => {
+        brightDragging = true;
+        brightStartY = e.clientY;
+        brightStartVal = webAodBrightness;
+        try { brightZone.setPointerCapture(e.pointerId); } catch (_) {}
+        showHud();
+        e.stopPropagation();
+      });
+      brightZone.addEventListener('pointermove', (e) => {
+        if (!brightDragging) return;
+        const h = Math.max(240, el.clientHeight || root.innerHeight || 600);
+        const dy = e.clientY - brightStartY;
+        const next = clamp(brightStartVal + (-dy / (h * 0.52)), 0.12, 1.0);
+        applyWebAodBrightness(next, false);
+        showHud();
+        e.stopPropagation();
+      });
+      const finishBright = (e) => {
+        if (!brightDragging) return;
+        brightDragging = false;
+        applyWebAodBrightness(webAodBrightness, true);
+        showHud();
+        if (e) e.stopPropagation();
+      };
+      brightZone.addEventListener('pointerup', finishBright);
+      brightZone.addEventListener('pointercancel', finishBright);
+    }
+    applyWebAodBrightness(webAodBrightness, false);
     let lastTapAt = 0;
-    el.addEventListener('dblclick', () => closeWebAod());
+    el.addEventListener('dblclick', (e) => {
+      if (e.target && e.target.id === 'web-aod-bright-zone') return;
+      closeWebAod();
+    });
     el.addEventListener('touchend', (e) => {
       if (e.target !== el) return;
       const now = Date.now();
@@ -1637,7 +1709,7 @@
         <button type="button" onclick="window.SvaraFerrofluid.openAod()" class="w-full mt-2 px-3 py-2 rounded-xl border border-soft bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 text-left transition-colors">
           <div class="min-w-0">
             <div class="text-[11px] font-semibold truncate">Ferrofluid AOD${hasNativeAod ? ' (Lock Screen)' : ''}</div>
-            <div class="text-[10px] text-mut truncate">${hasNativeAod ? 'Launch Always-On lock screen fluid clock & controls' : 'Full-screen Always-On fluid clock & controls'}</div>
+            <div class="text-[10px] text-mut truncate">${hasNativeAod ? 'Always-On fluid clock • Slide right edge ↕ for brightness' : 'Full-screen fluid clock • Slide right edge ↕ for brightness'}</div>
           </div>
           <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase accent-soft-bg shrink-0">Open</span>
         </button>

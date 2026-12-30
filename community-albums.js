@@ -655,26 +655,94 @@
     if (typeof root.renderCurrentView === 'function') root.renderCurrentView();
   }
 
-  // ----- UI Helpers: Create Album Modal + Explicit Public Permission Flow -----
+  // ----- UI Helpers: Create & Edit Album Modal + Private/Public Song Picker -----
   let draftAlbumState = null;
+  let pickerTab = 'all';       // 'all' | 'liked' | 'queue' | 'playlists' | 'recent' | 'live'
+  let pickerFilter = '';
+  let pickerLiveResults = [];
+  let pickerLiveLoading = false;
 
-  function collectCandidateTracksForPicker() {
+  function collectCandidateTracksForPicker(tab = 'all') {
     const st = root.state || {};
     const seen = new Set();
     const out = [];
-    const pools = [st.likedTracks || [], st.recentTracks || [], st.downloads || []];
-    (st.playlists || []).forEach(p => { if (p && Array.isArray(p.tracks)) pools.push(p.tracks); });
-    Object.values(st.languageTracks || {}).forEach(arr => { if (Array.isArray(arr)) pools.push(arr); });
-    pools.forEach(arr => {
-      for (const t of arr) {
+    const pushTagged = (arr, tag) => {
+      for (const t of (Array.isArray(arr) ? arr : [])) {
         if (t && t.id && t.title && !seen.has(t.id)) {
           seen.add(t.id);
-          out.push(t);
-          if (out.length >= 24) return;
+          out.push({ ...t, _pickerSource: tag });
+          if (out.length >= 90) return;
         }
       }
-    });
+    };
+    if (tab === 'liked' || tab === 'all') pushTagged(st.likedTracks, 'Liked');
+    if (tab === 'queue' || tab === 'all') pushTagged(st.queue, 'Queue');
+    if (tab === 'playlists' || tab === 'all') {
+      (st.playlists || []).forEach(p => { if (p && Array.isArray(p.tracks)) pushTagged(p.tracks, p.name || 'Playlist'); });
+    }
+    if (tab === 'recent' || tab === 'all') pushTagged(st.recentTracks, 'Recent');
+    if (tab === 'all') {
+      pushTagged(st.downloads, 'Offline');
+      pushTagged(st.searchResults, 'Search');
+      Object.values(st.languageTracks || {}).forEach(arr => pushTagged(arr, 'Mix'));
+    }
     return out;
+  }
+
+  function getMyPrivateAlbums() {
+    const uid = getProfile().userId;
+    return loadLocalAlbums()
+      .filter(a => !a.isPublic && (!a.creatorId || a.creatorId === uid))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  function addSingleTrackToAlbum(albumId, track) {
+    if (!albumId || !track || !track.id) return { ok: false, error: 'Invalid song or album' };
+    const alb = getAlbumById(albumId);
+    if (!alb) return { ok: false, error: 'Album not found' };
+    if (alb.tracks.some(t => t.id === track.id)) {
+      return { ok: true, already: true, album: alb };
+    }
+    const updated = appendTracksToAlbum(albumId, [track]);
+    return { ok: Boolean(updated), already: false, album: updated };
+  }
+
+  function removeTrackFromAlbum(albumId, trackId) {
+    const alb = getAlbumById(albumId);
+    if (!alb) return { ok: false, error: 'Album not found' };
+    const uid = getProfile().userId;
+    if (alb.creatorId && alb.creatorId !== uid) return { ok: false, error: 'Only the creator can edit this album' };
+    alb.tracks = (alb.tracks || []).filter(t => t.id !== trackId);
+    if (!alb.tracks.length) alb.cover = '';
+    else if (!alb.tracks.some(t => t.art === alb.cover)) alb.cover = alb.tracks[0].art || '';
+    alb.updatedAt = Date.now();
+    upsertLocalAlbum(alb);
+    if (alb.isPublic) publishRemoteAlbum(alb).catch(() => {});
+    if (typeof root.renderCurrentView === 'function') root.renderCurrentView();
+    if (typeof root.showToast === 'function') root.showToast('Removed song from album');
+    return { ok: true, album: alb };
+  }
+
+  function createPrivateAlbumFromTracks(nameRaw, tracks, description = '') {
+    const profile = getProfile();
+    const name = sanitizeText(nameRaw || 'My Private Album', MAX_NAME_LEN) || 'My Private Album';
+    const res = createCommunityAlbum({
+      name,
+      description,
+      query: name,
+      tracks: Array.isArray(tracks) ? tracks : [],
+      isPublic: false,
+      creatorName: profile.username || 'Listener'
+    });
+    if (res.ok && root.state) {
+      root.state.albumsTab = 'private';
+      root.state.activeAlbumKey = `community:${res.album.id}`;
+      root.state.view = 'albums';
+      if (typeof root.updateNavActive === 'function') root.updateNavActive();
+      if (typeof root.renderCurrentView === 'function') root.renderCurrentView();
+      if (typeof root.showToast === 'function') root.showToast(`Created Private Album "${res.album.name}" (${res.album.tracks.length} songs)`);
+    }
+    return res;
   }
 
   function openCreateAlbumModal(prefill) {
@@ -685,84 +753,300 @@
     if (!modal || !titleEl || !bodyEl) return;
 
     const profile = getProfile();
-    const candidates = collectCandidateTracksForPicker();
+    pickerTab = 'all';
+    pickerFilter = '';
+    pickerLiveResults = [];
+    pickerLiveLoading = false;
+
+    const prefillTracks = Array.isArray(prefill && prefill.tracks) ? prefill.tracks : [];
+    const baseCandidates = collectCandidateTracksForPicker('all');
+    const seen = new Set(baseCandidates.map(t => t.id));
+    const candidates = [...prefillTracks.filter(t => t && t.id && !seen.has(t.id)), ...baseCandidates];
+
+    const initialIds = new Set((prefill && prefill.trackIds) || prefillTracks.map(t => t && t.id).filter(Boolean));
+    const defaultPublic = Boolean(prefill && prefill.isPublic === true);
+
     draftAlbumState = {
+      mode: 'create', // 'create' | 'add'
+      targetAlbumId: null,
       name: (prefill && prefill.name) || '',
       description: (prefill && prefill.description) || '',
       query: (prefill && prefill.query) || '',
-      isPublic: true,
-      selectedIds: new Set((prefill && prefill.trackIds) || []),
+      isPublic: defaultPublic,
+      selectedIds: initialIds,
       creatorName: profile.username || '',
       candidates
     };
 
-    titleEl.textContent = 'Create Album';
+    titleEl.textContent = defaultPublic ? 'Create Public Album' : 'Create Private Album';
     renderDraftFormInto(bodyEl);
     modal.classList.remove('hidden');
     setTimeout(() => doc.getElementById('comm-album-name')?.focus(), 50);
   }
 
+  function openAddSongsToAlbumModal(albumId) {
+    const doc = root.document;
+    const alb = getAlbumById(albumId);
+    const modal = doc && doc.getElementById('playlist-modal');
+    const titleEl = doc && doc.getElementById('pl-modal-title');
+    const bodyEl = doc && doc.getElementById('pl-modal-body');
+    if (!alb || !modal || !titleEl || !bodyEl) return;
+
+    pickerTab = 'all';
+    pickerFilter = '';
+    pickerLiveResults = [];
+    pickerLiveLoading = false;
+    const candidates = collectCandidateTracksForPicker('all');
+
+    draftAlbumState = {
+      mode: 'add',
+      targetAlbumId: alb.id,
+      name: alb.name,
+      description: alb.description || '',
+      query: alb.query || alb.name,
+      isPublic: Boolean(alb.isPublic),
+      selectedIds: new Set((alb.tracks || []).map(t => t.id)),
+      creatorName: alb.creatorName || getUsername() || 'Listener',
+      candidates
+    };
+
+    titleEl.textContent = `Add Songs to "${alb.name}"`;
+    renderDraftFormInto(bodyEl);
+    modal.classList.remove('hidden');
+    setTimeout(() => doc.getElementById('comm-album-track-filter')?.focus(), 50);
+  }
+
+  function syncDraftInputsFromDom() {
+    const doc = root.document;
+    if (!doc || !draftAlbumState) return;
+    if (draftAlbumState.mode === 'create') {
+      const n = doc.getElementById('comm-album-name');
+      const desc = doc.getElementById('comm-album-desc');
+      const q = doc.getElementById('comm-album-query');
+      const c = doc.getElementById('comm-album-creator');
+      if (n) draftAlbumState.name = n.value;
+      if (desc) draftAlbumState.description = desc.value;
+      if (q) draftAlbumState.query = q.value;
+      if (c) draftAlbumState.creatorName = c.value;
+    }
+    const f = doc.getElementById('comm-album-track-filter');
+    if (f) pickerFilter = f.value;
+  }
+
+  function setPickerTab(tab) {
+    syncDraftInputsFromDom();
+    pickerTab = tab || 'all';
+    if (draftAlbumState) {
+      const tabTracks = pickerTab === 'live'
+        ? pickerLiveResults
+        : collectCandidateTracksForPicker(pickerTab);
+      const seen = new Set(draftAlbumState.candidates.map(t => t.id));
+      for (const t of tabTracks) {
+        if (t && t.id && !seen.has(t.id)) {
+          seen.add(t.id);
+          draftAlbumState.candidates.push(t);
+        }
+      }
+    }
+    const bodyEl = root.document && root.document.getElementById('pl-modal-body');
+    if (bodyEl) renderDraftFormInto(bodyEl);
+  }
+
+  function setPickerFilter(val) {
+    pickerFilter = val || '';
+    const listWrap = root.document && root.document.getElementById('comm-album-picker-list');
+    if (listWrap) listWrap.innerHTML = renderPickerListRowsHtml();
+  }
+
+  function setDraftVisibility(isPub) {
+    syncDraftInputsFromDom();
+    if (!draftAlbumState) return;
+    draftAlbumState.isPublic = Boolean(isPub);
+    const titleEl = root.document && root.document.getElementById('pl-modal-title');
+    if (titleEl && draftAlbumState.mode === 'create') {
+      titleEl.textContent = draftAlbumState.isPublic ? 'Create Public Album' : 'Create Private Album';
+    }
+    const bodyEl = root.document && root.document.getElementById('pl-modal-body');
+    if (bodyEl) renderDraftFormInto(bodyEl);
+  }
+
+  async function searchLiveSongsForPicker() {
+    syncDraftInputsFromDom();
+    const doc = root.document;
+    const rawQ = String(pickerFilter || (draftAlbumState && (draftAlbumState.query || draftAlbumState.name)) || '').trim();
+    if (!rawQ) {
+      if (typeof root.showToast === 'function') root.showToast('Type a song or artist to search');
+      return;
+    }
+    if (typeof root.fetchJioSaavnTracks !== 'function') return;
+    pickerLiveLoading = true;
+    pickerTab = 'live';
+    const bodyEl = doc && doc.getElementById('pl-modal-body');
+    if (bodyEl) renderDraftFormInto(bodyEl);
+    try {
+      const res = await root.fetchJioSaavnTracks(rawQ, 'Global', 1, 20);
+      const tracks = (res && Array.isArray(res.tracks)) ? res.tracks : [];
+      pickerLiveResults = tracks.map(t => ({ ...t, _pickerSource: 'Live' }));
+      if (draftAlbumState) {
+        const seen = new Set(draftAlbumState.candidates.map(t => t.id));
+        for (const t of pickerLiveResults) {
+          if (t && t.id && !seen.has(t.id)) {
+            seen.add(t.id);
+            draftAlbumState.candidates.unshift(t);
+          }
+        }
+      }
+    } catch (_) {
+      if (typeof root.showToast === 'function') root.showToast('Could not search live songs right now');
+    } finally {
+      pickerLiveLoading = false;
+      const b2 = doc && doc.getElementById('pl-modal-body');
+      if (b2) renderDraftFormInto(b2);
+    }
+  }
+
+  function renderPickerListRowsHtml() {
+    const d = draftAlbumState;
+    if (!d) return '';
+    const sourcePool = pickerTab === 'live'
+      ? pickerLiveResults
+      : (pickerTab === 'all' ? d.candidates : collectCandidateTracksForPicker(pickerTab));
+    const q = String(pickerFilter || '').trim().toLowerCase();
+    const filtered = sourcePool.filter(t => {
+      if (!t || !t.id) return false;
+      if (!q || pickerTab === 'live') return true;
+      return `${t.title || ''} ${t.artist || ''} ${t.album || ''} ${t.language || ''}`.toLowerCase().includes(q);
+    });
+
+    if (pickerLiveLoading) {
+      return '<div class="p-4 text-center text-xs text-mut">Searching live songs…</div>';
+    }
+    if (!filtered.length) {
+      return '<div class="p-4 text-center text-xs text-mut">No matching songs here — tap <strong>Find Live</strong> above to add any song.</div>';
+    }
+    return filtered.slice(0, 60).map(t => {
+      const checked = d.selectedIds.has(t.id);
+      return `
+        <label class="flex items-center gap-2.5 px-2.5 py-2 text-xs cursor-pointer hover:bg-[var(--bg-hover)]">
+          <input type="checkbox" ${checked ? 'checked' : ''} onchange="window.SvaraCommunity.toggleDraftTrack('${esc(t.id)}', this.checked)" class="accent-[var(--accent)] shrink-0" />
+          <span class="min-w-0 flex-1">
+            <span class="block font-medium truncate">${esc(t.title)}</span>
+            <span class="block text-[10px] text-mut truncate">${esc(t.artist || 'Unknown')}${t._pickerSource ? ` • ${esc(t._pickerSource)}` : ''}</span>
+          </span>
+        </label>
+      `;
+    }).join('');
+  }
+
   function renderDraftFormInto(bodyEl) {
     const d = draftAlbumState;
     if (!d || !bodyEl) return;
+    const isAddOnly = d.mode === 'add';
     const hasUser = Boolean(getUsername());
-    const tracksHtml = d.candidates.length ? `
-      <div class="space-y-1.5">
+    const tabs = [
+      ['all', 'All'],
+      ['liked', 'Liked'],
+      ['queue', 'Queue'],
+      ['playlists', 'Playlists'],
+      ['recent', 'Recent'],
+      ['live', 'Live']
+    ].map(([id, lbl]) => `
+      <button type="button" onclick="window.SvaraCommunity.setPickerTab('${id}')" class="px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors ${pickerTab === id ? 'accent-bg border-transparent' : 'surface border-soft text-sec'}">${lbl}</button>
+    `).join('');
+
+    const pickerSectionHtml = `
+      <div class="space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-semibold uppercase tracking-wider text-mut">Add Songs (optional)</span>
-          <span class="text-[10px] text-mut tabular-nums">${d.selectedIds.size} selected</span>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-mut">Pick Songs (${d.selectedIds.size} selected)</span>
+          <span id="comm-album-sel-count" class="text-[10px] text-[var(--accent)] font-semibold tabular-nums">${d.selectedIds.size} songs</span>
         </div>
-        <div class="max-h-32 overflow-y-auto rounded-xl border border-soft divide-y divide-[var(--border-soft)]">
-          ${d.candidates.slice(0, 14).map(t => {
-            const checked = d.selectedIds.has(t.id);
-            return `
-              <label class="flex items-center gap-2.5 px-2.5 py-1.5 text-xs cursor-pointer hover:bg-[var(--bg-hover)]">
-                <input type="checkbox" ${checked ? 'checked' : ''} onchange="window.SvaraCommunity.toggleDraftTrack('${esc(t.id)}', this.checked)" class="accent-[var(--accent)]" />
-                <span class="truncate flex-1">${esc(t.title)}</span>
-                <span class="text-[10px] text-mut truncate max-w-[90px]">${esc(t.artist || '')}</span>
-              </label>
-            `;
-          }).join('')}
+        <div class="flex items-center gap-1.5">
+          <input id="comm-album-track-filter" type="text" value="${esc(pickerFilter)}" oninput="window.SvaraCommunity.setPickerFilter(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();window.SvaraCommunity.searchLiveSongsForPicker();}" placeholder="Filter library or type any song to search live..." class="flex-1 min-w-0 px-3 py-1.5 rounded-xl subtle-bg border border-soft text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
+          <button type="button" onclick="window.SvaraCommunity.searchLiveSongsForPicker()" class="px-3 py-1.5 rounded-xl accent-soft-bg text-[11px] font-semibold shrink-0">Find Live</button>
         </div>
-      </div>
-    ` : '';
-
-    bodyEl.innerHTML = `
-      <div class="space-y-3">
-        <input id="comm-album-name" type="text" maxlength="${MAX_NAME_LEN}" value="${esc(d.name)}" placeholder="Album name (e.g. Monsoon Evening)" class="w-full px-3.5 py-2.5 rounded-xl subtle-bg border border-soft text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
-        <input id="comm-album-desc" type="text" maxlength="${MAX_DESC_LEN}" value="${esc(d.description)}" placeholder="Short note about the vibe (optional)" class="w-full px-3.5 py-2 rounded-xl subtle-bg border border-soft text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
-        <input id="comm-album-query" type="text" maxlength="${MAX_NAME_LEN}" value="${esc(d.query)}" placeholder="Smart auto-match keyword (singer, mood, movie, year)" class="w-full px-3.5 py-2 rounded-xl subtle-bg border border-soft text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
-
-        <div class="space-y-1">
-          <div class="flex items-center justify-between">
-            <label for="comm-album-creator" class="text-[11px] font-semibold uppercase tracking-wider text-mut">Creator Username</label>
-            <span class="text-[10px] text-mut">${hasUser ? 'Editable in Settings' : 'Required to publish'}</span>
-          </div>
-          <input id="comm-album-creator" type="text" maxlength="${MAX_USER_LEN}" value="${esc(d.creatorName)}" placeholder="Your username (e.g. Arjun, Priya)" class="w-full px-3.5 py-2 rounded-xl subtle-bg border border-soft text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
-        </div>
-
-        ${tracksHtml}
-
-        <label class="flex items-start gap-2.5 p-3 rounded-xl border border-soft surface cursor-pointer">
-          <input id="comm-album-public" type="checkbox" ${d.isPublic ? 'checked' : ''} class="mt-0.5 accent-[var(--accent)]" />
-          <div class="min-w-0">
-            <div class="text-xs font-semibold">Make this album public?</div>
-            <div class="text-[11px] text-mut leading-snug">Ask my permission to share this album so everyone can view it, play it, and give 1–5 stars (shows your username &amp; date made).</div>
-          </div>
-        </label>
-
-        <div class="flex justify-end gap-2 pt-1">
-          <button type="button" onclick="closePlaylistModal()" class="px-4 py-2 rounded-xl subtle-bg text-xs font-medium text-sec">Cancel</button>
-          <button type="button" onclick="window.SvaraCommunity.submitDraftAlbum()" class="px-4 py-2 rounded-xl accent-bg text-xs font-semibold">Continue</button>
+        <div class="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">${tabs}</div>
+        <div id="comm-album-picker-list" class="max-h-44 overflow-y-auto rounded-xl border border-soft divide-y divide-[var(--border-soft)]">
+          ${renderPickerListRowsHtml()}
         </div>
       </div>
     `;
+
+    if (isAddOnly) {
+      bodyEl.innerHTML = `
+        <div class="space-y-3">
+          ${pickerSectionHtml}
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" onclick="closePlaylistModal()" class="px-4 py-2 rounded-xl subtle-bg text-xs font-medium text-sec">Cancel</button>
+            <button type="button" onclick="window.SvaraCommunity.saveAddedSongsToAlbum()" class="px-4 py-2 rounded-xl accent-bg text-xs font-semibold">Save Songs</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    bodyEl.innerHTML = `
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-2 p-1 rounded-xl subtle-bg border border-soft">
+          <button type="button" onclick="window.SvaraCommunity.setDraftVisibility(false)" class="py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-all ${!d.isPublic ? 'accent-bg shadow-sm' : 'text-sec'}">Private (Only me)</button>
+          <button type="button" onclick="window.SvaraCommunity.setDraftVisibility(true)" class="py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-all ${d.isPublic ? 'accent-bg shadow-sm' : 'text-sec'}">Public (Share &amp; Rate)</button>
+        </div>
+
+        <input id="comm-album-name" type="text" maxlength="${MAX_NAME_LEN}" value="${esc(d.name)}" placeholder="Album name (e.g. Late Night Favs, Monsoon Mix)" class="w-full px-3.5 py-2.5 rounded-xl subtle-bg border border-soft text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
+        <input id="comm-album-desc" type="text" maxlength="${MAX_DESC_LEN}" value="${esc(d.description)}" placeholder="Short note about the vibe (optional)" class="w-full px-3.5 py-2 rounded-xl subtle-bg border border-soft text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
+        <input id="comm-album-query" type="text" maxlength="${MAX_NAME_LEN}" value="${esc(d.query)}" placeholder="Auto-fill keyword if empty (singer, mood, movie)" class="w-full px-3.5 py-2 rounded-xl subtle-bg border border-soft text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
+
+        ${d.isPublic ? `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between">
+              <label for="comm-album-creator" class="text-[11px] font-semibold uppercase tracking-wider text-mut">Creator Username</label>
+              <span class="text-[10px] text-mut">${hasUser ? 'Editable in Settings' : 'Required to publish'}</span>
+            </div>
+            <input id="comm-album-creator" type="text" maxlength="${MAX_USER_LEN}" value="${esc(d.creatorName)}" placeholder="Your username (e.g. Arjun, Priya)" class="w-full px-3.5 py-2 rounded-xl subtle-bg border border-soft text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
+          </div>
+        ` : ''}
+
+        ${pickerSectionHtml}
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closePlaylistModal()" class="px-4 py-2 rounded-xl subtle-bg text-xs font-medium text-sec">Cancel</button>
+          <button type="button" onclick="window.SvaraCommunity.submitDraftAlbum()" class="px-4 py-2 rounded-xl accent-bg text-xs font-semibold">${d.isPublic ? 'Continue' : 'Create Private Album'}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function saveAddedSongsToAlbum() {
+    if (!draftAlbumState || !draftAlbumState.targetAlbumId) return;
+    const alb = getAlbumById(draftAlbumState.targetAlbumId);
+    if (!alb) return;
+    const byId = new Map();
+    for (const t of (alb.tracks || [])) { if (t && t.id) byId.set(t.id, t); }
+    for (const t of draftAlbumState.candidates) { if (t && t.id) byId.set(t.id, t); }
+    const nextTracks = [];
+    for (const id of draftAlbumState.selectedIds) {
+      const t = sanitizeTrackForAlbum(byId.get(id));
+      if (t) nextTracks.push(t);
+      if (nextTracks.length >= MAX_ALBUM_TRACKS) break;
+    }
+    alb.tracks = nextTracks;
+    if (!alb.cover && nextTracks[0] && nextTracks[0].art) alb.cover = nextTracks[0].art;
+    alb.updatedAt = Date.now();
+    upsertLocalAlbum(alb);
+    if (alb.isPublic && alb.creatorId === getProfile().userId) {
+      publishRemoteAlbum(alb).catch(() => {});
+    }
+    draftAlbumState = null;
+    if (typeof root.closePlaylistModal === 'function') root.closePlaylistModal();
+    if (typeof root.renderCurrentView === 'function') root.renderCurrentView();
+    if (typeof root.showToast === 'function') root.showToast(`Updated "${alb.name}" (${nextTracks.length} songs)`);
   }
 
   function toggleDraftTrack(trackId, checked) {
     if (!draftAlbumState) return;
     if (checked) draftAlbumState.selectedIds.add(trackId);
     else draftAlbumState.selectedIds.delete(trackId);
+    const cnt = root.document && root.document.getElementById('comm-album-sel-count');
+    if (cnt) cnt.textContent = `${draftAlbumState.selectedIds.size} songs`;
   }
 
   function submitDraftAlbum() {
@@ -771,14 +1055,17 @@
     const name = (doc.getElementById('comm-album-name')?.value || '').trim();
     const description = (doc.getElementById('comm-album-desc')?.value || '').trim();
     const query = (doc.getElementById('comm-album-query')?.value || '').trim() || name;
-    const creatorName = sanitizeUsername(doc.getElementById('comm-album-creator')?.value || '');
-    const isPublic = Boolean(doc.getElementById('comm-album-public')?.checked);
+    const isPublic = Boolean(draftAlbumState.isPublic);
+    const rawCreator = isPublic
+      ? (doc.getElementById('comm-album-creator')?.value || '')
+      : (getUsername() || 'Listener');
+    const creatorName = sanitizeUsername(rawCreator) || (isPublic ? '' : 'Listener');
 
     if (!name) {
       if (typeof root.showToast === 'function') root.showToast('Enter an album name');
       return;
     }
-    if (creatorName.length < 2) {
+    if (isPublic && creatorName.length < 2) {
       if (typeof root.showToast === 'function') root.showToast('Enter a username (at least 2 characters)');
       doc.getElementById('comm-album-creator')?.focus();
       return;
@@ -790,8 +1077,8 @@
     draftAlbumState.creatorName = creatorName;
     draftAlbumState.isPublic = isPublic;
 
-    // Save/update username immediately (unlimited edits allowed)
-    setUsername(creatorName);
+    // Save/update username when explicitly valid
+    if (creatorName.length >= 2 && creatorName !== 'Listener') setUsername(creatorName);
 
     if (isPublic) {
       // Explicit permission confirmation prompt before making album public!
@@ -828,9 +1115,10 @@
     const d = draftAlbumState;
     const picked = d.candidates.filter(t => d.selectedIds.has(t.id));
 
-    // Also pull matching tracks from current Svara library automatically using smart keyword!
+    // Only auto-match library songs if the user didn't hand-pick tracks or supplied a custom match query
     let autoMatched = [];
-    if (d.query && typeof root.collectAlbumSourceTracks === 'function') {
+    const userEnteredQuery = Boolean(d.query && d.query.toLowerCase() !== d.name.toLowerCase());
+    if ((picked.length === 0 || userEnteredQuery) && d.query && typeof root.collectAlbumSourceTracks === 'function') {
       try {
         const pool = root.collectAlbumSourceTracks('all').tracks || [];
         const qTokens = String(d.query).toLowerCase().split(/\s+/).filter(w => w.length >= 2);
@@ -872,18 +1160,18 @@
 
     const albKey = `community:${res.album.id}`;
     if (root.state) {
-      root.state.albumsTab = makePublic ? 'community' : 'more';
+      root.state.albumsTab = makePublic ? 'community' : 'private';
       root.state.activeAlbumKey = albKey;
       root.state.view = 'albums';
     }
     if (typeof root.updateNavActive === 'function') root.updateNavActive();
     if (typeof root.renderCurrentView === 'function') root.renderCurrentView();
     if (typeof root.showToast === 'function') {
-      root.showToast(makePublic ? `"${res.album.name}" published publicly!` : `"${res.album.name}" saved privately`);
+      root.showToast(makePublic ? `"${res.album.name}" published publicly!` : `"${res.album.name}" saved as Private Album`);
     }
 
-    // Fetch live songs to enrich the album if sparse
-    if (mergedTracks.length < 5 && typeof root.fetchMoreForSmartAlbum === 'function') {
+    // Fetch live songs to enrich the album if sparse and no manual selection
+    if (mergedTracks.length === 0 && typeof root.fetchMoreForSmartAlbum === 'function') {
       root.fetchMoreForSmartAlbum(albKey);
     }
   }
@@ -953,7 +1241,11 @@
     getMyRating,
     getPublicAlbums,
     getMyAlbums,
+    getMyPrivateAlbums,
     createCommunityAlbum,
+    createPrivateAlbumFromTracks,
+    addSingleTrackToAlbum,
+    removeTrackFromAlbum,
     setAlbumVisibility,
     deleteCommunityAlbum,
     appendTracksToAlbum,
@@ -967,6 +1259,12 @@
     renderStarRatingWidgetHtml,
     handleRateClick,
     openCreateAlbumModal,
+    openAddSongsToAlbumModal,
+    setPickerTab,
+    setPickerFilter,
+    setDraftVisibility,
+    searchLiveSongsForPicker,
+    saveAddedSongsToAlbum,
     toggleDraftTrack,
     submitDraftAlbum,
     finalizeDraftAlbum,
