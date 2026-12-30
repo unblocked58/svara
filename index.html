@@ -4997,7 +4997,7 @@
 
       if (state.view === 'home') {
         const hour = new Date().getHours();
-        const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+        const greeting = hour < 5 ? 'Late night' : (hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening'));
         const activeLangObj = state.selectedLanguage === 'mymix'
           ? { id: 'mymix', label: getMyMixLabel() }
           : (LANGUAGES.find(l => l.id === state.selectedLanguage) || LANGUAGES[0]);
@@ -5080,7 +5080,7 @@
             const moodList = window.SvaraAlbums.getHomeMoodAlbums(built.albums).slice(0, 8);
             if (!moodList.length) return '';
             const hr = new Date().getHours();
-            const winLbl = hr < 11 ? 'Morning calm & soft starts' : (hr < 17 ? 'Afternoon focus & energy' : (hr < 21 ? 'Evening grooves & nostalgia' : 'Late night lo-fi & chill'));
+            const winLbl = hr < 5 ? 'Late night lo-fi & chill' : (hr < 11 ? 'Morning calm & soft starts' : (hr < 17 ? 'Afternoon focus & energy' : (hr < 21 ? 'Evening grooves & nostalgia' : 'Late night lo-fi & chill')));
             return `
               <section id="home-mood-albums-section" class="space-y-3">
                 <div class="flex items-center justify-between gap-2">
