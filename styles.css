@@ -806,6 +806,56 @@
     min-width: 0;
   }
 
+  /* Mood Albums shelf: horizontal scroll row of cards (fallback for missing Tailwind utilities) */
+  #home-mood-albums-section .svara-carousel {
+    display: flex;
+    flex-direction: row;
+    gap: 1rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  #home-mood-albums-section .svara-carousel::-webkit-scrollbar {
+    display: none;
+  }
+  #home-mood-albums-section .svara-carousel > * {
+    scroll-snap-align: start;
+    flex-shrink: 0;
+    flex: 0 0 165px;
+  }
+
+  /* Mood album card: vertical stack with artwork on top, title/subtitle underneath */
+  #home-mood-albums-section .album-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 165px;
+    min-width: 165px;
+    max-width: 165px;
+  }
+  #home-mood-albums-section .album-card > button {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+  }
+  #home-mood-albums-section .album-card .w-full.aspect-square {
+    position: relative;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+  #home-mood-albums-section .album-card .absolute.inset-0.flex.items-end.justify-end {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    display: flex;
+    gap: 6px;
+    z-index: 10;
+  }
+
 /* Calm Albums Page: Underline Tabs, Artist Circles & Soft Mood Tiles */
 .calm-album-tabs {
   display: flex;
