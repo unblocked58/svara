@@ -815,8 +815,25 @@
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     width: 100%;
+    margin-left: -0.75rem;
+    margin-right: -0.75rem;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+    padding-bottom: 0.5rem;
+    scroll-padding-left: 0.75rem;
+    scroll-padding-right: 0.75rem;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+  }
+  @media (min-width: 640px) {
+    .svara-mood-shelf {
+      margin-left: -1rem;
+      margin-right: -1rem;
+      padding-left: 1rem;
+      padding-right: 1rem;
+      scroll-padding-left: 1rem;
+      scroll-padding-right: 1rem;
+    }
   }
   .svara-mood-shelf::-webkit-scrollbar {
     display: none;
