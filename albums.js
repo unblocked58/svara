@@ -1344,19 +1344,17 @@
     const countTxt = album.count > 0 ? `${album.count} songs` : 'Curated Mood';
     const tint = album.accentColor || '#4A7C59';
     return `
-      <div class="svara-mood-card">
-        <button type="button" data-album-key="${safeKey}" onclick="openSmartAlbum(this.dataset.albumKey)" class="svara-press w-full text-left">
-          <div class="svara-mood-art" style="background:linear-gradient(135deg, ${tint}33, rgba(16,20,18,0.85));">
-            ${album.count >= 4 ? renderMosaicOrImgHtml(album, 'w-full h-full object-cover', false) : renderImgTag(album, 'w-full h-full object-cover', false)}
-            <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-full text-[9px] font-bold tracking-wide bg-black/65 text-white backdrop-blur-sm">MOOD</span>
-            <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-black/60 text-white backdrop-blur-sm">${escapeHtmlSafe(countTxt)}</span>
-          </div>
-          <div class="svara-mood-meta">
-            <div class="text-[13px] font-semibold leading-snug truncate">${escapeHtmlSafe(album.title)}</div>
-            <div class="text-[11px] text-mut truncate">${escapeHtmlSafe(album.subtitle || album.searchQuery || 'Mood mix')}</div>
-          </div>
-        </button>
-      </div>
+      <button type="button" data-album-key="${safeKey}" onclick="openSmartAlbum(this.dataset.albumKey)" class="svara-mood-card svara-carousel-card svara-press group surface border border-soft rounded-2xl p-2.5 text-left hover:shadow-md transition-all space-y-2 w-full">
+        <div class="svara-mood-art relative aspect-square rounded-xl overflow-hidden subtle-bg" style="background:linear-gradient(135deg, ${tint}33, rgba(16,20,18,0.85));">
+          ${album.count >= 4 ? renderMosaicOrImgHtml(album, 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-300', false) : renderImgTag(album, 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-300', false)}
+          <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/65 text-white text-[9px] font-semibold">MOOD</span>
+          <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/60 text-white text-[9px] font-semibold">${escapeHtmlSafe(countTxt)}</span>
+        </div>
+        <div class="svara-mood-meta">
+          <div class="text-xs font-semibold truncate">${escapeHtmlSafe(album.title)}</div>
+          <div class="text-[11px] text-mut truncate">${escapeHtmlSafe(album.subtitle || album.searchQuery || 'Mood mix')}</div>
+        </div>
+      </button>
     `;
   }
 

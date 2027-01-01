@@ -839,32 +839,25 @@
     display: none;
   }
 
-  /* Mood album card: vertical stack with artwork on top, title/subtitle underneath */
+  /* Mood album card: uses the same glass frame as New Songs (.svara-carousel-card) */
   .svara-mood-card {
-    flex: 0 0 168px !important;
-    width: 168px !important;
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 8px;
-    flex-shrink: 0;
-    background-color: var(--bg-surface);
-    border: 1px solid var(--border-soft);
-    border-radius: 20px;
-    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
     box-sizing: border-box;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.1s ease;
   }
-  .svara-mood-card:hover {
-    border-color: color-mix(in srgb, var(--accent) 40%, var(--border-soft));
-    box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.25);
-    transform: translateY(-1px);
+
+  .svara-mood-shelf > .svara-mood-card {
+    flex: 0 0 168px;
+    width: 168px;
+    scroll-snap-align: start;
   }
 
   .svara-mood-art {
-    position: relative !important;
-    width: 168px !important;
-    height: 168px !important;
-    border-radius: 16px;
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
     overflow: hidden;
   }
 
