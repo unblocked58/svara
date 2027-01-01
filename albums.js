@@ -1341,7 +1341,7 @@
 
   function renderMoodAlbumCardHtml(album) {
     const safeKey = escapeHtmlSafe(album.key);
-    const countTxt = album.count > 0 ? `${album.count} songs` : 'Curated Mood';
+    const countTxt = album.count > 0 ? `${album.count} song${album.count === 1 ? '' : 's'}` : 'Curated Mood';
     const tint = album.accentColor || '#4A7C59';
     return `
       <button type="button" data-album-key="${safeKey}" onclick="openSmartAlbum(this.dataset.albumKey)" class="svara-mood-card svara-carousel-card svara-press group surface border border-soft rounded-2xl p-2.5 text-left hover:shadow-md transition-all space-y-2 w-full">

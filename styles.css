@@ -258,8 +258,8 @@
     }
 
     #main-scroll {
-      padding-left: var(--safe-left);
-      padding-right: var(--safe-right);
+      padding-left: calc(12px + var(--safe-left));
+      padding-right: calc(12px + var(--safe-right));
       padding-bottom: calc(124px + var(--safe-bottom)) !important;
     }
 
@@ -342,6 +342,13 @@
       height: 38px !important;
       min-width: 38px !important;
       flex-shrink: 0 !important;
+    }
+  }
+
+  @media (min-width: 640px) and (max-width: 768px) {
+    #main-scroll {
+      padding-left: calc(16px + var(--safe-left));
+      padding-right: calc(16px + var(--safe-right));
     }
   }
 
@@ -814,7 +821,6 @@
     gap: 16px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
-    width: 100%;
     margin-left: -0.75rem;
     margin-right: -0.75rem;
     padding-left: 0.75rem;
