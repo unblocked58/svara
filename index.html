@@ -62,7 +62,7 @@
     })();
   </script>
   <link rel="stylesheet" href="./tokens.css?v=20270101a" />
-  <link rel="stylesheet" href="./styles.css?v=20261228d" />
+  <link rel="stylesheet" href="./styles.css?v=20261228e" />
   <link rel="stylesheet" href="./motion.css?v=20261230c" />
   <link rel="stylesheet" href="./customize.css?v=20261225f" />
   <link rel="stylesheet" href="./pro-features.css?v=20261229a" />
@@ -71,7 +71,7 @@
   <script src="./elastic-search.js?v=20261228a"></script>
   <script src="./smart-search.js?v=20261228b"></script>
   <script src="./community-albums.js?v=20261230c"></script>
-  <script src="./albums.js?v=20261230e"></script>
+  <script src="./albums.js?v=20261230f"></script>
   <script src="./customize.js?v=20261226i"></script>
   <script src="./ferrofluid.js?v=20261230c"></script>
   <script src="./beta-ai.js?v=20261225f"></script>
@@ -5092,8 +5092,8 @@
                   </div>
                   <button type="button" onclick="state.view='albums';state.albumsTab='mood';state.activeAlbumKey=null;updateNavActive();renderCurrentView();" class="text-xs font-medium text-[var(--accent)] shrink-0">See all</button>
                 </div>
-                <div class="svara-carousel flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-3 sm:-mx-4 px-3 sm:px-4 scroll-px-3 sm:scroll-px-4">
-                  ${moodList.map(m => `<div class="shrink-0 w-40 sm:w-44">${window.SvaraAlbums.renderMoodAlbumCardHtml(m)}</div>`).join('')}
+                <div class="svara-mood-shelf">
+                  ${moodList.map(m => window.SvaraAlbums.renderMoodAlbumCardHtml(m)).join('')}
                 </div>
               </section>
             `;

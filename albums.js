@@ -1344,18 +1344,18 @@
     const countTxt = album.count > 0 ? `${album.count} songs` : 'Curated Mood';
     const tint = album.accentColor || '#4A7C59';
     return `
-      <div class="album-card group surface border border-soft rounded-2xl p-2.5 flex flex-col gap-2 min-w-0">
-        <button type="button" data-album-key="${safeKey}" onclick="openSmartAlbum(this.dataset.albumKey)" class="svara-press w-full text-left space-y-2">
-          <div class="w-full aspect-square rounded-xl overflow-hidden bg-[var(--bg-subtle)] relative border border-soft" style="background:linear-gradient(135deg, ${tint}33, rgba(16,20,18,0.85));">
+      <div class="svara-mood-card">
+        <button type="button" data-album-key="${safeKey}" onclick="openSmartAlbum(this.dataset.albumKey)" class="svara-press w-full text-left">
+          <div class="svara-mood-art" style="background:linear-gradient(135deg, ${tint}33, rgba(16,20,18,0.85));">
             ${album.count >= 4 ? renderMosaicOrImgHtml(album, 'w-full h-full object-cover', false) : renderImgTag(album, 'w-full h-full object-cover', false)}
             <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-full text-[9px] font-bold tracking-wide bg-black/65 text-white backdrop-blur-sm">MOOD</span>
             <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-black/60 text-white backdrop-blur-sm">${escapeHtmlSafe(countTxt)}</span>
-            <div class="absolute inset-0 flex items-end justify-end p-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 ease-out">
-              <button type="button" onclick="event.stopPropagation(); playSmartAlbum('${safeKey}')" class="svara-press w-8 h-8 rounded-full accent-bg text-[var(--accent-ink,#0D1610)] flex items-center justify-center text-xs shadow-lg hover:scale-110 transition-transform" aria-label="Play ${escapeHtmlSafe(album.title)}" title="Play"><i data-lucide="play" class="w-3.5 h-3.5"></i></button>
-              <button type="button" onclick="event.stopPropagation(); shuffleSmartAlbum('${safeKey}')" class="svara-press w-8 h-8 rounded-full subtle-bg border border-soft text-sec flex items-center justify-center text-xs ml-1.5 shadow-lg hover:scale-110 transition-transform" aria-label="Shuffle ${escapeHtmlSafe(album.title)}" title="Shuffle"><i data-lucide="shuffle" class="w-3.5 h-3.5"></i></button>
+            <div class="svara-mood-overlay">
+              <button type="button" onclick="event.stopPropagation(); playSmartAlbum('${safeKey}')" class="svara-mood-btn svara-press accent-bg text-[var(--accent-ink,#0D1610)]" aria-label="Play ${escapeHtmlSafe(album.title)}" title="Play"><i data-lucide="play" class="w-3.5 h-3.5"></i></button>
+              <button type="button" onclick="event.stopPropagation(); shuffleSmartAlbum('${safeKey}')" class="svara-mood-btn svara-press subtle-bg border border-soft text-sec" aria-label="Shuffle ${escapeHtmlSafe(album.title)}" title="Shuffle"><i data-lucide="shuffle" class="w-3.5 h-3.5"></i></button>
             </div>
           </div>
-          <div class="min-w-0 px-0.5">
+          <div class="svara-mood-meta">
             <div class="text-[13px] font-semibold leading-snug truncate">${escapeHtmlSafe(album.title)}</div>
             <div class="text-[11px] text-mut truncate">${escapeHtmlSafe(album.subtitle || album.searchQuery || 'Mood mix')}</div>
           </div>

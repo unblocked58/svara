@@ -806,54 +806,65 @@
     min-width: 0;
   }
 
-  /* Mood Albums shelf: horizontal scroll row of cards (fallback for missing Tailwind utilities) */
-  #home-mood-albums-section .svara-carousel {
-    display: flex;
-    flex-direction: row;
-    gap: 1rem;
+  /* Mood Albums shelf: horizontal scroll row of cards */
+  .svara-mood-shelf {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    gap: 16px;
     overflow-x: auto;
-    overflow-y: hidden;
     scroll-snap-type: x mandatory;
+    width: 100%;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
-  #home-mood-albums-section .svara-carousel::-webkit-scrollbar {
+  .svara-mood-shelf::-webkit-scrollbar {
     display: none;
-  }
-  #home-mood-albums-section .svara-carousel > * {
-    scroll-snap-align: start;
-    flex-shrink: 0;
-    flex: 0 0 165px;
   }
 
   /* Mood album card: vertical stack with artwork on top, title/subtitle underneath */
-  #home-mood-albums-section .album-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    width: 165px;
-    min-width: 165px;
-    max-width: 165px;
+  .svara-mood-card {
+    flex: 0 0 168px !important;
+    width: 168px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px;
+    flex-shrink: 0;
   }
-  #home-mood-albums-section .album-card > button {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    width: 100%;
+
+  .svara-mood-art {
+    position: relative !important;
+    width: 168px !important;
+    height: 168px !important;
+    border-radius: 16px;
+    overflow: hidden;
   }
-  #home-mood-albums-section .album-card .w-full.aspect-square {
-    position: relative;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1 / 1;
-  }
-  #home-mood-albums-section .album-card .absolute.inset-0.flex.items-end.justify-end {
-    position: absolute;
+
+  .svara-mood-overlay {
+    position: absolute !important;
     bottom: 8px;
     right: 8px;
-    display: flex;
+    display: flex !important;
+    flex-direction: row !important;
     gap: 6px;
-    z-index: 10;
+    z-index: 2;
+  }
+
+  .svara-mood-btn {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .svara-mood-meta {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
   }
 
 /* Calm Albums Page: Underline Tabs, Artist Circles & Soft Mood Tiles */
