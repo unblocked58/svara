@@ -782,6 +782,30 @@
     display: block;
   }
 
+  /* Horizontal scroll shelves for Home page album/track cards */
+  .svara-carousel {
+    display: flex;
+    gap: var(--svara-carousel-gap, 0.75rem);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .svara-carousel::-webkit-scrollbar {
+    display: none;
+  }
+  .svara-carousel > * {
+    scroll-snap-align: start;
+    flex-shrink: 0;
+  }
+
+  .svara-carousel-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
 /* Calm Albums Page: Underline Tabs, Artist Circles & Soft Mood Tiles */
 .calm-album-tabs {
   display: flex;
