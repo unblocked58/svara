@@ -1350,10 +1350,6 @@
             ${album.count >= 4 ? renderMosaicOrImgHtml(album, 'w-full h-full object-cover', false) : renderImgTag(album, 'w-full h-full object-cover', false)}
             <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-full text-[9px] font-bold tracking-wide bg-black/65 text-white backdrop-blur-sm">MOOD</span>
             <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-black/60 text-white backdrop-blur-sm">${escapeHtmlSafe(countTxt)}</span>
-            <div class="svara-mood-overlay">
-              <button type="button" onclick="event.stopPropagation(); playSmartAlbum('${safeKey}')" class="svara-mood-btn svara-press accent-bg text-[var(--accent-ink,#0D1610)]" aria-label="Play ${escapeHtmlSafe(album.title)}" title="Play"><i data-lucide="play" class="w-3.5 h-3.5"></i></button>
-              <button type="button" onclick="event.stopPropagation(); shuffleSmartAlbum('${safeKey}')" class="svara-mood-btn svara-press subtle-bg border border-soft text-sec" aria-label="Shuffle ${escapeHtmlSafe(album.title)}" title="Shuffle"><i data-lucide="shuffle" class="w-3.5 h-3.5"></i></button>
-            </div>
           </div>
           <div class="svara-mood-meta">
             <div class="text-[13px] font-semibold leading-snug truncate">${escapeHtmlSafe(album.title)}</div>
