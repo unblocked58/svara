@@ -5,23 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
   <title>Svara Admin Control Center — Complete Telemetry, Cloudflare &amp; Controls</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0b0e0d; --surface: #131917; --subtle: #1a221f; --border: rgba(255,255,255,0.09);
-      --text: #eef3ef; --muted: #93a198; --accent: #74b587; --accent-soft: rgba(116,181,135,0.16);
-      --warn: #e5a93b; --warn-soft: rgba(229,169,59,0.15);
-      --danger: #e26d5a; --danger-soft: rgba(226,109,90,0.16);
+      --bg: #0c0f0e; --surface: #131816; --subtle: #1b211e; --border: rgba(255,255,255,0.09);
+      --text: #eef2ee; --muted: #859289; --accent: #74b587; --accent-soft: rgba(116,181,135,0.16);
+      --warm: #d98e70; --warn: #e5a93b; --warn-soft: rgba(229,169,59,0.15);
+      --danger: #f27370; --danger-soft: rgba(242,115,112,0.16);
       --info: #68b0d8; --info-soft: rgba(104,176,216,0.16);
+      --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+      --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
     }
     html.light {
-      --bg: #f5f3ee; --surface: #ffffff; --subtle: #ece9e1; --border: rgba(0,0,0,0.1);
-      --text: #1b221e; --muted: #5a665f; --accent: #3d6b4a; --accent-soft: rgba(61,107,74,0.12);
-      --warn: #b7791f; --warn-soft: rgba(183,121,31,0.12);
-      --danger: #c53030; --danger-soft: rgba(197,48,48,0.12);
+      --bg: #f7f5f0; --surface: #ffffff; --subtle: #efece4; --border: rgba(36,41,38,0.1);
+      --text: #242926; --muted: #5c655f; --accent: #3e6b4b; --accent-soft: rgba(62,107,75,0.12);
+      --warm: #a85d41; --warn: #b7791f; --warn-soft: rgba(183,121,31,0.12);
+      --danger: #c83e3b; --danger-soft: rgba(200,62,59,0.12);
       --info: #2b6cb0; --info-soft: rgba(43,108,176,0.12);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    body { margin: 0; font-family: var(--font-body); background: var(--bg); color: var(--text); line-height: 1.45; }
+    h1, h2, h3, .brand-title { font-family: var(--font-display); letter-spacing: -0.015em; }
+    code, pre, .kpi-val { font-family: var(--font-mono); }
     .shell { display: flex; min-height: 100vh; }
     .sidebar { width: 248px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); padding: 18px 12px; display: flex; flex-direction: column; gap: 6px; position: sticky; top: 0; height: 100vh; }
     .main { flex: 1; min-width: 0; padding: 20px 22px 72px; max-width: 1440px; }

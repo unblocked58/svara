@@ -126,11 +126,17 @@
       base[2] + (rgb[2] - base[2]) * t
     ];
     document.documentElement.style.setProperty('--ambient-rgb', rgbToStr(mixed));
+    if (window.SvaraFerrofluid && typeof window.SvaraFerrofluid.syncTheme === 'function') {
+      window.SvaraFerrofluid.syncTheme();
+    }
   }
 
   function resetAmbientRgb() {
     const dark = document.documentElement.classList.contains('dark');
     document.documentElement.style.setProperty('--ambient-rgb', rgbToStr(dark ? DEFAULT_DARK_RGB : DEFAULT_LIGHT_RGB));
+    if (window.SvaraFerrofluid && typeof window.SvaraFerrofluid.syncTheme === 'function') {
+      window.SvaraFerrofluid.syncTheme();
+    }
   }
 
   window.svaraSyncAmbient = function (track, isPlaying) {
@@ -437,8 +443,50 @@
     });
   };
 
+  window.svaraAnimateRemove = function (target, opts = {}) {
+    if (!target || prefersReducedMotion()) return;
+    const selector = opts.selector || '.svara-search-album-card, .svara-artist-chip, .svara-track-row, .svara-chip-btn';
+    const items = (target.matches && target.matches(selector))
+      ? [target]
+      : Array.from(target.querySelectorAll(selector));
+    const list = items.length ? items : [target];
+    const duration = Number(opts.durationMs) || 220;
+    list.forEach((el) => {
+      runWaapi(
+        el,
+        [
+          { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+          { opacity: 0, transform: 'translate3d(0, 12px, 0) scale(0.975)' }
+        ],
+        { duration, easing: SPRING_EASE }
+      );
+    });
+  };
+
+  function setupSearchInteractions() {
+    const inp = document.getElementById('global-search-input');
+    const results = document.getElementById('search-suggestions');
+    if (!inp) return;
+    let debounceTimer = null;
+    inp.addEventListener('input', (e) => {
+      const val = e.target.value;
+      clearTimeout(debounceTimer);
+      if (!val) {
+        if (results) results.classList.add('hidden');
+        return;
+      }
+      debounceTimer = setTimeout(() => {
+        if (typeof window.runSearch === 'function') {
+          window.runSearch(val, { recordHistory: false });
+        }
+        if (results) results.classList.remove('hidden');
+      }, 300);
+    }, { passive: true });
+  }
+
   function setupInteractiveRipples() {
     const selector = 'button, .album-card, .svara-carousel-card, .svara-track-row, .svara-search-album-card, .svara-artist-chip, .svara-chip-btn';
+    const posStaticCache = new WeakMap();
     document.addEventListener('pointerdown', (e) => {
       if (prefersReducedMotion()) return;
       const host = e.target && e.target.closest ? e.target.closest(selector) : null;
@@ -446,8 +494,12 @@
       const rect = host.getBoundingClientRect();
       if (rect.width < 18 || rect.height < 18) return;
 
-      const pos = getComputedStyle(host).position;
-      if (pos === 'static') host.classList.add('svara-ripple-host');
+      let needsHost = posStaticCache.get(host);
+      if (needsHost === undefined) {
+        needsHost = getComputedStyle(host).position === 'static';
+        posStaticCache.set(host, needsHost);
+      }
+      if (needsHost) host.classList.add('svara-ripple-host');
 
       const ripple = document.createElement('span');
       ripple.className = 'svara-ripple';
@@ -474,19 +526,28 @@
   function setupDesktopCardTilt() {
     if (prefersReducedMotion() || !window.matchMedia || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     let activeCard = null;
+    let tiltRaf = null;
+    let lastEv = null;
     document.addEventListener('pointermove', (e) => {
-      const card = e.target && e.target.closest ? e.target.closest('.svara-carousel-card, .album-card') : null;
-      if (activeCard && activeCard !== card) {
-        activeCard.style.transform = '';
-        activeCard = null;
-      }
-      if (!card) return;
-      activeCard = card;
-      const r = card.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      const px = (e.clientX - r.left) / r.width - 0.5;
-      const py = (e.clientY - r.top) / r.height - 0.5;
-      card.style.transform = `perspective(700px) translate3d(0, -3px, 0) rotateX(${(-py * 6).toFixed(2)}deg) rotateY(${(px * 6).toFixed(2)}deg)`;
+      lastEv = e;
+      if (tiltRaf) return;
+      tiltRaf = requestAnimationFrame(() => {
+        tiltRaf = null;
+        const ev = lastEv;
+        if (!ev) return;
+        const card = ev.target && ev.target.closest ? ev.target.closest('.svara-carousel-card, .album-card') : null;
+        if (activeCard && activeCard !== card) {
+          activeCard.style.transform = '';
+          activeCard = null;
+        }
+        if (!card) return;
+        activeCard = card;
+        const r = card.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const px = (ev.clientX - r.left) / r.width - 0.5;
+        const py = (ev.clientY - r.top) / r.height - 0.5;
+        card.style.transform = `perspective(700px) translate3d(0, -3px, 0) rotateX(${(-py * 6).toFixed(2)}deg) rotateY(${(px * 6).toFixed(2)}deg)`;
+      });
     }, { passive: true });
     document.addEventListener('pointerout', (e) => {
       if (activeCard && !activeCard.contains(e.relatedTarget)) {
@@ -509,6 +570,15 @@
     }
     if (!preview) return;
 
+    let cachedW = 200;
+    let cachedPillW = 42;
+    let cachedLeft = 0;
+    const measureLayout = () => {
+      cachedW = slider.offsetWidth || 200;
+      cachedPillW = preview.offsetWidth || 42;
+      cachedLeft = slider.offsetLeft || 0;
+    };
+
     const update = (rawPct) => {
       const pct = Math.max(0, Math.min(100, Number(rawPct) || 0));
       const track = (typeof window.getCurrentTrack === 'function') ? window.getCurrentTrack() : null;
@@ -520,16 +590,14 @@
       const mins = Math.floor(sec / 60);
       const secs = Math.floor(sec % 60);
       preview.textContent = `${mins}:${String(secs).padStart(2, '0')}`;
-      const w = slider.offsetWidth || 200;
-      const pillW = preview.offsetWidth || 42;
-      const leftOff = slider.offsetLeft || 0;
-      const x = leftOff + Math.max(0, Math.min(w - pillW, (pct / 100) * w - pillW / 2));
+      const x = cachedLeft + Math.max(0, Math.min(cachedW - cachedPillW, (pct / 100) * cachedW - cachedPillW / 2));
       preview.style.setProperty('--seek-x', `${x.toFixed(1)}px`);
     };
 
     const show = () => {
       slider.classList.add('is-scrubbing');
       preview.classList.add('is-visible');
+      measureLayout();
       update(slider.value);
     };
     const hide = () => {
@@ -544,16 +612,66 @@
     slider.addEventListener('touchend', hide, { passive: true });
   }
 
+  // -------------------------------------------------------------------------
+  // 7. Double-Tap to Like on Track Rows & Album Art (GPU-composited heart burst)
+  // -------------------------------------------------------------------------
+  function setupDoubleTapToLike() {
+    const lastTap = new Map();
+    const heartLayer = document.createElement('div');
+    heartLayer.id = 'svara-heart-burst';
+    heartLayer.style.cssText = 'position:fixed;pointer-events:none;z-index:60;inset:0;';
+    document.body.appendChild(heartLayer);
+
+    function burstHeart(cx, cy) {
+      const heart = document.createElement('div');
+      heart.textContent = '♥';
+      heart.style.cssText = 'position:fixed;left:' + cx + 'px;top:' + cy + 'px;font-size:32px;line-height:1;color:var(--warm,#D98E70);filter:drop-shadow(0 2px 6px rgba(0,0,0,0.45));will-change:transform,opacity;user-select:none;';
+      heartLayer.appendChild(heart);
+      const anim = runWaapi(
+        heart,
+        [
+          { transform: 'translate3d(-50%,-50%,0) scale(0.6)', opacity: 0.95 },
+          { transform: 'translate3d(-50%,-110px,0) scale(1.35)', opacity: 0 }
+        ],
+        { duration: 560, easing: 'cubic-bezier(0.22,1,0.36,1)' }
+      );
+      if (anim) anim.onfinish = () => heart.remove();
+      else setTimeout(() => heart.remove(), 580);
+    }
+
+    document.addEventListener('touchend', (e) => {
+      if (e.touches.length > 0) return;
+      const host = e.target && e.target.closest ? e.target.closest('.svara-track-row, .album-card, .svara-carousel-card') : null;
+      if (!host) return;
+      const now = performance.now();
+      const prev = lastTap.get(host) || 0;
+      if (now - prev < 320) {
+        lastTap.delete(host);
+        burstHeart(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+        const likeBtn = host.querySelector('button[data-like-track-id], [data-like-track-id]');
+        if (likeBtn && typeof likeBtn.click === 'function') likeBtn.click();
+        else {
+          const anyLike = host.querySelector('button[title="Like"]');
+          if (anyLike && typeof anyLike.click === 'function') anyLike.click();
+        }
+        e.preventDefault();
+        return;
+      }
+      lastTap.set(host, now);
+      setTimeout(() => lastTap.delete(host), 400);
+    }, { passive: false });
+  }
+
   function setupBottomPlayerSwipe() {
     const bar = document.querySelector('footer');
     if (!bar) return;
-    let sx = 0, sy = 0, st = 0, ldx = 0, ldy = 0, axis = '', drag = false;
+    let sx = 0, sy = 0, st = 0, ldx = 0, ldy = 0, axis = '', drag = false, moveRaf = null, pendingTransform = '';
     bar.addEventListener('touchstart', (e) => {
       if (e.target.closest('button, input, a') || e.touches.length !== 1) return;
       sx = e.touches[0].clientX;
       sy = e.touches[0].clientY;
       st = performance.now();
-      ldx = 0; ldy = 0; axis = ''; drag = false;
+      ldx = 0; ldy = 0; axis = ''; drag = false; pendingTransform = '';
     }, { passive: true });
     bar.addEventListener('touchmove', (e) => {
       if (!st || e.touches.length !== 1) return;
@@ -565,18 +683,28 @@
       }
       if (axis === 'x') {
         drag = true; ldx = dx;
-        bar.style.transform = `translate3d(${Math.max(-72, Math.min(72, dx * 0.6))}px, 0, 0)`;
+        pendingTransform = `translate3d(${Math.max(-72, Math.min(72, dx * 0.6))}px, 0, 0)`;
       } else if (dy < -10) {
         drag = true; ldy = dy;
-        bar.style.transform = `translate3d(0, ${Math.max(-44, dy * 0.4)}px, 0)`;
+        pendingTransform = `translate3d(0, ${Math.max(-44, dy * 0.4)}px, 0)`;
+      } else {
+        return;
+      }
+      if (!moveRaf) {
+        moveRaf = requestAnimationFrame(() => {
+          moveRaf = null;
+          if (drag && pendingTransform) bar.style.transform = pendingTransform;
+        });
       }
     }, { passive: true });
     const end = () => {
+      if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = null; }
       if (!st) return;
       const dt = Math.max(16, performance.now() - st);
       st = 0;
       if (!drag) return;
       drag = false;
+      pendingTransform = '';
       bar.style.transform = '';
       if (axis === 'x' && (Math.abs(ldx) > 54 || Math.abs(ldx) / dt > 0.4)) {
         if (ldx < 0 && typeof window.playNext === 'function') window.playNext();
@@ -621,7 +749,7 @@
     const np = document.getElementById('now-playing-modal');
     const body = document.getElementById('np-body');
     if (!np || !body) return;
-    let startY = 0, startX = 0, startTime = 0, lastDy = 0, eligible = false, dragging = false;
+    let startY = 0, startX = 0, startTime = 0, lastDy = 0, eligible = false, dragging = false, npMoveRaf = null, cachedVh = 800;
     np.addEventListener('touchstart', (e) => {
       if (!np.classList.contains('is-open') || e.touches.length !== 1) return;
       if (e.target.closest('input[type="range"], #np-lyrics-scroll, button')) { eligible = false; return; }
@@ -630,6 +758,7 @@
       if (!eligible) return;
       startY = e.touches[0].clientY; startX = e.touches[0].clientX;
       startTime = performance.now(); lastDy = 0; dragging = false;
+      cachedVh = window.innerHeight || 800;
     }, { passive: true });
     np.addEventListener('touchmove', (e) => {
       if (!eligible || e.touches.length !== 1) return;
@@ -642,13 +771,19 @@
       if (dy < 0) return;
       lastDy = dy;
       if (e.cancelable) e.preventDefault();
-      const vh = window.innerHeight || 800;
-      const progress = Math.min(1, dy / vh);
-      np.classList.add('is-dragging');
-      np.style.transform = `translate3d(0, ${dy}px, 0) scale(${1 - progress * 0.045})`;
-      np.style.opacity = String(Math.max(0.45, 1 - progress * 0.55));
+      if (!npMoveRaf) {
+        npMoveRaf = requestAnimationFrame(() => {
+          npMoveRaf = null;
+          if (!dragging) return;
+          const progress = Math.min(1, lastDy / cachedVh);
+          np.classList.add('is-dragging');
+          np.style.transform = `translate3d(0, ${lastDy}px, 0) scale(${1 - progress * 0.045})`;
+          np.style.opacity = String(Math.max(0.45, 1 - progress * 0.55));
+        });
+      }
     }, { passive: false });
     const finishDismiss = () => {
+      if (npMoveRaf) { cancelAnimationFrame(npMoveRaf); npMoveRaf = null; }
       if (!eligible) return;
       eligible = false;
       const dt = Math.max(16, performance.now() - startTime);
@@ -670,6 +805,8 @@
     setupScrollReveal();
     setupInteractiveRipples();
     setupDesktopCardTilt();
+    setupDoubleTapToLike();
+    setupSearchInteractions();
     setupSearchBarMotion();
     setupSeekbarPreview('np-seek-slider', 'np-seek-preview');
     setupSeekbarPreview('seek-slider', 'seek-preview');

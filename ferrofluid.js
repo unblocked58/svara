@@ -843,9 +843,30 @@
   let curCoreDark = 1;
   let curGlass = cfg.glass / 100;
   let lastNativeAnalysisState = null;
+  let cachedThemeTarget = null;
 
   let world = createPhysicsBodies();
   let pointerState = { active: false, mode: 'mouse', x: 0, y: 0, tx: 0, ty: 0, vx: 0, vy: 0, lastX: 0, lastY: 0, strength: 0, lastMoveMs: 0 };
+  let webAodBrightDragging = false;
+  let pointerMoveRaf = null;
+  let pendingPointerMove = null;
+  function clearPointerAttractor(resetImmediate) {
+    pendingPointerMove = null;
+    if (pointerMoveRaf && typeof root.cancelAnimationFrame === 'function') {
+      root.cancelAnimationFrame(pointerMoveRaf);
+      pointerMoveRaf = null;
+    }
+    pointerState.active = false;
+    pointerState.vx = 0;
+    pointerState.vy = 0;
+    pointerState.tx = 0;
+    pointerState.ty = 0;
+    if (resetImmediate) {
+      pointerState.x = 0;
+      pointerState.y = 0;
+      pointerState.strength = 0;
+    }
+  }
   let pendingScrollImpulse = 0;
   let lastScrollTop = 0;
 
@@ -882,6 +903,13 @@
     }
     const html = doc.documentElement;
     const isDark = html.classList.contains('dark');
+    if (typeof root.getComputedStyle !== 'function') {
+      return {
+        primary: isDark ? [116, 181, 135] : [62, 107, 75],
+        secondary: [46, 79, 66],
+        isDark
+      };
+    }
     const cs = root.getComputedStyle(html);
     const themePri = parseRgbString(cs.getPropertyValue('--theme-ambient-rgb'), isDark ? [116, 181, 135] : [62, 107, 75]);
     const themeSec = parseRgbString(cs.getPropertyValue('--theme-ambient-sec-rgb'), [46, 79, 66]);
@@ -1191,13 +1219,17 @@
       pointerState.vy = 0;
     }
 
-    // Smooth laptop mouse tracking & natural decay once cursor rests
+    // Smooth cursor tracking & natural decay back to neutral center on release
     const ptrFollow = 1 - Math.exp(-14.0 * clamp(dt, 0.004, 0.08));
+    if (!pointerState.active) {
+      pointerState.tx = 0;
+      pointerState.ty = 0;
+    }
     pointerState.x += (pointerState.tx - pointerState.x) * ptrFollow;
     pointerState.y += (pointerState.ty - pointerState.y) * ptrFollow;
     const idleAgeMs = nowMs - (pointerState.lastMoveMs || 0);
-    const targetPtrStr = (allowInteractive && pointerState.active && (pointerState.mode !== 'mouse' || idleAgeMs < 1400)) ? 1 : 0;
-    const ptrRate = targetPtrStr > pointerState.strength ? 10.0 : 2.6;
+    const targetPtrStr = (allowInteractive && pointerState.active && (pointerState.mode !== 'mouse' ? idleAgeMs < 3500 : idleAgeMs < 1400)) ? 1 : 0;
+    const ptrRate = targetPtrStr > pointerState.strength ? 10.0 : 4.2;
     pointerState.strength += (targetPtrStr - pointerState.strength) * (1 - Math.exp(-ptrRate * clamp(dt, 0.004, 0.08)));
 
     const bounds = getChamberBounds();
@@ -1217,7 +1249,7 @@
     pointerState.vx *= vDecay;
     pointerState.vy *= vDecay;
 
-    const theme = readThemeTarget();
+    const theme = cachedThemeTarget || (cachedThemeTarget = readThemeTarget());
     const cLerp = 1 - Math.exp(-3.6 * clamp(dt, 0.004, 0.08));
     curPrimaryRgb = mixRgb(curPrimaryRgb, theme.primary, cLerp);
     curSecRgb = mixRgb(curSecRgb, theme.secondary, cLerp);
@@ -1335,6 +1367,7 @@
 
   function startLoop() {
     if ((!cfg.enabled && !isOverlayFluidNeeded()) || !ensureCanvas()) return;
+    cachedThemeTarget = readThemeTarget();
     if (root.document && root.document.hidden) {
       syncNativeAnalysisFlag(false);
       return;
@@ -1532,7 +1565,7 @@
       </div>
       <div class="web-aod-ui space-y-5 pb-1" onclick="event.stopPropagation()">
         <div class="space-y-1 px-2">
-          <div id="web-aod-title" class="text-lg font-semibold truncate">Ready to play</div>
+          <div id="web-aod-title" class="text-lg font-semibold truncate font-display">Ready to play</div>
           <div id="web-aod-artist" class="text-xs text-white/60 truncate">Pick a song in Svara</div>
         </div>
         <div class="flex items-center justify-center gap-6">
@@ -1546,9 +1579,9 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
           </button>
         </div>
-        <div class="flex flex-col items-center gap-2.5">
+        <div class="flex flex-col items-center gap-2">
           <button type="button" onclick="window.SvaraFerrofluid.closeWebAod()" class="web-aod-exit-pill">Open Svara ↗</button>
-          <div class="text-[11px] text-white/40">Slide right edge ↕ for brightness • Double-tap anywhere to exit</div>
+          <div class="text-[11px] text-white/40 tracking-wide">Edge slide ↕ brightness • Double-tap to exit</div>
         </div>
       </div>
     `;
@@ -1567,14 +1600,18 @@
     if (brightZone) {
       brightZone.addEventListener('pointerdown', (e) => {
         brightDragging = true;
+        webAodBrightDragging = true;
         brightStartY = e.clientY;
         brightStartVal = webAodBrightness;
+        clearPointerAttractor(false);
+        brightZone.classList.add('is-adjusting');
         try { brightZone.setPointerCapture(e.pointerId); } catch (_) {}
         showHud();
         e.stopPropagation();
       });
       brightZone.addEventListener('pointermove', (e) => {
         if (!brightDragging) return;
+        clearPointerAttractor(false);
         const h = Math.max(240, el.clientHeight || root.innerHeight || 600);
         const dy = e.clientY - brightStartY;
         const next = clamp(brightStartVal + (-dy / (h * 0.52)), 0.12, 1.0);
@@ -1583,14 +1620,27 @@
         e.stopPropagation();
       });
       const finishBright = (e) => {
+        webAodBrightDragging = false;
+        clearPointerAttractor(false);
         if (!brightDragging) return;
         brightDragging = false;
+        brightZone.classList.remove('is-adjusting');
+        if (e && e.pointerId !== undefined) {
+          try {
+            if (brightZone.hasPointerCapture && brightZone.hasPointerCapture(e.pointerId)) {
+              brightZone.releasePointerCapture(e.pointerId);
+            }
+          } catch (_) {}
+        }
         applyWebAodBrightness(webAodBrightness, true);
         showHud();
         if (e) e.stopPropagation();
       };
       brightZone.addEventListener('pointerup', finishBright);
       brightZone.addEventListener('pointercancel', finishBright);
+      brightZone.addEventListener('lostpointercapture', finishBright);
+      brightZone.addEventListener('touchend', finishBright, { passive: true });
+      brightZone.addEventListener('touchcancel', finishBright, { passive: true });
     }
     applyWebAodBrightness(webAodBrightness, false);
     let lastTapAt = 0;
@@ -1614,6 +1664,8 @@
     if (typeof root.closeAiDrawer === 'function') root.closeAiDrawer();
     const el = ensureWebAodModal();
     if (!el) return;
+    webAodBrightDragging = false;
+    clearPointerAttractor(true);
     webAodOpen = true;
     syncWebAodUI();
     el.classList.add('is-open');
@@ -1634,6 +1686,8 @@
 
   function closeWebAod() {
     webAodOpen = false;
+    webAodBrightDragging = false;
+    clearPointerAttractor(true);
     const doc = root.document;
     const el = doc && typeof doc.getElementById === 'function' ? doc.getElementById('svara-web-aod') : null;
     if (el) el.classList.remove('is-open');
@@ -1745,6 +1799,7 @@
   }
 
   function syncTheme() {
+    cachedThemeTarget = readThemeTarget();
     if (cfg.enabled && prefersReducedMotion()) renderFrame(0.016);
   }
 
@@ -1778,7 +1833,12 @@
       }
       world.rippleAmp = clamp(world.rippleAmp + 0.015, 0.004, 0.095);
     };
+    const isBrightZoneTarget = (t) => Boolean(t && ((t.id === 'web-aod-bright-zone') || (typeof t.closest === 'function' && t.closest('#web-aod-bright-zone'))));
     doc.addEventListener('pointerdown', (e) => {
+      if (webAodBrightDragging || isBrightZoneTarget(e.target)) {
+        clearPointerAttractor(false);
+        return;
+      }
       if ((!cfg.enabled && !webAodOpen) || isNonInteractiveOverlay() || !cfg.touchWaves || !viewW || !viewH) return;
       const nowMs = root.performance ? root.performance.now() : Date.now();
       const p = toUv(e.clientX, e.clientY);
@@ -1794,11 +1854,14 @@
       pointerState.lastMoveMs = nowMs;
       spawnTapRipple(e.clientX, e.clientY, isMouse);
     }, { passive: true });
-    doc.addEventListener('pointermove', (e) => {
-      if ((!cfg.enabled && !webAodOpen) || isNonInteractiveOverlay() || !cfg.touchWaves || !viewW || !viewH) return;
+    const flushPointerMove = () => {
+      pointerMoveRaf = null;
+      const ev = pendingPointerMove;
+      pendingPointerMove = null;
+      if (webAodBrightDragging || !ev || (!cfg.enabled && !webAodOpen) || isNonInteractiveOverlay() || !cfg.touchWaves || !viewW || !viewH) return;
       const nowMs = root.performance ? root.performance.now() : Date.now();
-      const p = toUv(e.clientX, e.clientY);
-      const isMouse = e.pointerType === 'mouse' || (!e.pointerType && root.matchMedia && root.matchMedia('(pointer: fine)').matches);
+      const p = toUv(ev.clientX, ev.clientY);
+      const isMouse = ev.pointerType === 'mouse' || (!ev.pointerType && root.matchMedia && root.matchMedia('(pointer: fine)').matches);
       if (pointerState.active) {
         pointerState.vx = clamp((p.x - pointerState.lastX) * 20, -2.8, 2.8);
         pointerState.vy = clamp((p.y - pointerState.lastY) * 20, -2.8, 2.8);
@@ -1813,16 +1876,32 @@
       pointerState.lastX = p.x;
       pointerState.lastY = p.y;
       pointerState.lastMoveMs = nowMs;
+    };
+    doc.addEventListener('pointermove', (e) => {
+      if (webAodBrightDragging || isBrightZoneTarget(e.target)) return;
+      if ((!cfg.enabled && !webAodOpen) || isNonInteractiveOverlay() || !cfg.touchWaves || !viewW || !viewH) return;
+      pendingPointerMove = { clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType };
+      if (!pointerMoveRaf) {
+        pointerMoveRaf = typeof root.requestAnimationFrame === 'function'
+          ? root.requestAnimationFrame(flushPointerMove)
+          : (flushPointerMove(), null);
+      }
     }, { passive: true });
     doc.addEventListener('pointerup', (e) => {
-      if (!e || e.pointerType !== 'mouse') pointerState.active = false;
+      if (!e || e.pointerType !== 'mouse') clearPointerAttractor(false);
     }, { passive: true });
-    doc.addEventListener('pointerleave', () => { pointerState.active = false; }, { passive: true });
+    doc.addEventListener('pointercancel', () => {
+      clearPointerAttractor(false);
+    }, { passive: true });
+    doc.addEventListener('pointerleave', () => { clearPointerAttractor(false); }, { passive: true });
     doc.addEventListener('mouseout', (e) => {
-      if (!e.relatedTarget && !e.toElement) pointerState.active = false;
+      if (!e.relatedTarget && !e.toElement) clearPointerAttractor(false);
     }, { passive: true });
     if (root.addEventListener) {
-      root.addEventListener('blur', () => { pointerState.active = false; }, { passive: true });
+      root.addEventListener('blur', () => {
+        webAodBrightDragging = false;
+        clearPointerAttractor(false);
+      }, { passive: true });
     }
 
     const scroller = doc.getElementById('main-scroll');
@@ -1849,12 +1928,15 @@
     syncDomControls();
 
     const initial = readThemeTarget();
+    cachedThemeTarget = initial;
     curPrimaryRgb = initial.primary;
     curSecRgb = initial.secondary;
     curCoreDark = initial.isDark ? 1 : 0;
 
     root.addEventListener('resize', resize, { passive: true });
     root.document.addEventListener('visibilitychange', () => {
+      webAodBrightDragging = false;
+      clearPointerAttractor(true);
       if (root.document.hidden) stopLoop();
       else if (cfg.enabled || isOverlayFluidNeeded()) startLoop();
     });

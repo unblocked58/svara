@@ -1254,15 +1254,31 @@
     return count > 0 ? `★ ${Number(avg).toFixed(1)} • ${count}` : 'Not rated yet';
   }
 
+  function getAlbumPrimaryArtist(album) {
+    if (!album || !Array.isArray(album.tracks) || !album.tracks.length) return '';
+    if (album.category === 'singer' || album.category === 'mood' || album.category === 'language' || album.category === 'era' || album.isCommunity) return '';
+    const counts = new Map();
+    album.tracks.forEach(t => {
+      extractCleanArtists(t && t.artist).forEach(name => {
+        counts.set(name, (counts.get(name) || 0) + 1);
+      });
+    });
+    if (!counts.size) return '';
+    const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+    return sorted.length > 2 ? `${sorted[0][0]} & others` : sorted.map(x => x[0]).join(', ');
+  }
+
   function renderAlbumCardHtml(album) {
     const safeKey = escapeHtmlSafe(album.key);
     const badge = album.isCommunity
       ? (album.isPublic ? 'PUBLIC' : 'PRIVATE')
       : (album.releaseType && ['ALBUM', 'EP', 'OST', 'SINGLE', 'SMART MIX'].includes(album.releaseType) ? album.releaseType : '');
 
+    const primaryArtist = getAlbumPrimaryArtist(album);
     const subLine = album.isCommunity
       ? `by ${album.creatorName || 'Listener'} • ${formatDateSafe(album.createdAt)}`
       : [
+          primaryArtist,
           `${album.count} song${album.count === 1 ? '' : 's'}`,
           album.maxYear >= 1950 ? String(album.maxYear) : (album.totalSec > 0 ? formatDuration(album.totalSec) : '')
         ].filter(Boolean).join(' • ');
@@ -1273,13 +1289,17 @@
 
     return `
       <button type="button" data-album-key="${safeKey}" onclick="openSmartAlbum(this.dataset.albumKey)" class="album-card svara-press group text-left flex flex-col gap-2 min-w-0">
-        <div class="w-full aspect-square rounded-2xl overflow-hidden bg-[var(--bg-subtle)] relative border border-soft">
+        <div class="w-full aspect-square rounded-2xl overflow-hidden bg-[var(--bg-subtle)] relative border border-soft group-focus-within:outline-none">
           ${renderMosaicOrImgHtml(album, 'w-full h-full object-cover', false)}
           ${badge ? `<span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-full text-[9px] font-bold tracking-wide bg-black/65 text-white backdrop-blur-sm">${escapeHtmlSafe(badge)}</span>` : ''}
-          ${!album.isCommunity && album.qualityScore >= 78 ? `<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-black/60 text-white backdrop-blur-sm">${album.qualityScore}</span>` : ''}
+          ${!album.isCommunity && album.qualityScore >= 78 ? `<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-full text-[9px] font-semibold font-mono tabular-nums bg-black/60 text-white backdrop-blur-sm">${album.qualityScore}</span>` : ''}
+          <div class="absolute inset-0 flex items-end justify-end p-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 ease-out">
+            <button type="button" onclick="event.stopPropagation(); playSmartAlbum('${safeKey}')" class="svara-press w-8 h-8 rounded-full accent-bg text-[var(--accent-ink,#0D1610)] flex items-center justify-center text-xs shadow-lg hover:scale-110 transition-transform" aria-label="Play ${escapeHtmlSafe(album.title)}" title="Play"><i data-lucide="play" class="w-3.5 h-3.5"></i></button>
+            <button type="button" onclick="event.stopPropagation(); shuffleSmartAlbum('${safeKey}')" class="svara-press w-8 h-8 rounded-full subtle-bg border border-soft text-sec flex items-center justify-center text-xs ml-1.5 shadow-lg hover:scale-110 transition-transform" aria-label="Shuffle ${escapeHtmlSafe(album.title)}" title="Shuffle"><i data-lucide="shuffle" class="w-3.5 h-3.5"></i></button>
+          </div>
         </div>
         <div class="min-w-0 px-0.5">
-          <div class="text-[13px] font-semibold leading-snug truncate">${escapeHtmlSafe(album.title)}</div>
+          <div class="text-[13px] font-semibold font-display leading-snug truncate">${escapeHtmlSafe(album.title)}</div>
           <div class="text-[11px] text-mut truncate">${escapeHtmlSafe(subLine)}</div>
           ${ratingLine}
         </div>
@@ -1330,6 +1350,10 @@
             ${album.count >= 4 ? renderMosaicOrImgHtml(album, 'w-full h-full object-cover', false) : renderImgTag(album, 'w-full h-full object-cover', false)}
             <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-full text-[9px] font-bold tracking-wide bg-black/65 text-white backdrop-blur-sm">MOOD</span>
             <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-black/60 text-white backdrop-blur-sm">${escapeHtmlSafe(countTxt)}</span>
+            <div class="absolute inset-0 flex items-end justify-end p-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 ease-out">
+              <button type="button" onclick="event.stopPropagation(); playSmartAlbum('${safeKey}')" class="svara-press w-8 h-8 rounded-full accent-bg text-[var(--accent-ink,#0D1610)] flex items-center justify-center text-xs shadow-lg hover:scale-110 transition-transform" aria-label="Play ${escapeHtmlSafe(album.title)}" title="Play"><i data-lucide="play" class="w-3.5 h-3.5"></i></button>
+              <button type="button" onclick="event.stopPropagation(); shuffleSmartAlbum('${safeKey}')" class="svara-press w-8 h-8 rounded-full subtle-bg border border-soft text-sec flex items-center justify-center text-xs ml-1.5 shadow-lg hover:scale-110 transition-transform" aria-label="Shuffle ${escapeHtmlSafe(album.title)}" title="Shuffle"><i data-lucide="shuffle" class="w-3.5 h-3.5"></i></button>
+            </div>
           </div>
           <div class="min-w-0 px-0.5">
             <div class="text-[13px] font-semibold leading-snug truncate">${escapeHtmlSafe(album.title)}</div>
@@ -1374,6 +1398,7 @@
           : { userId: '' };
         const isOwner = isCommunity && alb.creatorId && alb.creatorId === myProfile.userId;
 
+        const primaryArtist = getAlbumPrimaryArtist(alb);
         const metaBits = isCommunity
           ? [
               `Made by ${alb.creatorName || 'Listener'}`,
@@ -1382,11 +1407,13 @@
               alb.totalSec > 0 ? formatDuration(alb.totalSec) : ''
             ].filter(Boolean)
           : [
+              primaryArtist,
               `${alb.count} song${alb.count === 1 ? '' : 's'}`,
               alb.totalSec > 0 ? formatDuration(alb.totalSec) : '',
               alb.maxYear >= 1950 ? String(alb.maxYear) : '',
               alb.coherence ? `${alb.coherence}% cohesion` : ''
             ].filter(Boolean);
+        const isNumberedRelease = ['movie', 'compilation'].includes(alb.category);
 
         const ratingWidgetHtml = (isCommunity && root.SvaraCommunity && typeof root.SvaraCommunity.renderStarRatingWidgetHtml === 'function')
           ? root.SvaraCommunity.renderStarRatingWidgetHtml(alb.communityId)
@@ -1407,9 +1434,9 @@
                     <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${isCommunity && alb.isPublic ? 'accent-bg' : 'accent-soft-bg'}">${escapeHtmlSafe(alb.releaseType || alb.categoryLabel)}</span>
                     ${!isCommunity && alb.qualityScore ? `<span class="text-[10px] font-semibold text-mut">Score ${alb.qualityScore}/100</span>` : ''}
                   </div>
-                  <h1 class="text-xl sm:text-2xl font-semibold mt-1 break-words">${escapeHtmlSafe(alb.title)}</h1>
+                  <h1 class="text-xl sm:text-2xl font-semibold font-display mt-1 break-words">${escapeHtmlSafe(alb.title)}</h1>
                   ${alb.tagline ? `<p class="text-xs text-sec mt-0.5 break-words">${escapeHtmlSafe(alb.tagline)}</p>` : ''}
-                  <p class="text-[11px] text-mut mt-1">${escapeHtmlSafe(metaBits.join(' • ') || 'Album')}</p>
+                  <p class="text-[11px] text-mut font-mono tabular-nums mt-1">${escapeHtmlSafe(metaBits.join(' • ') || 'Album')}</p>
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -1446,7 +1473,7 @@
             ${ratingWidgetHtml}
 
             ${alb.count
-              ? renderTrackRows(alb.tracks, 'smartAlbumView')
+              ? renderTrackRows(alb.tracks, 'smartAlbumView', isNumberedRelease ? { variant: 'album' } : undefined)
               : `<div class="p-8 text-center rounded-2xl subtle-bg space-y-2">
                    <div class="text-sm font-semibold">${alb.category === 'mood' ? 'Loading mood mix…' : 'No songs here yet'}</div>
                    <p class="text-xs text-sec">${isOwner ? 'Tap "+ Add Songs" to pick tracks from your library or search live.' : `Tap "More Songs" to fetch tracks for "${escapeHtmlSafe(alb.searchQuery)}".`}</p>

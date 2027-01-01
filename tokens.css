@@ -1,0 +1,233 @@
+/* =========================================================================
+ * Svara Design System — Three-Layer Token Architecture
+ * Calm Acoustic Sanctuary: Primitive -> Semantic -> Component
+ * ========================================================================= */
+
+/* -------------------------------------------------------------------------
+ * LAYER 1: PRIMITIVE TOKENS (Raw Foundation Values)
+ * ------------------------------------------------------------------------- */
+:root {
+  /* Dark Sanctuary Pine Neutrals */
+  --svara-pine-950: #0C0F0E;
+  --svara-pine-900: #131816;
+  --svara-pine-850: #1B211E;
+  --svara-pine-800: #232B27;
+
+  /* Light Parchment Neutrals */
+  --svara-parchment-50: #F7F5F0;
+  --svara-parchment-0: #FFFFFF;
+  --svara-parchment-100: #EFECE4;
+  --svara-parchment-200: #E8E3D9;
+
+  /* Ink Scale */
+  --svara-ink-50: #EEF2EE;
+  --svara-ink-300: #AEB9B1;
+  --svara-ink-450: #859289;
+  --svara-ink-600: #5C655F;
+  --svara-ink-700: #5E6660;
+  --svara-ink-900: #242926;
+
+  /* Brand Accents: Acoustic Sage + Terracotta Clay */
+  --svara-sage-300: #86C498;
+  --svara-sage-400: #74B587;
+  --svara-sage-700: #3E6B4B;
+  --svara-sage-800: #32573D;
+  --svara-sage-950: #0D1610;
+
+  --svara-clay-400: #D98E70;
+  --svara-clay-600: #A85D41;
+  --svara-coral-400: #F27370;
+  --svara-coral-600: #C83E3B;
+
+  /* HSL Triplets for Opacity Composition */
+  --svara-pine-950-hsl: 150 11% 5%;
+  --svara-pine-900-hsl: 156 11% 8%;
+  --svara-pine-850-hsl: 150 10% 12%;
+  --svara-sage-400-hsl: 137 31% 58%;
+  --svara-clay-400-hsl: 17 58% 65%;
+
+  /* Typography Families (Multi-language Indic/CJK safe fallbacks) */
+  --font-family-display: 'Plus Jakarta Sans', 'Inter', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-family-sans: 'Inter', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Spacing Scale (4px / 4dp base) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  /* Radii & Motion */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-card-balanced: 18px;
+  --radius-pill-balanced: 22px;
+  --radius-art-balanced: 28px;
+  --radius-full: 9999px;
+
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 240ms;
+  --duration-slow: 360ms;
+  --duration-theme: 460ms;
+}
+
+/* -------------------------------------------------------------------------
+ * LAYER 2: SEMANTIC TOKENS (Dark-First + Light Fallback + Legacy Aliases)
+ * ------------------------------------------------------------------------- */
+:root,
+html.dark {
+  --color-background: var(--svara-pine-950);
+  --color-surface: var(--svara-pine-900);
+  --color-surface-subtle: var(--svara-pine-850);
+  --color-surface-hover: var(--svara-pine-800);
+
+  --color-text-primary: var(--svara-ink-50);
+  --color-text-secondary: var(--svara-ink-300);
+  --color-text-muted: var(--svara-ink-450);
+
+  --color-primary: var(--svara-sage-400);
+  --color-primary-hover: var(--svara-sage-300);
+  --color-primary-foreground: var(--svara-sage-950);
+  --color-primary-soft: rgba(116, 181, 135, 0.16);
+
+  --color-warm: var(--svara-clay-400);
+  --color-warm-soft: rgba(217, 142, 112, 0.16);
+  --color-destructive: var(--svara-coral-400);
+  --color-border: rgba(255, 255, 255, 0.09);
+
+  --color-glass: rgba(19, 24, 22, 0.74);
+  --color-glass-strong: rgba(12, 15, 14, 0.86);
+  --color-glass-border: rgba(255, 255, 255, 0.11);
+
+  --font-display: var(--font-family-display);
+  --font-body: var(--font-family-sans);
+  --font-mono: var(--font-family-mono);
+
+  /* Backward-compatible semantic aliases (overridden cleanly by customize.css) */
+  --bg-app: var(--color-background);
+  --bg-surface: var(--color-surface);
+  --bg-subtle: var(--color-surface-subtle);
+  --bg-hover: var(--color-surface-hover);
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-muted);
+  --border-soft: var(--color-border);
+  --accent: var(--color-primary);
+  --accent-hover: var(--color-primary-hover);
+  --accent-fg: var(--color-primary-foreground);
+  --accent-soft: var(--color-primary-soft);
+  --warm: var(--color-warm);
+  --warm-soft: var(--color-warm-soft);
+  --glass-bg: var(--color-glass);
+  --glass-strong-bg: var(--color-glass-strong);
+  --glass-border: var(--color-glass-border);
+  --spring-ease: var(--ease-spring);
+  --spring-snappy: var(--ease-snappy);
+  --spring-bounce: var(--ease-bounce);
+}
+
+html:not(.dark) {
+  --color-background: var(--svara-parchment-50);
+  --color-surface: var(--svara-parchment-0);
+  --color-surface-subtle: var(--svara-parchment-100);
+  --color-surface-hover: var(--svara-parchment-200);
+
+  --color-text-primary: var(--svara-ink-900);
+  --color-text-secondary: var(--svara-ink-700);
+  --color-text-muted: var(--svara-ink-600);
+
+  --color-primary: var(--svara-sage-700);
+  --color-primary-hover: var(--svara-sage-800);
+  --color-primary-foreground: var(--svara-parchment-0);
+  --color-primary-soft: rgba(62, 107, 75, 0.12);
+
+  --color-warm: var(--svara-clay-600);
+  --color-warm-soft: #F7EAE4;
+  --color-destructive: var(--svara-coral-600);
+  --color-border: rgba(36, 41, 38, 0.10);
+
+  --color-glass: rgba(255, 255, 255, 0.84);
+  --color-glass-strong: rgba(247, 245, 240, 0.90);
+  --color-glass-border: rgba(36, 41, 38, 0.08);
+}
+
+/* -------------------------------------------------------------------------
+ * LAYER 3: COMPONENT TOKENS (Song Playback / Now Playing Screen)
+ * ------------------------------------------------------------------------- */
+:root {
+  --player-bg: var(--bg-app);
+  --player-surface: var(--bg-surface);
+  --player-glass: var(--glass-strong-bg);
+  --player-glass-border: var(--glass-border);
+  --player-backdrop-blur: 22px;
+
+  --player-art-radius: var(--np-art-radius, var(--radius-art-balanced));
+  --player-art-shadow: 0 24px 56px -14px rgba(0, 0, 0, 0.56);
+  --player-art-ring: rgba(255, 255, 255, 0.10);
+
+  --player-title-font: var(--font-display);
+  --player-title-size: 1.375rem;
+  --player-title-tracking: -0.02em;
+  --player-time-font: var(--font-mono);
+
+  --player-seek-track: var(--bg-subtle);
+  --player-seek-fill: var(--accent);
+  --player-seek-thumb: var(--accent);
+
+  --player-play-size: 4.25rem;
+  --player-play-bg: var(--accent);
+  --player-play-fg: var(--accent-fg, #0D1610);
+  --player-play-shadow: 0 14px 30px -8px rgba(var(--ambient-rgb, 116, 181, 135), 0.48);
+  --player-control-min-target: 2.75rem;
+  --player-control-bg: var(--bg-subtle);
+  --player-control-hover-bg: var(--bg-hover);
+
+  --player-util-bg: rgba(255, 255, 255, 0.055);
+  --player-util-border: rgba(255, 255, 255, 0.085);
+  --player-util-btn-fg: var(--text-secondary);
+
+  --player-lyrics-bg: rgba(19, 24, 22, 0.64);
+  --player-lyrics-border: var(--border-soft);
+  --player-lyrics-line-fg: var(--text-secondary);
+  --player-lyrics-active-fg: var(--accent);
+  --player-lyrics-active-bg: var(--accent-soft);
+}
+
+html:not(.dark) {
+  --player-art-shadow: 0 20px 44px -14px rgba(36, 41, 38, 0.24);
+  --player-art-ring: rgba(36, 41, 38, 0.10);
+  --player-util-bg: rgba(36, 41, 38, 0.045);
+  --player-util-border: rgba(36, 41, 38, 0.08);
+  --player-lyrics-bg: rgba(255, 255, 255, 0.78);
+}
+
+/* Global Typography Role Enforcement */
+body {
+  font-family: var(--font-body);
+}
+
+h1, h2, h3,
+.font-display,
+#np-title {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.font-mono,
+#np-time-current,
+#np-time-total,
+#time-current,
+#time-total,
+#np-seek-preview,
+#seek-preview,
+.pro-lyric-offset-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
