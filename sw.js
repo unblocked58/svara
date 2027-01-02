@@ -1,4 +1,4 @@
-const SVARA_SW_CACHE = 'svara-shell-v20270102h';
+const SVARA_SW_CACHE = 'svara-shell-v20270102-full1';
 const SHELL_ASSETS = [
   './',
   './tailwind.css',
@@ -12,6 +12,7 @@ const SHELL_ASSETS = [
   './ferrofluid.js',
   './redesign.css',
   './assets/redesign/ambient-sanctuary.svg',
+  './assets/redesign/grain.svg',
   './pro-features.css',
   './pro-features.js',
   './beta-ai.js',
