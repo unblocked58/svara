@@ -73,7 +73,7 @@
   <script src="./smart-search.js?v=20270102-full1"></script>
   <script src="./community-albums.js?v=20261230c"></script>
   <script src="./albums.js?v=20261230j"></script>
-  <script src="./customize.js?v=20270102-plum1"></script>
+  <script src="./customize.js?v=20270102-plum2"></script>
   <script src="./ferrofluid.js?v=20270102-plum1"></script>
   <script src="./beta-ai.js?v=20261225f"></script>
   <script src="./pro-features.js?v=20261230c"></script>
@@ -402,7 +402,7 @@
       <!-- Track Info -->
       <div class="flex items-center gap-3 w-full md:w-1/4 min-w-0">
         <div class="relative w-12 h-12 rounded-xl overflow-hidden subtle-bg shrink-0 border border-soft">
-          <img id="player-art" src="data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20240%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%234A7C59%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%232E4F42%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22240%22%20height%3D%22240%22%20fill%3D%22url(%23g)%22%2F%3E%3Cpath%20d%3D%22M52%20138C52%20100%2082%2070%20120%2070C158%2070%20188%20100%20188%20138%22%20fill%3D%22none%22%20stroke%3D%22rgba(255%2C255%2C255%2C0.9)%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M80%20150C80%20126%2098%20106%20120%20106C142%20106%20160%20126%20160%20150%22%20fill%3D%22none%22%20stroke%3D%22rgba(255%2C255%2C255%2C0.9)%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22120%22%20cy%3D%22164%22%20r%3D%2215%22%20fill%3D%22white%22%2F%3E%3C%2Fsvg%3E" alt="Album art" class="w-full h-full object-cover" />
+          <img id="player-art" data-default-art="1" src="data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20240%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%234E2A61%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%2322122D%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22240%22%20height%3D%22240%22%20fill%3D%22url(%23g)%22%2F%3E%3Cpath%20d%3D%22M52%20138C52%20100%2082%2070%20120%2070C158%2070%20188%20100%20188%20138%22%20fill%3D%22none%22%20stroke%3D%22%23F8E7A0%22%20stroke-opacity%3D%220.92%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M80%20150C80%20126%2098%20106%20120%20106C142%20106%20160%20126%20160%20150%22%20fill%3D%22none%22%20stroke%3D%22%23F8E7A0%22%20stroke-opacity%3D%220.92%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22120%22%20cy%3D%22164%22%20r%3D%2215%22%20fill%3D%22%23FF4A26%22%2F%3E%3C%2Fsvg%3E" alt="Album art" class="w-full h-full object-cover" />
         </div>
         <div class="min-w-0 flex-1">
           <div id="player-title" class="text-sm font-semibold truncate">Ready to play</div>
@@ -867,7 +867,7 @@
     <span id="toast-msg"></span>
   </div>
 
-  <script src="./catalog-data.js?v=20270101a"></script>
+  <script src="./catalog-data.js?v=20270102-plum2"></script>
   <script>
     if (!window.lucide) { window.lucide = { createIcons: function () {} }; }
     // YouTube Data API keys (YT_API_KEY, YT_API_KEY_2, YT_API_KEY_3) are kept server-side in Cloudflare Worker with automatic quota fallback.
@@ -4463,14 +4463,21 @@
       const artistEl = document.getElementById('player-artist');
       const badgeEl = document.getElementById('player-source-badge');
 
+      const resolveArt = (u) => (window.SvaraCustomize && typeof window.SvaraCustomize.resolveTrackArt === 'function')
+        ? window.SvaraCustomize.resolveTrackArt(u)
+        : (u || DEFAULT_ART);
       if (!track) {
+        artEl.setAttribute('data-default-art', '1');
         artEl.src = DEFAULT_ART;
         titleEl.textContent = 'Ready to play';
         artistEl.textContent = 'Pick a language or search a song';
         badgeEl.textContent = 'Full Audio';
       } else {
-        artEl.src = track.art || DEFAULT_ART;
-        artEl.onerror = () => { artEl.onerror = null; artEl.src = DEFAULT_ART; };
+        const resolved = resolveArt(track.art);
+        if (resolved === DEFAULT_ART) artEl.setAttribute('data-default-art', '1');
+        else artEl.removeAttribute('data-default-art');
+        artEl.src = resolved;
+        artEl.onerror = () => { artEl.onerror = null; artEl.setAttribute('data-default-art', '1'); artEl.src = DEFAULT_ART; };
         titleEl.textContent = formatDisplayTitle(track.title);
         artistEl.textContent = `${track.artist} • ${track.language || 'Music'}`;
         badgeEl.textContent = track.source === 'Radio' ? 'Live Radio' : (track.isYouTube ? 'YouTube' : (track.source === 'Audius' ? 'Audius Full' : 'Full Track'));
@@ -4508,9 +4515,11 @@
       // Keep Now Playing overlay synced
       const npArt = document.getElementById('np-art');
       if (npArt) {
-        const artUrl = (track && track.art) || DEFAULT_ART;
+        const artUrl = resolveArt(track && track.art);
+        if (artUrl === DEFAULT_ART) npArt.setAttribute('data-default-art', '1');
+        else npArt.removeAttribute('data-default-art');
         npArt.src = artUrl;
-        npArt.onerror = () => { npArt.onerror = null; npArt.src = DEFAULT_ART; };
+        npArt.onerror = () => { npArt.onerror = null; npArt.setAttribute('data-default-art', '1'); npArt.src = DEFAULT_ART; };
         document.getElementById('np-backdrop').style.backgroundImage = `url("${artUrl}")`;
         document.getElementById('np-title').textContent = track ? formatDisplayTitle(track.title) : 'Ready to play';
         document.getElementById('np-artist').textContent = track ? `${track.artist} • ${track.language || 'Music'}` : 'Pick a language or search a song';
@@ -5202,7 +5211,7 @@
               <button onclick="${lastTrack ? 'playTrackList(state.recentTracks, 0)' : "document.getElementById('global-search-input').focus()"}" class="svara-bento-tile">
                 <div class="w-11 h-11 rounded-2xl overflow-hidden subtle-bg border border-soft flex items-center justify-center shrink-0">
                   ${lastTrack
-                    ? `<img src="${lastTrack.art || DEFAULT_ART}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" class="w-full h-full object-cover" />`
+                    ? `<img src="${(window.SvaraCustomize && window.SvaraCustomize.resolveTrackArt) ? window.SvaraCustomize.resolveTrackArt(lastTrack.art) : (lastTrack.art || DEFAULT_ART)}" onerror="this.onerror=null;this.setAttribute('data-default-art','1');this.src=DEFAULT_ART;" alt="" class="w-full h-full object-cover" />`
                     : `<i data-lucide="search" class="w-4 h-4 text-sec"></i>`
                   }
                 </div>
@@ -6287,7 +6296,15 @@
       const npScroll = document.getElementById('np-lyrics-scroll');
       const npMode = document.getElementById('np-lyrics-mode');
 
-      document.getElementById('lyrics-art').src = (track && track.art) || DEFAULT_ART;
+      const lyrArt = document.getElementById('lyrics-art');
+      if (lyrArt) {
+        const lyrUrl = (window.SvaraCustomize && window.SvaraCustomize.resolveTrackArt)
+          ? window.SvaraCustomize.resolveTrackArt(track && track.art)
+          : ((track && track.art) || DEFAULT_ART);
+        if (lyrUrl === DEFAULT_ART) lyrArt.setAttribute('data-default-art', '1');
+        else lyrArt.removeAttribute('data-default-art');
+        lyrArt.src = lyrUrl;
+      }
       document.getElementById('lyrics-title').textContent = (track && track.title) || 'No track playing';
       document.getElementById('lyrics-artist').textContent = (track && track.artist) || '';
 
@@ -8199,7 +8216,7 @@
 
         ${window.SvaraPro && typeof window.SvaraPro.renderSettingsExtrasHtml === 'function' ? window.SvaraPro.renderSettingsExtrasHtml() : ''}
         <div class="flex items-center justify-between gap-2 pt-2 border-t border-soft text-[11px] text-mut">
-          <span>Svara Web v2.5.0 • plum-butter-poppy</span>
+          <span>Svara Web v2.5.0 • plum-logo-fix</span>
           <button type="button" onclick="clearSvaraShellCache()" class="px-2.5 py-1 rounded-full surface border border-soft text-[11px] font-medium text-sec hover:text-[var(--text-primary)] whitespace-nowrap shrink-0">Clear Cache &amp; Reload</button>
         </div>
       `;
