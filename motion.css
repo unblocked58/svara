@@ -590,11 +590,13 @@ input[type="range"].calm-range.is-scrubbing::-webkit-slider-thumb {
   inset: -28px;
   background-size: cover;
   background-position: center;
-  filter: blur(var(--player-backdrop-blur, 22px)) saturate(1.22);
+  filter: blur(min(var(--player-backdrop-blur, 18px), 20px)) saturate(1.22);
   opacity: 0.36;
   transform: scale(1.10) translateZ(0);
+  will-change: opacity, transform;
+  contain: strict;
   pointer-events: none;
-  transition: opacity 0.55s ease, transform 0.7s var(--spring-ease);
+  transition: opacity 0.35s ease;
 }
 
 #np-ambient-glow {

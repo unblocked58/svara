@@ -804,7 +804,7 @@
     const np = document.getElementById('now-playing-modal');
     if (!np) return;
     let startX = 0, startY = 0, startTime = 0, lastDx = 0, eligible = false, swiping = false, hRaf = null;
-    const getTargetEl = () => np.querySelector('#np-art-wrap, .np-art-wrap, #np-cover-img, .np-cover-stage') || document.getElementById('np-body');
+    const getTargetEl = () => document.getElementById('np-art-frame') || document.getElementById('np-art');
     let targetEl = null;
 
     np.addEventListener('touchstart', (e) => {
