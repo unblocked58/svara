@@ -17,6 +17,7 @@
   };
 
   const THEME_META = {
+    plum:       { label: 'Plum',     darkBg: '#180C20', lightBg: '#FDF6DC', iconBg: '#3B1F4A', iconGrad: ['#4E2A61', '#22122D'], iconFg: '#F8E7A0', dotFg: '#FF4A26' },
     sage:       { label: 'Sage',     darkBg: '#0C0F0E', lightBg: '#F7F5F0', iconBg: '#4A7C59', iconGrad: ['#568E67', '#2E4F42'], iconFg: '#FFFFFF' },
     midnight:   { label: 'Midnight', darkBg: '#090B0A', lightBg: '#F1F4F2', iconBg: '#1A1E1C', iconGrad: ['#262C29', '#111513'], iconFg: '#6DA37D' },
     terracotta: { label: 'Clay',     darkBg: '#120E0C', lightBg: '#F8F3EF', iconBg: '#C87A5B', iconGrad: ['#D68A6C', '#9E583E'], iconFg: '#FFF6F1' },
@@ -25,11 +26,12 @@
   };
 
   function getDefaultArt(style) {
-    const key = validIconStyle(style || (root.state && root.state.appIcon) || (root.document && root.document.documentElement.getAttribute('data-icon-theme')) || 'sage');
+    const key = validIconStyle(style || (root.state && root.state.appIcon) || (root.document && root.document.documentElement.getAttribute('data-icon-theme')) || 'plum');
     const m = THEME_META[key];
     const [g0, g1] = m.iconGrad;
     const fg = m.iconFg;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${g0}"/><stop offset="100%" stop-color="${g1}"/></linearGradient></defs><rect width="240" height="240" fill="url(#g)"/><path d="M52 138C52 100 82 70 120 70C158 70 188 100 188 138" fill="none" stroke="${fg}" stroke-opacity="0.92" stroke-width="14" stroke-linecap="round"/><path d="M80 150C80 126 98 106 120 106C142 106 160 126 160 150" fill="none" stroke="${fg}" stroke-opacity="0.92" stroke-width="14" stroke-linecap="round"/><circle cx="120" cy="164" r="15" fill="${fg}"/></svg>`;
+    const dot = m.dotFg || fg;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${g0}"/><stop offset="100%" stop-color="${g1}"/></linearGradient></defs><rect width="240" height="240" fill="url(#g)"/><path d="M52 138C52 100 82 70 120 70C158 70 188 100 188 138" fill="none" stroke="${fg}" stroke-opacity="0.92" stroke-width="14" stroke-linecap="round"/><path d="M80 150C80 126 98 106 120 106C142 106 160 126 160 150" fill="none" stroke="${fg}" stroke-opacity="0.92" stroke-width="14" stroke-linecap="round"/><circle cx="120" cy="164" r="15" fill="${dot}"/></svg>`;
     return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
   }
 
@@ -77,7 +79,7 @@
   }
 
   function validIconStyle(style) {
-    return THEME_META[style] ? style : 'sage';
+    return THEME_META[style] ? style : 'plum';
   }
 
   function getPrefs() {
@@ -131,10 +133,10 @@
       if (root.localStorage) root.localStorage.setItem('svara_theme', 'dark');
     }
     if (typeof root.setSvaraAppIcon === 'function') {
-      try { root.setSvaraAppIcon('sage'); } catch (_) {}
+      try { root.setSvaraAppIcon('plum'); } catch (_) {}
     } else if (root.state) {
-      root.state.appIcon = 'sage';
-      if (root.localStorage) root.localStorage.setItem('svara_app_icon', 'sage');
+      root.state.appIcon = 'plum';
+      if (root.localStorage) root.localStorage.setItem('svara_app_icon', 'plum');
     }
     if (root.SvaraPro && typeof root.SvaraPro.resetAllPrefs === 'function') {
       root.SvaraPro.resetAllPrefs();
@@ -148,7 +150,7 @@
       try { root.applyPlaybackRate(); } catch (_) {}
     }
 
-    applyAll('sage');
+    applyAll('plum');
     refreshOpenSheets();
     if (typeof root.renderCurrentView === 'function') root.renderCurrentView();
     if (typeof root.showToast === 'function') {
@@ -191,7 +193,7 @@
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="${meta.iconFg}" stroke-width="2.1" stroke-linecap="round"/>
             <path d="M7.5 15.5C7.5 12.46 9.51 10 12 10C14.49 10 16.5 12.46 16.5 15.5" stroke="${meta.iconFg}" stroke-width="2" stroke-linecap="round"/>
-            <circle cx="12" cy="17" r="2" fill="${meta.iconFg}"/>
+            <circle cx="12" cy="17" r="2" fill="${meta.dotFg || meta.iconFg}"/>
           </svg>
         </div>
         <span class="text-[10px] font-medium ${active === id ? 'text-[var(--accent)]' : 'text-sec'}">${meta.label}</span>
@@ -219,7 +221,7 @@
               </button>
             </div>
           </div>
-          <div class="grid grid-cols-5 gap-2">
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
             ${renderPaletteSwatches(activeIcon)}
           </div>
         </div>

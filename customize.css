@@ -1,47 +1,131 @@
 /* =========================================================================
  * Svara Design Customization & App-Icon Color Themes
  * Syncs App UI + Full-Screen Player + Android Widgets 1:1 with the selected
- * App Icon design: sage | midnight | terracotta | ocean | cream
+ * App Icon design: plum | sage | midnight | terracotta | ocean | cream
  * ========================================================================= */
 
 :root {
-  --accent-fg: #FFFFFF;
-  --theme-ambient-rgb: 62, 107, 75;
-  --theme-ambient-sec-rgb: 46, 79, 66;
+  --accent-fg: #180C20;
+  --theme-ambient-rgb: 248, 231, 160;
+  --theme-ambient-sec-rgb: 59, 31, 74;
+  --theme-peak-rgb: 255, 74, 38;
   --np-art-radius: 28px;
   --card-radius: 18px;
   --pill-radius: 22px;
 }
 
-/* ----- SAGE (Default calm green) ----- */
-html.dark[data-icon-theme="sage"],
+/* ----- PLUM (Default: Plum #3b1f4a + Butter #f8e7a0 + Poppy #ff4a26) ----- */
+html.dark[data-icon-theme="plum"],
 html.dark:not([data-icon-theme]) {
+  --bg-app: #180C20;
+  --bg-surface: #22122D;
+  --bg-subtle: #2B1739;
+  --bg-hover: #3B1F4A;
+  --text-primary: #FAF3E3;
+  --text-secondary: #D9CBE0;
+  --text-muted: #A995B5;
+  --border-soft: rgba(248, 231, 160, 0.14);
+  --accent: #F8E7A0;
+  --accent-hover: #FCF1BE;
+  --accent-fg: #180C20;
+  --accent-soft: rgba(248, 231, 160, 0.16);
+  --warm: #FF4A26;
+  --warm-soft: rgba(255, 74, 38, 0.18);
+  --theme-ambient-rgb: 248, 231, 160;
+  --theme-ambient-sec-rgb: 59, 31, 74;
+  --theme-peak-rgb: 255, 74, 38;
+  --ambient-rgb: 248, 231, 160;
+  --ambient-secondary-rgb: 59, 31, 74;
+  --glass-bg: rgba(34, 18, 45, 0.78);
+  --glass-strong-bg: rgba(24, 12, 32, 0.88);
+  --glass-border: rgba(248, 231, 160, 0.16);
+  --player-lyrics-bg: rgba(34, 18, 45, 0.68);
+}
+html:not(.dark)[data-icon-theme="plum"],
+html:not(.dark):not([data-icon-theme]) {
+  --bg-app: #FDF6DC;
+  --bg-surface: #FFFDF4;
+  --bg-subtle: #F4E9C5;
+  --bg-hover: #EBDCA8;
+  --text-primary: #3B1F4A;
+  --text-secondary: #5B3C6B;
+  --text-muted: #7C608A;
+  --border-soft: rgba(59, 31, 74, 0.14);
+  --accent: #3B1F4A;
+  --accent-hover: #2A1536;
+  --accent-fg: #F8E7A0;
+  --accent-soft: rgba(59, 31, 74, 0.12);
+  --warm: #FF4A26;
+  --warm-soft: rgba(255, 74, 38, 0.14);
+  --theme-ambient-rgb: 59, 31, 74;
+  --theme-ambient-sec-rgb: 248, 231, 160;
+  --theme-peak-rgb: 255, 74, 38;
+  --ambient-rgb: 59, 31, 74;
+  --ambient-secondary-rgb: 248, 231, 160;
+  --glass-bg: rgba(255, 253, 244, 0.86);
+  --glass-strong-bg: rgba(253, 246, 220, 0.92);
+  --glass-border: rgba(59, 31, 74, 0.12);
+  --player-lyrics-bg: rgba(255, 253, 244, 0.82);
+}
+
+/* Poppy focal accents when Plum theme is active */
+html[data-icon-theme="plum"] #seek-slider::-webkit-slider-thumb,
+html[data-icon-theme="plum"] #np-seek-slider::-webkit-slider-thumb,
+html[data-icon-theme="plum"] #seek-slider::-moz-range-thumb,
+html[data-icon-theme="plum"] #np-seek-slider::-moz-range-thumb {
+  background: #FF4A26;
+  box-shadow: 0 0 0 3px rgba(248, 231, 160, 0.35), 0 4px 14px rgba(255, 74, 38, 0.45);
+}
+
+html[data-icon-theme="plum"] .svara-sidebar-rail .nav-btn.accent-soft-bg,
+html[data-icon-theme="plum"] .svara-sidebar-rail .nav-btn[aria-current="page"],
+html[data-icon-theme="plum"] .svara-sidebar-rail .nav-btn.is-active {
+  box-shadow: inset 3px 0 0 #FF4A26, 0 8px 22px -14px rgba(255, 74, 38, 0.45);
+}
+
+/* ----- SAGE (Calm green) ----- */
+html.dark[data-icon-theme="sage"] {
   --bg-app: #0C0F0E;
   --bg-surface: #131816;
   --bg-subtle: #1B211E;
   --bg-hover: #232B27;
+  --text-primary: #EEF2EE;
+  --text-secondary: #AEB9B1;
+  --text-muted: #859289;
   --border-soft: rgba(255, 255, 255, 0.09);
   --accent: #74B587;
   --accent-hover: #86C498;
   --accent-fg: #0D1610;
   --accent-soft: rgba(116, 181, 135, 0.16);
+  --warm: #D98E70;
+  --warm-soft: rgba(217, 142, 112, 0.16);
   --theme-ambient-rgb: 116, 181, 135;
   --theme-ambient-sec-rgb: 46, 79, 66;
+  --theme-peak-rgb: 217, 142, 112;
+  --ambient-rgb: 116, 181, 135;
+  --ambient-secondary-rgb: 46, 79, 66;
   --glass-bg: rgba(19, 24, 22, 0.74);
   --glass-strong-bg: rgba(12, 15, 14, 0.84);
 }
-html:not(.dark)[data-icon-theme="sage"],
-html:not(.dark):not([data-icon-theme]) {
+html:not(.dark)[data-icon-theme="sage"] {
   --bg-app: #F7F5F0;
   --bg-surface: #FFFFFF;
   --bg-subtle: #EFECE4;
   --bg-hover: #E8E3D9;
+  --text-primary: #242926;
+  --text-secondary: #5E6660;
+  --text-muted: #5C655F;
   --accent: #3E6B4B;
   --accent-hover: #32573D;
   --accent-fg: #FFFFFF;
   --accent-soft: rgba(62, 107, 75, 0.12);
+  --warm: #A85D41;
+  --warm-soft: #F7EAE4;
   --theme-ambient-rgb: 62, 107, 75;
   --theme-ambient-sec-rgb: 46, 79, 66;
+  --theme-peak-rgb: 168, 93, 65;
+  --ambient-rgb: 62, 107, 75;
+  --ambient-secondary-rgb: 46, 79, 66;
   --glass-bg: rgba(255, 255, 255, 0.82);
   --glass-strong-bg: rgba(247, 245, 240, 0.88);
 }
