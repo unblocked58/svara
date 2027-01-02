@@ -62,32 +62,32 @@
     })();
   </script>
   <link rel="stylesheet" href="./tokens.css?v=20270101a" />
-  <link rel="stylesheet" href="./styles.css?v=20270102b" />
-  <link rel="stylesheet" href="./motion.css?v=20270102g" />
+  <link rel="stylesheet" href="./styles.css?v=20270102-full1" />
+  <link rel="stylesheet" href="./motion.css?v=20270102-full1" />
   <link rel="stylesheet" href="./customize.css?v=20261225f" />
   <link rel="stylesheet" href="./pro-features.css?v=20261229a" />
   <link rel="stylesheet" href="./party-mode.css?v=20261228d" />
   <link rel="stylesheet" href="./ferrofluid.css?v=20261230c" />
-  <link rel="stylesheet" href="./redesign.css?v=20270102h" />
+  <link rel="stylesheet" href="./redesign.css?v=20270102-full1" />
   <script src="./elastic-search.js?v=20261228a"></script>
-  <script src="./smart-search.js?v=20270102b"></script>
+  <script src="./smart-search.js?v=20270102-full1"></script>
   <script src="./community-albums.js?v=20261230c"></script>
   <script src="./albums.js?v=20261230j"></script>
   <script src="./customize.js?v=20261226i"></script>
   <script src="./ferrofluid.js?v=20261230c"></script>
   <script src="./beta-ai.js?v=20261225f"></script>
   <script src="./pro-features.js?v=20261230c"></script>
-  <script src="./motion.js?v=20270102g" defer></script>
+  <script src="./motion.js?v=20270102-full1" defer></script>
   <script>window.SVARA_PARTY_URL = 'https://svara-party-worker.grandhi-12103606.workers.dev';</script>
-  <script defer src="./party-mode.js?v=20270102a"></script>
+  <script defer src="./party-mode.js?v=20270102-full1"></script>
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
 
   <!-- Main Workspace -->
-  <div class="flex flex-1 min-h-0 overflow-hidden">
+  <div class="svara-workspace flex flex-1 min-h-0 overflow-hidden">
 
     <!-- Single Persistent Desktop Left Sidebar -->
-    <aside class="hidden md:flex md:w-64 flex-col border-r border-soft surface shrink-0 overflow-hidden">
+    <aside class="svara-sidebar-rail hidden md:flex md:w-64 flex-col border-r border-soft surface shrink-0 overflow-hidden">
       <!-- Fixed Brand Slot (exact same height & alignment as header) -->
       <div class="h-16 px-4 border-b border-soft flex items-center shrink-0">
         <button type="button" onclick="navigateFromSidebar('home')" title="Svara Home" class="flex items-center gap-2.5 rounded-xl hover:bg-[var(--bg-hover)] px-1.5 py-1 transition-colors text-left w-full">
@@ -176,7 +176,7 @@
     </aside>
 
     <!-- Main Content Column -->
-    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+    <div class="svara-main-col flex-1 flex flex-col min-w-0 overflow-hidden">
 
       <!-- Top Header -->
       <header id="app-header" class="relative border-b border-soft surface px-3 sm:px-4 md:px-6 py-2 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 gap-y-2 sm:gap-3 shrink-0 z-40">
@@ -260,7 +260,7 @@
       </div>
 
       <!-- Scrollable View Container + Optional Queue Drawer -->
-      <div class="flex-1 flex min-h-0 overflow-hidden">
+      <div class="svara-content-row flex-1 flex min-h-0 overflow-hidden">
         <main id="main-scroll" class="flex-1 overflow-y-auto px-3 sm:px-4 py-3 md:py-4 space-y-6">
           <!-- Dynamic View Content -->
           <div id="view-container" class="w-full space-y-7 pb-6"></div>
@@ -360,7 +360,7 @@
   </div>
 
   <!-- Persistent Bottom Player Bar -->
-  <footer class="border-t border-soft surface px-3 sm:px-4 py-2.5 md:py-3 shrink-0 z-30">
+  <footer class="svara-player-dock border-t border-soft surface px-3 sm:px-4 py-2.5 md:py-3 shrink-0 z-30">
     <div class="w-full flex flex-col md:flex-row items-center justify-between gap-2 md:gap-4">
 
       <!-- Track Info -->
@@ -716,7 +716,7 @@
             <canvas id="np-visualizer" width="280" height="36" class="w-52 h-9 opacity-90 rounded-lg"></canvas>
           </div>
 
-          <div class="w-full flex flex-col gap-4 mt-auto">
+          <div class="np-deck-card w-full flex flex-col gap-4 mt-auto">
             <!-- Title + Artist + inline Playlist & Like -->
             <div class="flex items-center justify-between gap-2 w-full">
               <div class="min-w-0 flex-1 text-left">
@@ -5005,25 +5005,64 @@
         const lastTrack = state.recentTracks[0] || null;
 
         container.innerHTML = `
-          <!-- Clean Compact Hero Banner -->
-          <section class="svara-hero-banner relative rounded-3xl overflow-hidden border border-soft shadow-sm">
-            <img src="${HERO_BANNER_IMG}" alt="Serene hills" class="w-full h-44 md:h-52 object-cover" />
-            <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/10 flex flex-col justify-end p-5 md:p-7 text-white">
-              <span class="text-[11px] uppercase tracking-widest opacity-85 mb-1">${greeting} • Svara</span>
-              <h1 class="text-xl md:text-3xl font-semibold tracking-tight">Full-length music, ready in one tap.</h1>
-              <div class="flex flex-wrap gap-2 mt-3.5">
-                <button onclick="playSomethingGood()" class="px-4 py-2 rounded-full accent-bg text-xs sm:text-sm font-medium flex items-center gap-2 shadow-sm hover:opacity-95 transition-opacity">
-                  <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i> Play Something Good
-                </button>
-                <button onclick="playLiveRadioNow()" class="px-4 py-2 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors">
-                  <i data-lucide="radio" class="w-3.5 h-3.5"></i> Live Radio
-                </button>
-                <button onclick="refreshHomeTracks()" class="px-3.5 py-2 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors">
-                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Shuffle Fresh
-                </button>
+          <!-- Editorial 2027 Bento Top Deck -->
+          <div class="svara-bento-deck">
+            <section class="svara-hero-banner relative rounded-3xl overflow-hidden border border-soft shadow-sm">
+              <img src="${HERO_BANNER_IMG}" alt="Serene hills" class="w-full h-44 md:h-52 object-cover" />
+              <div class="flex flex-col justify-end p-5 md:p-7 text-white">
+                <span class="svara-hero-eyebrow">${greeting} • Svara Sanctuary</span>
+                <h1 class="text-xl md:text-3xl font-semibold tracking-tight">Full-length music, ready in one tap.</h1>
+                <div class="flex flex-wrap gap-2 mt-4">
+                  <button onclick="playSomethingGood()" class="px-5 py-2.5 rounded-full accent-bg text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg hover:opacity-95 transition-opacity">
+                    <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i> Play Something Good
+                  </button>
+                  <button onclick="playLiveRadioNow()" class="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/15 backdrop-blur-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors">
+                    <i data-lucide="radio" class="w-3.5 h-3.5"></i> Live Radio
+                  </button>
+                  <button onclick="refreshHomeTracks()" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 backdrop-blur-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Shuffle Fresh
+                  </button>
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+
+            <!-- Stacked Bento Action Tower -->
+            <section class="svara-bento-side">
+              <button onclick="loadLanguageTracks(state.selectedLanguage, { fresh: true })" class="svara-bento-tile svara-bento-tile--accent">
+                <div class="w-11 h-11 rounded-2xl accent-bg flex items-center justify-center shrink-0 shadow-md">
+                  <i data-lucide="shuffle" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-mut">Instant Mix</div>
+                  <div class="text-sm font-semibold truncate">${activeLangObj.id === 'all' ? 'World Mix' : `${escapeHtml(activeLangObj.label)} Mix`}</div>
+                  <div class="text-[11px] text-sec truncate">Freshly shuffled catalog</div>
+                </div>
+              </button>
+              <button onclick="playLiveRadioNow()" class="svara-bento-tile svara-bento-tile--warm">
+                <div class="w-11 h-11 rounded-2xl subtle-bg border border-soft flex items-center justify-center shrink-0 text-[var(--warm)]">
+                  <i data-lucide="radio" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-mut flex items-center gap-1.5"><span class="svara-live-dot" aria-hidden="true"></span>On Air</div>
+                  <div class="text-sm font-semibold truncate">Live Radio</div>
+                  <div class="text-[11px] text-sec truncate">Non-stop global streams</div>
+                </div>
+              </button>
+              <button onclick="${lastTrack ? 'playTrackList(state.recentTracks, 0)' : "document.getElementById('global-search-input').focus()"}" class="svara-bento-tile">
+                <div class="w-11 h-11 rounded-2xl overflow-hidden subtle-bg border border-soft flex items-center justify-center shrink-0">
+                  ${lastTrack
+                    ? `<img src="${lastTrack.art || DEFAULT_ART}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" class="w-full h-full object-cover" />`
+                    : `<i data-lucide="search" class="w-4 h-4 text-sec"></i>`
+                  }
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-mut">${lastTrack ? 'Jump Back In' : 'Quick Finder'}</div>
+                  <div class="text-sm font-semibold truncate">${lastTrack ? escapeHtml(formatDisplayTitle(lastTrack.title)) : 'Search any song'}</div>
+                  <div class="text-[11px] text-sec truncate">${lastTrack ? escapeHtml(lastTrack.artist || 'Recently played') : 'Across JioSaavn & more'}</div>
+                </div>
+              </button>
+            </section>
+          </div>
 
           ${(() => {
             const rootEl = document.documentElement;
@@ -5039,40 +5078,6 @@
               </section>
             `;
           })()}
-
-          <!-- Balanced 3-Card Quick Start Strip -->
-          <section class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <button onclick="loadLanguageTracks(state.selectedLanguage, { fresh: true })" class="flex items-center gap-3 p-3 rounded-2xl surface border border-soft hover:bg-[var(--bg-hover)] text-left transition-colors">
-              <div class="w-10 h-10 rounded-xl accent-soft-bg flex items-center justify-center shrink-0">
-                <i data-lucide="shuffle" class="w-4 h-4"></i>
-              </div>
-              <div class="min-w-0">
-                <div class="text-xs font-semibold truncate">${activeLangObj.id === 'all' ? 'World Mix' : `${escapeHtml(activeLangObj.label)} Mix`}</div>
-                <div class="text-[11px] text-mut truncate">Freshly shuffled</div>
-              </div>
-            </button>
-            <button onclick="playLiveRadioNow()" class="flex items-center gap-3 p-3 rounded-2xl surface border border-soft hover:bg-[var(--bg-hover)] text-left transition-colors">
-              <div class="w-10 h-10 rounded-xl subtle-bg flex items-center justify-center shrink-0 text-[var(--accent)]">
-                <i data-lucide="radio" class="w-4 h-4"></i>
-              </div>
-              <div class="min-w-0">
-                <div class="text-xs font-semibold truncate">Live Radio</div>
-                <div class="text-[11px] text-mut truncate">Non-stop stream</div>
-              </div>
-            </button>
-            <button onclick="${lastTrack ? 'playTrackList(state.recentTracks, 0)' : "document.getElementById('global-search-input').focus()"}" class="flex items-center gap-3 p-3 rounded-2xl surface border border-soft hover:bg-[var(--bg-hover)] text-left transition-colors">
-              <div class="w-10 h-10 rounded-xl overflow-hidden subtle-bg flex items-center justify-center shrink-0">
-                ${lastTrack
-                  ? `<img src="${lastTrack.art || DEFAULT_ART}" onerror="this.onerror=null;this.src=DEFAULT_ART;" alt="" class="w-full h-full object-cover" />`
-                  : `<i data-lucide="search" class="w-4 h-4 text-sec"></i>`
-                }
-              </div>
-              <div class="min-w-0">
-                <div class="text-xs font-semibold truncate">${lastTrack ? escapeHtml(formatDisplayTitle(lastTrack.title)) : 'Search any song'}</div>
-                <div class="text-[11px] text-mut truncate">${lastTrack ? 'Jump back in' : 'Instant results across sources'}</div>
-              </div>
-            </button>
-          </section>
 
           ${(() => {
             if (!window.SvaraAlbums || typeof window.SvaraAlbums.getHomeMoodAlbums !== 'function') return '';
