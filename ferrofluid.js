@@ -1516,12 +1516,13 @@
   }
 
   const AOD_BRIGHT_KEY = 'svara_web_aod_brightness';
-  const AOD_STYLE_KEY = 'svara_aod_style_v1';
-  const AOD_STYLES = ['orbital', 'editorial', 'horizon'];
-  let webAodStyle = 'orbital';
+  const AOD_STYLE_KEY = 'svara_aod_style_v2';
+  const AOD_STYLES = ['fluid', 'orbital', 'editorial', 'horizon'];
+  let webAodStyle = 'fluid';
   let webAodHudTimer = null;
   let webAodLastLyric = '';
   let webAodBrightness = 0.78;
+  let webAodVolDragging = false;
   try {
     const savedB = root.localStorage && Number(root.localStorage.getItem(AOD_BRIGHT_KEY));
     if (Number.isFinite(savedB) && savedB >= 0.12 && savedB <= 1.0) webAodBrightness = savedB;
@@ -1529,8 +1530,38 @@
     if (savedS && AOD_STYLES.includes(savedS)) webAodStyle = savedS;
   } catch (_) {}
 
+  function getWebAodVolumePct() {
+    try {
+      if (root.state && Number.isFinite(Number(root.state.volume))) {
+        return root.state.isMuted ? 0 : clamp(Math.round(Number(root.state.volume)), 0, 100);
+      }
+      const sl = root.document && root.document.getElementById('volume-slider');
+      if (sl) return clamp(Math.round(Number(sl.value) || 0), 0, 100);
+    } catch (_) {}
+    return 65;
+  }
+
+  function applyWebAodVolume(pct) {
+    const v = clamp(Math.round(Number(pct) || 0), 0, 100);
+    const doc = root.document;
+    if (!doc) return v;
+    const sl = doc.getElementById('volume-slider');
+    if (sl) {
+      sl.value = String(v);
+      sl.dispatchEvent(new Event('input', { bubbles: true }));
+    } else if (root.state) {
+      root.state.volume = v;
+      root.state.isMuted = v === 0;
+    }
+    const fill = doc.getElementById('web-aod-vol-fill');
+    const lbl = doc.getElementById('web-aod-vol-pct');
+    if (fill) fill.style.height = `${v}%`;
+    if (lbl) lbl.textContent = `${v}%`;
+    return v;
+  }
+
   function setWebAodStyle(style) {
-    webAodStyle = AOD_STYLES.includes(style) ? style : 'orbital';
+    webAodStyle = AOD_STYLES.includes(style) ? style : 'fluid';
     try { if (root.localStorage) root.localStorage.setItem(AOD_STYLE_KEY, webAodStyle); } catch (_) {}
     const doc = root.document;
     const el = doc && doc.getElementById('svara-web-aod');
@@ -1551,7 +1582,7 @@
     el.setAttribute('data-hud', 'visible');
     if (webAodHudTimer) root.clearTimeout(webAodHudTimer);
     webAodHudTimer = root.setTimeout(() => {
-      if (webAodOpen && !webAodBrightDragging) {
+      if (webAodOpen && !webAodBrightDragging && !webAodVolDragging) {
         el.setAttribute('data-hud', 'hidden');
       }
     }, 4000);
@@ -1731,10 +1762,17 @@
       <div class="web-aod-aura" aria-hidden="true"></div>
       <canvas id="web-aod-ferrofluid-canvas" aria-hidden="true"></canvas>
       <div id="web-aod-dim-veil" aria-hidden="true"></div>
-      <div id="web-aod-bright-zone" aria-label="Slide right edge up or down to adjust brightness" title="Slide right edge up/down for brightness"></div>
+      <div id="web-aod-bright-zone" aria-label="Slide left edge up or down to adjust brightness" title="Slide left edge up/down for brightness"></div>
       <div id="web-aod-bright-hud" aria-hidden="true">
+        <span class="web-aod-bright-hud-label">Light</span>
         <span id="web-aod-bright-pct">78%</span>
         <div class="web-aod-bright-track"><div id="web-aod-bright-fill"></div></div>
+      </div>
+      <div id="web-aod-vol-zone" aria-label="Slide right edge up or down to adjust sound" title="Slide right edge up/down for sound"></div>
+      <div id="web-aod-vol-hud" aria-hidden="true">
+        <span class="web-aod-vol-hud-label">Sound</span>
+        <span id="web-aod-vol-pct">${getWebAodVolumePct()}%</span>
+        <div class="web-aod-vol-track"><div id="web-aod-vol-fill" style="height:${getWebAodVolumePct()}%"></div></div>
       </div>
 
       <div class="web-aod-drift-root">
@@ -1770,18 +1808,13 @@
             <canvas id="web-aod-horizon-canvas" aria-hidden="true"></canvas>
           </div>
 
-          <div class="web-aod-ui space-y-1 px-3">
+          <div class="web-aod-ui web-aod-track-block space-y-1 px-3">
             <div id="web-aod-title" class="text-lg font-semibold truncate font-display">Ready to play</div>
             <div id="web-aod-artist" class="text-xs truncate">Pick a song in Svara</div>
           </div>
         </div>
 
         <div class="web-aod-hud" onclick="event.stopPropagation();window.SvaraFerrofluid.revealWebAodHud()">
-          <div class="web-aod-style-pills" role="tablist" aria-label="AOD visual style">
-            <button type="button" data-style="orbital" onclick="window.SvaraFerrofluid.setWebAodStyle('orbital')" class="web-aod-style-btn ${webAodStyle === 'orbital' ? 'is-active' : ''}">Halo</button>
-            <button type="button" data-style="editorial" onclick="window.SvaraFerrofluid.setWebAodStyle('editorial')" class="web-aod-style-btn ${webAodStyle === 'editorial' ? 'is-active' : ''}">Editorial</button>
-            <button type="button" data-style="horizon" onclick="window.SvaraFerrofluid.setWebAodStyle('horizon')" class="web-aod-style-btn ${webAodStyle === 'horizon' ? 'is-active' : ''}">Horizon</button>
-          </div>
           <div class="flex items-center justify-center gap-6">
             <button type="button" onclick="typeof playPrev==='function'&&playPrev();window.SvaraFerrofluid.syncWebAodUI()" class="web-aod-ctrl-btn" aria-label="Previous">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
@@ -1793,9 +1826,17 @@
               <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
             </button>
           </div>
-          <div class="flex flex-col items-center gap-1.5">
-            <button type="button" onclick="window.SvaraFerrofluid.closeWebAod()" class="web-aod-exit-pill">Open Svara ↗</button>
-            <div class="text-[10.5px] text-white/40 tracking-wide">Tap for controls • Edge slide ↕ brightness • Double-tap to exit</div>
+          <div class="web-aod-secondary-row">
+            <div class="web-aod-style-pills" role="tablist" aria-label="AOD visual style">
+              <button type="button" data-style="fluid" onclick="window.SvaraFerrofluid.setWebAodStyle('fluid')" class="web-aod-style-btn ${webAodStyle === 'fluid' ? 'is-active' : ''}">Fluid</button>
+              <button type="button" data-style="orbital" onclick="window.SvaraFerrofluid.setWebAodStyle('orbital')" class="web-aod-style-btn ${webAodStyle === 'orbital' ? 'is-active' : ''}">Halo</button>
+              <button type="button" data-style="editorial" onclick="window.SvaraFerrofluid.setWebAodStyle('editorial')" class="web-aod-style-btn ${webAodStyle === 'editorial' ? 'is-active' : ''}">Editorial</button>
+              <button type="button" data-style="horizon" onclick="window.SvaraFerrofluid.setWebAodStyle('horizon')" class="web-aod-style-btn ${webAodStyle === 'horizon' ? 'is-active' : ''}">Horizon</button>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <button type="button" onclick="window.SvaraFerrofluid.closeWebAod()" class="web-aod-exit-pill">Open Svara ↗</button>
+              <div class="text-[10px] text-white/40 tracking-wide">Left ↕ brightness • Right ↕ sound • Double-tap to exit</div>
+            </div>
           </div>
         </div>
       </div>
@@ -1857,14 +1898,75 @@
       brightZone.addEventListener('touchend', finishBright, { passive: true });
       brightZone.addEventListener('touchcancel', finishBright, { passive: true });
     }
+    const volZone = el.querySelector('#web-aod-vol-zone');
+    const volHud = el.querySelector('#web-aod-vol-hud');
+    let volHudTimer = null;
+    let volDragging = false;
+    let volStartY = 0;
+    let volStartVal = getWebAodVolumePct();
+    const showVolHud = () => {
+      if (!volHud) return;
+      volHud.classList.add('is-visible');
+      if (volHudTimer) root.clearTimeout(volHudTimer);
+      volHudTimer = root.setTimeout(() => volHud.classList.remove('is-visible'), 1350);
+    };
+    if (volZone) {
+      volZone.addEventListener('pointerdown', (e) => {
+        volDragging = true;
+        webAodVolDragging = true;
+        volStartY = e.clientY;
+        volStartVal = getWebAodVolumePct();
+        clearPointerAttractor(false);
+        volZone.classList.add('is-adjusting');
+        try { volZone.setPointerCapture(e.pointerId); } catch (_) {}
+        showVolHud();
+        e.stopPropagation();
+      });
+      volZone.addEventListener('pointermove', (e) => {
+        if (!volDragging) return;
+        clearPointerAttractor(false);
+        const h = Math.max(240, el.clientHeight || root.innerHeight || 600);
+        const dy = e.clientY - volStartY;
+        const next = clamp(Math.round(volStartVal + (-dy / (h * 0.52)) * 100), 0, 100);
+        applyWebAodVolume(next);
+        showVolHud();
+        e.stopPropagation();
+      });
+      const finishVol = (e) => {
+        webAodVolDragging = false;
+        clearPointerAttractor(false);
+        if (!volDragging) return;
+        volDragging = false;
+        volZone.classList.remove('is-adjusting');
+        if (e && e.pointerId !== undefined) {
+          try {
+            if (volZone.hasPointerCapture && volZone.hasPointerCapture(e.pointerId)) {
+              volZone.releasePointerCapture(e.pointerId);
+            }
+          } catch (_) {}
+        }
+        showVolHud();
+        if (e) e.stopPropagation();
+      };
+      volZone.addEventListener('pointerup', finishVol);
+      volZone.addEventListener('pointercancel', finishVol);
+      volZone.addEventListener('lostpointercapture', finishVol);
+      volZone.addEventListener('touchend', finishVol, { passive: true });
+      volZone.addEventListener('touchcancel', finishVol, { passive: true });
+    }
     applyWebAodBrightness(webAodBrightness, false);
+    const vInit = getWebAodVolumePct();
+    const vFill = el.querySelector('#web-aod-vol-fill');
+    const vPct = el.querySelector('#web-aod-vol-pct');
+    if (vFill) vFill.style.height = `${vInit}%`;
+    if (vPct) vPct.textContent = `${vInit}%`;
     let lastTapAt = 0;
     el.addEventListener('click', (e) => {
-      if (e.target && e.target.id === 'web-aod-bright-zone') return;
+      if (e.target && (e.target.id === 'web-aod-bright-zone' || e.target.id === 'web-aod-vol-zone')) return;
       revealWebAodHud();
     });
     el.addEventListener('dblclick', (e) => {
-      if (e.target && e.target.id === 'web-aod-bright-zone') return;
+      if (e.target && (e.target.id === 'web-aod-bright-zone' || e.target.id === 'web-aod-vol-zone')) return;
       closeWebAod();
     });
     el.addEventListener('touchend', (e) => {
@@ -1910,6 +2012,7 @@
   function closeWebAod() {
     webAodOpen = false;
     webAodBrightDragging = false;
+    webAodVolDragging = false;
     clearPointerAttractor(true);
     const doc = root.document;
     const el = doc && typeof doc.getElementById === 'function' ? doc.getElementById('svara-web-aod') : null;
