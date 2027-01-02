@@ -437,6 +437,21 @@
         }
       }
 
+      // Gently demote unofficial flips/lofi/slowed variants when not explicitly requested
+      const SOFT_VARIANT_TERMS = ['lofi', 'lo fi', 'flip', 'mashup', 'slowed', 'reverb', 'sped up', '8d'];
+      for (const sv of SOFT_VARIANT_TERMS) {
+        if (normTitle.includes(sv) && !intent.cleanedQuery.includes(sv) && !intent.variants.includes(sv.replace(/\s+/g, ''))) {
+          score -= 10;
+          break;
+        }
+      }
+
+      // Popularity tie-breaker so iconic tracks win exact-title collisions
+      const rawPlayCount = Number(track.playCount !== undefined ? track.playCount : track.play_count) || 0;
+      if (rawPlayCount > 0) {
+        score += Math.min(18, Math.log10(rawPlayCount + 1) * 2.8);
+      }
+
       // Standard song-length preference (90s - 480s)
       if (duration !== null) {
         if (duration >= 90 && duration <= 480) {
