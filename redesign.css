@@ -1,0 +1,325 @@
+/* =========================================================================
+ * Svara Web 2027 Responsive & Editorial Glass Redesign Layer
+ * Strictly visual/layout/responsiveness — preserves existing logo, tokens,
+ * JS hooks, selectors, and all features unchanged.
+ * ========================================================================= */
+
+/* -------------------------------------------------------------------------
+ * 1. Global Atmosphere, Hairlines & Zero-Overflow Baseline
+ * ------------------------------------------------------------------------- */
+html,
+body {
+  overflow-x: clip;
+  min-height: 100svh;
+  min-height: 100dvh;
+}
+
+html.dark body {
+  background-color: var(--bg-app, #0C0F0E);
+  background-image:
+    url("./assets/redesign/ambient-sanctuary.svg"),
+    radial-gradient(ellipse 90% 45% at 15% -5%, rgba(var(--ambient-rgb, 116, 181, 135), 0.14), transparent 60%),
+    radial-gradient(ellipse 75% 40% at 90% 10%, rgba(var(--ambient-secondary-rgb, 46, 79, 66), 0.12), transparent 62%);
+  background-size: cover, auto, auto;
+  background-position: center top, center, center;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+html:not(.dark) body {
+  background-color: var(--bg-app, #F7F5F0);
+  background-image:
+    radial-gradient(ellipse 80% 42% at 12% -6%, rgba(62, 107, 75, 0.08), transparent 60%),
+    radial-gradient(ellipse 68% 36% at 92% 8%, rgba(168, 93, 65, 0.06), transparent 62%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+#main-scroll {
+  overflow-x: clip;
+  scroll-padding-top: 16px;
+  scroll-padding-bottom: 140px;
+}
+
+#view-container {
+  container-type: inline-size;
+  container-name: svara-view;
+  width: 100%;
+  max-width: 1640px;
+  margin-inline: auto;
+}
+
+/* -------------------------------------------------------------------------
+ * 2. Refined Glass Navigation, Sidebar & Header Hierarchy
+ * ------------------------------------------------------------------------- */
+aside.hidden.md\:flex {
+  background: color-mix(in srgb, var(--bg-surface) 78%, transparent) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-right-color: color-mix(in srgb, var(--text-primary) 9%, transparent) !important;
+}
+
+#app-header {
+  background-color: var(--glass-strong-bg, rgba(12, 15, 14, 0.82)) !important;
+  backdrop-filter: blur(14px) saturate(1.15);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  border-bottom-color: color-mix(in srgb, var(--text-primary) 9%, transparent) !important;
+  padding-inline: clamp(0.65rem, 1.8vw, 1.5rem);
+}
+
+#global-search-input {
+  border: 1px solid color-mix(in srgb, var(--text-primary) 9%, transparent);
+  background: color-mix(in srgb, var(--bg-subtle) 82%, transparent);
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+#global-search-input:focus {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--bg-surface) 95%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+#mobile-quick-nav {
+  background-color: color-mix(in srgb, var(--bg-surface) 76%, transparent) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom-color: color-mix(in srgb, var(--text-primary) 8%, transparent) !important;
+  scrollbar-width: none;
+}
+
+#mobile-quick-nav::-webkit-scrollbar {
+  display: none;
+}
+
+/* -------------------------------------------------------------------------
+ * 3. Bento / Editorial Hero Banner & Fluid Typography
+ * ------------------------------------------------------------------------- */
+.svara-hero-banner {
+  border-radius: clamp(18px, 2.2vw, 28px) !important;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent) !important;
+  box-shadow:
+    0 24px 60px -26px rgba(0, 0, 0, 0.58),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  overflow: hidden;
+  background-color: var(--bg-surface);
+  isolation: isolate;
+}
+
+.svara-hero-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 65% 75% at 88% 12%, rgba(var(--ambient-rgb, 116, 181, 135), 0.22), transparent 62%),
+    radial-gradient(ellipse 52% 60% at 8% 100%, rgba(217, 142, 112, 0.12), transparent 64%);
+  mix-blend-mode: screen;
+  opacity: 0.72;
+}
+
+html:not(.dark) .svara-hero-banner::after {
+  opacity: 0.28;
+}
+
+.svara-hero-banner > img {
+  height: clamp(188px, 25vw, 288px) !important;
+  width: 100%;
+  object-fit: cover;
+  transform: scale(1.015);
+  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .svara-hero-banner:hover > img {
+    transform: scale(1.045);
+  }
+}
+
+.svara-hero-banner h1 {
+  font-size: clamp(1.28rem, 2.55vw, 2.3rem) !important;
+  line-height: 1.12 !important;
+  letter-spacing: -0.028em !important;
+  max-width: 22ch;
+}
+
+/* -------------------------------------------------------------------------
+ * 4. Layered Glass Cards, Mood Albums & Track Rows
+ * ------------------------------------------------------------------------- */
+.svara-carousel-card,
+.album-card,
+.svara-mood-card {
+  border-radius: clamp(14px, 1.4vw, 20px);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+  background: color-mix(in srgb, var(--bg-surface) 66%, transparent);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    background-color 220ms ease,
+    box-shadow 220ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .svara-carousel-card:hover,
+  .album-card:hover,
+  .svara-mood-card:hover {
+    border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+    background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+    box-shadow: 0 18px 38px -22px rgba(0, 0, 0, 0.62);
+  }
+}
+
+.svara-mood-card img,
+.album-card img,
+.svara-carousel-card img {
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+/* Adaptive Bento spacing on medium+ viewports */
+@container svara-view (min-width: 720px) {
+  #view-container > section {
+    scroll-margin-top: 20px;
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * 5. Floating Glass Bottom Mini-Player & Expanded Now Playing Polish
+ * ------------------------------------------------------------------------- */
+#mini-player-bar {
+  background-color: color-mix(in srgb, var(--bg-surface) 78%, transparent) !important;
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  border-color: color-mix(in srgb, var(--text-primary) 11%, transparent) !important;
+  box-shadow: 0 18px 42px -18px rgba(0, 0, 0, 0.62);
+}
+
+#now-playing-modal #np-art-frame {
+  width: clamp(208px, min(72vw, 40dvh), 372px) !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+  border-radius: clamp(20px, 3vw, 30px) !important;
+  box-shadow:
+    0 28px 64px -18px rgba(0, 0, 0, 0.68),
+    0 0 0 1px rgba(255, 255, 255, 0.10) inset,
+    0 0 42px -12px rgba(var(--ambient-rgb, 116, 181, 135), 0.36);
+}
+
+#now-playing-modal #np-visualizer {
+  width: min(76%, 260px);
+  height: auto;
+  aspect-ratio: 280 / 36;
+}
+
+#now-playing-modal #np-title {
+  font-size: clamp(1.25rem, 2.2vw, 1.7rem) !important;
+  letter-spacing: -0.025em;
+}
+
+#now-playing-modal #np-lyrics-card {
+  background: color-mix(in srgb, var(--bg-surface) 60%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: color-mix(in srgb, var(--text-primary) 10%, transparent);
+}
+
+/* -------------------------------------------------------------------------
+ * 6. Responsive Breakpoints & Touch Ergonomics
+ * ------------------------------------------------------------------------- */
+/* Touch devices: thumb-friendly targets (~44px minimum where safe) */
+@media (pointer: coarse) {
+  #mobile-quick-nav .nav-btn-mobile {
+    min-height: 36px;
+    padding-inline: 14px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  #now-playing-modal #np-btn-prev,
+  #now-playing-modal #np-btn-next,
+  #now-playing-modal .np-util-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  footer button {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
+
+/* Narrow phones (320px - 390px): prevent header crowding and clipping */
+@media (max-width: 390px) {
+  #app-header {
+    padding-inline: 0.55rem !important;
+    gap: 0.35rem !important;
+  }
+
+  #btn-open-sidebar span.text-base {
+    font-size: 0.94rem;
+  }
+
+  #btn-open-sidebar span.text-\[10px\] {
+    display: none;
+  }
+
+  #btn-toggle-ai-beta {
+    padding-inline: 0.5rem;
+  }
+
+  .svara-hero-banner > img {
+    height: 176px !important;
+  }
+
+  .svara-hero-banner > div {
+    padding: 0.95rem !important;
+  }
+}
+
+/* Short / split-screen / landscape phone viewports */
+@media (max-height: 640px) {
+  .svara-hero-banner > img {
+    height: 152px !important;
+  }
+
+  #now-playing-modal #np-art-frame {
+    width: clamp(148px, 34dvh, 220px) !important;
+  }
+
+  #now-playing-modal #np-cover-panel {
+    gap: 0.65rem !important;
+  }
+}
+
+/* Tablet portrait & landscape (768px - 1024px) */
+@media (min-width: 768px) and (max-width: 1024px) {
+  aside.hidden.md\:flex {
+    width: 13.75rem !important;
+  }
+
+  #main-scroll {
+    padding-inline: 1.15rem !important;
+  }
+}
+
+/* Wide / ultrawide monitors (1920px+) */
+@media (min-width: 1920px) {
+  #view-container {
+    max-width: 1720px;
+    padding-inline: 0.75rem;
+  }
+
+  .svara-hero-banner > img {
+    height: 312px !important;
+  }
+}
+
+/* Respect reduced motion preferences strictly */
+@media (prefers-reduced-motion: reduce) {
+  .svara-hero-banner > img,
+  .svara-carousel-card,
+  .album-card,
+  .svara-mood-card,
+  #global-search-input {
+    transition: none !important;
+  }
+}

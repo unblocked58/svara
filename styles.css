@@ -720,7 +720,8 @@
     position: fixed !important;
     inset: 0 !important;
     width: 100vw !important;
-    height: 100vh !important;
+    height: 100vh;
+    height: 100dvh !important;
     right: 0 !important;
     bottom: 0 !important;
     border: 0 !important;
@@ -736,7 +737,8 @@
   body.svara-pip-mode #yt-player-wrap {
     display: block !important;
     width: 100vw !important;
-    height: 100vh !important;
+    height: 100vh;
+    height: 100dvh !important;
     aspect-ratio: auto !important;
   }
 

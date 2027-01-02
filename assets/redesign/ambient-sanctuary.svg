@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="sageGlow" cx="18%" cy="10%" r="58%">
+      <stop offset="0%" stop-color="#74B587" stop-opacity="0.20"/>
+      <stop offset="52%" stop-color="#2E4F42" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#0C0F0E" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="clayGlow" cx="86%" cy="20%" r="50%">
+      <stop offset="0%" stop-color="#D98E70" stop-opacity="0.11"/>
+      <stop offset="55%" stop-color="#5B382D" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#0C0F0E" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="deepGlow" cx="52%" cy="94%" r="60%">
+      <stop offset="0%" stop-color="#3E6B4B" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0C0F0E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="horizon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0C0F0E" stop-opacity="0.10"/>
+      <stop offset="65%" stop-color="#0C0F0E" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#0C0F0E" stop-opacity="0.88"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="#0C0F0E"/>
+  <rect width="1600" height="900" fill="url(#sageGlow)"/>
+  <rect width="1600" height="900" fill="url(#clayGlow)"/>
+  <rect width="1600" height="900" fill="url(#deepGlow)"/>
+  <path d="M0 640 C280 560 560 700 860 615 C1150 535 1380 650 1600 580 L1600 900 L0 900 Z" fill="#131816" fill-opacity="0.32"/>
+  <path d="M0 715 C320 655 640 770 980 695 C1240 638 1440 715 1600 675 L1600 900 L0 900 Z" fill="#0C0F0E" fill-opacity="0.48"/>
+  <rect width="1600" height="900" fill="url(#horizon)"/>
+</svg>
