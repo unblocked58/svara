@@ -327,8 +327,10 @@ html[data-corners="crisp"] {
 #np-art-frame {
   border-radius: var(--np-art-radius) !important;
 }
-#mini-player-bar {
-  border-radius: var(--pill-radius) !important;
+@media (min-width: 769px) {
+  #mini-player-bar {
+    border-radius: var(--pill-radius) !important;
+  }
 }
 .svara-quick-card,
 .calm-mood-tile {
@@ -455,6 +457,48 @@ html:not(.dark) .np-util-row-5 {
 .cz-toggle.is-on::after {
   transform: translateX(18px);
   background: var(--accent-fg, #FFFFFF);
+}
+
+/* ----- Segmented Dark | Light Toggle (shared Web + Android) ----- */
+.cz-theme-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-soft);
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.cz-theme-seg-btn {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 11px;
+  min-height: 28px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text-muted);
+  transition: background-color 180ms ease, color 180ms ease, transform 140ms ease;
+}
+
+.cz-theme-seg-btn svg {
+  flex-shrink: 0;
+}
+
+.cz-theme-seg-btn:active {
+  transform: scale(0.95);
+}
+
+.cz-theme-seg-btn.is-active {
+  background: var(--accent);
+  color: var(--accent-fg, #180C20);
 }
 
 /* ----- Custom 60-30-10 Color Studio ----- */
