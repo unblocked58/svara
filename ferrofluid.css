@@ -254,6 +254,18 @@ html[data-beta-ferrofluid="on"] #ai-drawer {
   width: 100%;
   max-width: 440px;
   text-align: center;
+  animation: webAodPixelShift 72s ease-in-out infinite;
+}
+
+@keyframes webAodPixelShift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(3px, -2px, 0); }
+  50% { transform: translate3d(-2px, 3px, 0); }
+  75% { transform: translate3d(-3px, -2px, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-aod-ui { animation: none; }
 }
 
 .web-aod-clock,

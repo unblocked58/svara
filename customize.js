@@ -6,6 +6,7 @@
   'use strict';
 
   const STORAGE_KEY = 'svara_design_prefs';
+  const CUSTOM_COLORS_KEY = 'svara_custom_colors_v1';
 
   const DEFAULT_PREFS = {
     cardStyle: 'soft',       // 'soft' | 'flat' | 'bordered'
@@ -16,18 +17,129 @@
     showSourceLabel: true
   };
 
+  const DEFAULT_CUSTOM = { base: '#3B1F4A', secondary: '#F8E7A0', accent: '#FF4A26' };
+
+  const CUSTOM_COMBOS = [
+    { name: 'Plum / Butter / Poppy', base: '#3B1F4A', secondary: '#F8E7A0', accent: '#FF4A26' },
+    { name: 'Moss / Sand / Amber',   base: '#1F3A2E', secondary: '#EFE4C8', accent: '#E09132' },
+    { name: 'Espresso / Oat / Mint', base: '#2D1E17', secondary: '#EFE7DA', accent: '#5FC39B' }
+  ];
+
   const THEME_META = {
-    plum:       { label: 'Plum',     darkBg: '#180C20', lightBg: '#FDF6DC', iconBg: '#3B1F4A', iconGrad: ['#4E2A61', '#22122D'], iconFg: '#F8E7A0', dotFg: '#FF4A26' },
-    sage:       { label: 'Sage',     darkBg: '#0C0F0E', lightBg: '#F7F5F0', iconBg: '#4A7C59', iconGrad: ['#568E67', '#2E4F42'], iconFg: '#FFFFFF' },
-    midnight:   { label: 'Midnight', darkBg: '#090B0A', lightBg: '#F1F4F2', iconBg: '#1A1E1C', iconGrad: ['#262C29', '#111513'], iconFg: '#6DA37D' },
-    terracotta: { label: 'Clay',     darkBg: '#120E0C', lightBg: '#F8F3EF', iconBg: '#C87A5B', iconGrad: ['#D68A6C', '#9E583E'], iconFg: '#FFF6F1' },
-    ocean:      { label: 'Ocean',    darkBg: '#0B0F13', lightBg: '#F1F5F8', iconBg: '#4B6D88', iconGrad: ['#5C83A1', '#31495D'], iconFg: '#FFFFFF' },
-    cream:      { label: 'Cream',    darkBg: '#141310', lightBg: '#F7F4EC', iconBg: '#F7F5F0', iconGrad: ['#FCFBF7', '#E6E0D3'], iconFg: '#4A7C59' }
+    plum:     { label: 'Plum',     darkBg: '#180C20', lightBg: '#FBF7F0', iconBg: '#3B1F4A', iconGrad: ['#4E2A61', '#22122D'], iconFg: '#F8E7A0', dotFg: '#FF4A26' },
+    sage:     { label: 'Sage',     darkBg: '#0C0F0E', lightBg: '#F7F5F0', iconBg: '#4A7C59', iconGrad: ['#568E67', '#2E4F42'], iconFg: '#FFFFFF' },
+    midnight: { label: 'Midnight', darkBg: '#090B0A', lightBg: '#F1F4F2', iconBg: '#1A1E1C', iconGrad: ['#262C29', '#111513'], iconFg: '#6DA37D' },
+    ocean:    { label: 'Ocean',    darkBg: '#0B0F13', lightBg: '#F1F5F8', iconBg: '#4B6D88', iconGrad: ['#5C83A1', '#31495D'], iconFg: '#FFFFFF' },
+    cream:    { label: 'Cream',    darkBg: '#141310', lightBg: '#F7F4EC', iconBg: '#F7F5F0', iconGrad: ['#FCFBF7', '#E6E0D3'], iconFg: '#4A7C59' }
   };
+
+  const CUSTOM_VAR_NAMES = [
+    '--bg-app', '--bg-surface', '--bg-subtle', '--bg-hover',
+    '--text-primary', '--text-secondary', '--text-muted', '--border-soft',
+    '--accent', '--accent-hover', '--accent-fg', '--accent-soft', '--accent-text',
+    '--warm', '--warm-fg', '--warm-text', '--warm-soft',
+    '--theme-ambient-rgb', '--theme-ambient-sec-rgb', '--theme-peak-rgb',
+    '--ambient-rgb', '--ambient-secondary-rgb',
+    '--glass-bg', '--glass-strong-bg', '--glass-border', '--player-lyrics-bg'
+  ];
+
+  function normalizeHex(raw, fallback) {
+    const s = String(raw || '').trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(s)) return s.toUpperCase();
+    if (/^[0-9a-fA-F]{6}$/.test(s)) return '#' + s.toUpperCase();
+    if (/^#[0-9a-fA-F]{3}$/.test(s)) {
+      return ('#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3]).toUpperCase();
+    }
+    return fallback;
+  }
+
+  function hexToRgb(hex) {
+    const h = normalizeHex(hex, '#000000').slice(1);
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+
+  function rgbToHex(r, g, b) {
+    const cl = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0').toUpperCase();
+    return `#${cl(r)}${cl(g)}${cl(b)}`;
+  }
+
+  function mixHex(a, b, t) {
+    const ra = hexToRgb(a), rb = hexToRgb(b);
+    return rgbToHex(ra[0] + (rb[0] - ra[0]) * t, ra[1] + (rb[1] - ra[1]) * t, ra[2] + (rb[2] - ra[2]) * t);
+  }
+
+  function relLum(hex) {
+    const c = hexToRgb(hex).map(v => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+
+  function contrastRatio(hexA, hexB) {
+    const l1 = relLum(hexA), l2 = relLum(hexB);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+
+  function readableInk(bgHex, darkInk = '#180C20', lightInk = '#FAF7F2') {
+    return contrastRatio(bgHex, darkInk) >= contrastRatio(bgHex, lightInk) ? darkInk : lightInk;
+  }
+
+  function ensureContrast(fgHex, bgHex, minRatio = 4.5) {
+    let cur = normalizeHex(fgHex, '#FF4A26');
+    const bgIsLight = relLum(bgHex) > 0.45;
+    for (let i = 0; i < 14; i++) {
+      if (contrastRatio(cur, bgHex) >= minRatio) return cur;
+      cur = mixHex(cur, bgIsLight ? '#0D0910' : '#FFFFFF', 0.14);
+    }
+    return cur;
+  }
+
+  function loadCustomColors() {
+    try {
+      const raw = root.localStorage && root.localStorage.getItem(CUSTOM_COLORS_KEY);
+      if (!raw) return { ...DEFAULT_CUSTOM };
+      const p = JSON.parse(raw);
+      return {
+        base: normalizeHex(p && p.base, DEFAULT_CUSTOM.base),
+        secondary: normalizeHex(p && p.secondary, DEFAULT_CUSTOM.secondary),
+        accent: normalizeHex(p && p.accent, DEFAULT_CUSTOM.accent)
+      };
+    } catch (_) {
+      return { ...DEFAULT_CUSTOM };
+    }
+  }
+
+  let customColors = loadCustomColors();
+
+  function saveCustomColors() {
+    try {
+      if (root.localStorage) {
+        root.localStorage.setItem(CUSTOM_COLORS_KEY, JSON.stringify(customColors));
+      }
+    } catch (_) {}
+  }
+
+  function activeThemeMeta(style) {
+    const key = validIconStyle(style);
+    if (key === 'custom') {
+      const { base, secondary, accent } = customColors;
+      return {
+        label: 'Custom',
+        darkBg: mixHex(base, '#050308', 0.56),
+        lightBg: mixHex(secondary, '#FFFFFF', 0.86),
+        iconBg: base,
+        iconGrad: [mixHex(base, '#FFFFFF', 0.14), mixHex(base, '#000000', 0.34)],
+        iconFg: readableInk(base, '#180C20', secondary),
+        dotFg: accent
+      };
+    }
+    return THEME_META[key];
+  }
 
   function getDefaultArt(style) {
     const key = validIconStyle(style || (root.state && root.state.appIcon) || (root.document && root.document.documentElement.getAttribute('data-icon-theme')) || 'plum');
-    const m = THEME_META[key];
+    const m = activeThemeMeta(key);
     const [g0, g1] = m.iconGrad;
     const fg = m.iconFg;
     const dot = m.dotFg || fg;
@@ -111,19 +223,162 @@
   }
 
   function validIconStyle(style) {
+    if (style === 'custom') return 'custom';
+    if (style === 'clay' || style === 'terracotta') return 'plum';
     return THEME_META[style] ? style : 'plum';
+  }
+
+  function clearCustomVars(html) {
+    if (!html || !html.style) return;
+    for (const v of CUSTOM_VAR_NAMES) html.style.removeProperty(v);
+  }
+
+  function applyCustomVars(html, isDark) {
+    if (!html || !html.style) return;
+    const { base, secondary, accent } = customColors;
+    const bRgb = hexToRgb(base).join(', ');
+    const sRgb = hexToRgb(secondary).join(', ');
+    const aRgb = hexToRgb(accent).join(', ');
+    if (isDark) {
+      const bgApp = mixHex(base, '#050308', 0.56);
+      const bgSurf = mixHex(base, '#08050D', 0.38);
+      const bgSub = mixHex(base, '#0A0610', 0.18);
+      const accentVal = ensureContrast(secondary, bgApp, 6.2);
+      const warmText = ensureContrast(accent, bgApp, 4.6);
+      html.style.setProperty('--bg-app', bgApp);
+      html.style.setProperty('--bg-surface', bgSurf);
+      html.style.setProperty('--bg-subtle', bgSub);
+      html.style.setProperty('--bg-hover', base);
+      html.style.setProperty('--text-primary', mixHex(secondary, '#FFFFFF', 0.72));
+      html.style.setProperty('--text-secondary', mixHex(secondary, '#FFFFFF', 0.42));
+      html.style.setProperty('--text-muted', mixHex(mixHex(secondary, base, 0.48), '#FFFFFF', 0.24));
+      html.style.setProperty('--border-soft', `rgba(${sRgb}, 0.16)`);
+      html.style.setProperty('--accent', accentVal);
+      html.style.setProperty('--accent-hover', mixHex(accentVal, '#FFFFFF', 0.18));
+      html.style.setProperty('--accent-fg', readableInk(accentVal, '#140B18', '#FAF7F2'));
+      html.style.setProperty('--accent-soft', `rgba(${sRgb}, 0.16)`);
+      html.style.setProperty('--accent-text', accentVal);
+      html.style.setProperty('--warm', accent);
+      html.style.setProperty('--warm-fg', readableInk(accent, '#140B18', '#FFFFFF'));
+      html.style.setProperty('--warm-text', warmText);
+      html.style.setProperty('--warm-soft', `rgba(${aRgb}, 0.18)`);
+      html.style.setProperty('--theme-ambient-rgb', sRgb);
+      html.style.setProperty('--theme-ambient-sec-rgb', bRgb);
+      html.style.setProperty('--theme-peak-rgb', aRgb);
+      html.style.setProperty('--ambient-rgb', sRgb);
+      html.style.setProperty('--ambient-secondary-rgb', bRgb);
+      const sr = hexToRgb(bgSurf);
+      const ar = hexToRgb(bgApp);
+      html.style.setProperty('--glass-bg', `rgba(${sr[0]}, ${sr[1]}, ${sr[2]}, 0.74)`);
+      html.style.setProperty('--glass-strong-bg', `rgba(${ar[0]}, ${ar[1]}, ${ar[2]}, 0.86)`);
+      html.style.setProperty('--glass-border', `rgba(${sRgb}, 0.16)`);
+      html.style.setProperty('--player-lyrics-bg', `rgba(${sr[0]}, ${sr[1]}, ${sr[2]}, 0.68)`);
+    } else {
+      const bgApp = mixHex(secondary, '#FFFFFF', 0.84);
+      const bgSub = mixHex(secondary, '#FFFFFF', 0.56);
+      const bgHov = mixHex(secondary, '#FFFFFF', 0.34);
+      const deepInk = ensureContrast(base, bgApp, 7.2);
+      const accentVal = ensureContrast(base, '#FFFFFF', 5.4);
+      const warmText = ensureContrast(accent, '#FFFFFF', 4.6);
+      html.style.setProperty('--bg-app', bgApp);
+      html.style.setProperty('--bg-surface', '#FFFFFF');
+      html.style.setProperty('--bg-subtle', bgSub);
+      html.style.setProperty('--bg-hover', bgHov);
+      html.style.setProperty('--text-primary', mixHex(deepInk, '#0E0A12', 0.42));
+      html.style.setProperty('--text-secondary', deepInk);
+      html.style.setProperty('--text-muted', mixHex(deepInk, '#888090', 0.34));
+      html.style.setProperty('--border-soft', `rgba(${bRgb}, 0.14)`);
+      html.style.setProperty('--accent', accentVal);
+      html.style.setProperty('--accent-hover', mixHex(accentVal, '#000000', 0.16));
+      html.style.setProperty('--accent-fg', readableInk(accentVal, '#140B18', mixHex(secondary, '#FFFFFF', 0.5)));
+      html.style.setProperty('--accent-soft', `rgba(${bRgb}, 0.11)`);
+      html.style.setProperty('--accent-text', accentVal);
+      html.style.setProperty('--warm', accent);
+      html.style.setProperty('--warm-fg', readableInk(accent, '#140B18', '#FFFFFF'));
+      html.style.setProperty('--warm-text', warmText);
+      html.style.setProperty('--warm-soft', `rgba(${aRgb}, 0.14)`);
+      html.style.setProperty('--theme-ambient-rgb', bRgb);
+      html.style.setProperty('--theme-ambient-sec-rgb', sRgb);
+      html.style.setProperty('--theme-peak-rgb', aRgb);
+      html.style.setProperty('--ambient-rgb', bRgb);
+      html.style.setProperty('--ambient-secondary-rgb', sRgb);
+      html.style.setProperty('--glass-bg', 'rgba(255, 255, 255, 0.68)');
+      html.style.setProperty('--glass-strong-bg', 'rgba(255, 255, 255, 0.78)');
+      html.style.setProperty('--glass-border', `rgba(${bRgb}, 0.12)`);
+      html.style.setProperty('--player-lyrics-bg', 'rgba(255, 255, 255, 0.80)');
+    }
+  }
+
+  function applyBrandIconSvgs(meta) {
+    const doc = root.document;
+    if (!doc) return;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${meta.iconGrad[0]}"/><stop offset="100%" stop-color="${meta.iconGrad[1]}"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g)"/><path d="M14 38C14 27 22 19 32 19C42 19 50 27 50 38" fill="none" stroke="${meta.iconFg}" stroke-width="4.2" stroke-linecap="round"/><path d="M21 41C21 34 26 29 32 29C38 29 43 34 43 41" fill="none" stroke="${meta.iconFg}" stroke-width="4.2" stroke-linecap="round"/><circle cx="32" cy="45" r="4" fill="${meta.dotFg || meta.iconFg}"/></svg>`;
+    const fav = doc.getElementById('dynamic-favicon');
+    if (fav) fav.href = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+    doc.querySelectorAll('.svara-brand-tile').forEach(tile => {
+      tile.style.background = `linear-gradient(135deg, ${meta.iconGrad[0]}, ${meta.iconGrad[1]})`;
+      tile.querySelectorAll('path').forEach(p => p.setAttribute('stroke', meta.iconFg));
+      tile.querySelectorAll('circle').forEach(c => c.setAttribute('fill', meta.dotFg || meta.iconFg));
+    });
   }
 
   function getPrefs() {
     return { ...prefs };
   }
 
+  function getCustomColors() {
+    return { ...customColors };
+  }
+
+  function setCustomColor(role, hex) {
+    if (!['base', 'secondary', 'accent'].includes(role)) return;
+    customColors[role] = normalizeHex(hex, customColors[role]);
+    saveCustomColors();
+    if (root.state) root.state.appIcon = 'custom';
+    try { if (root.localStorage) root.localStorage.setItem('svara_app_icon', 'custom'); } catch (_) {}
+    applyAll('custom');
+    refreshOpenSheets();
+  }
+
+  function applyCustomCombo(base, secondary, accent) {
+    customColors = {
+      base: normalizeHex(base, DEFAULT_CUSTOM.base),
+      secondary: normalizeHex(secondary, DEFAULT_CUSTOM.secondary),
+      accent: normalizeHex(accent, DEFAULT_CUSTOM.accent)
+    };
+    saveCustomColors();
+    if (root.state) root.state.appIcon = 'custom';
+    try { if (root.localStorage) root.localStorage.setItem('svara_app_icon', 'custom'); } catch (_) {}
+    applyAll('custom');
+    if (typeof root.svaraHaptic === 'function') root.svaraHaptic(6);
+    refreshOpenSheets();
+  }
+
+  function resetCustomToPreset(preset = 'plum') {
+    const target = THEME_META[preset] ? preset : 'plum';
+    if (typeof root.setSvaraAppIcon === 'function') {
+      try { root.setSvaraAppIcon(target); } catch (_) {}
+    } else if (root.state) {
+      root.state.appIcon = target;
+      try { if (root.localStorage) root.localStorage.setItem('svara_app_icon', target); } catch (_) {}
+    }
+    applyAll(target);
+    refreshOpenSheets();
+  }
+
   function applyAll(iconStyle) {
     const doc = root.document;
     if (!doc || !doc.documentElement) return;
     const html = doc.documentElement;
-    const style = validIconStyle(iconStyle || (root.state && root.state.appIcon) || html.getAttribute('data-icon-theme') || 'sage');
+    const rawIcon = iconStyle || (root.state && root.state.appIcon) || html.getAttribute('data-icon-theme') || 'plum';
+    const style = validIconStyle(rawIcon);
+    // Silent migration if old clay/terracotta pref was stored
+    if (rawIcon === 'clay' || rawIcon === 'terracotta') {
+      if (root.state) root.state.appIcon = 'plum';
+      try { if (root.localStorage) root.localStorage.setItem('svara_app_icon', 'plum'); } catch (_) {}
+    }
 
+    const isDark = html.classList.contains('dark');
     html.setAttribute('data-icon-theme', style);
     html.setAttribute('data-card-style', prefs.cardStyle);
     html.setAttribute('data-corners', prefs.corners);
@@ -131,10 +386,15 @@
     html.setAttribute('data-np-backdrop', prefs.npBackdrop);
     html.setAttribute('data-np-source', prefs.showSourceLabel ? 'show' : 'hide');
 
+    if (style === 'custom') applyCustomVars(html, isDark);
+    else clearCustomVars(html);
+
+    const metaInfo = activeThemeMeta(style);
+    if (style === 'custom') applyBrandIconSvgs(metaInfo);
+
     const meta = doc.querySelector('meta[name="theme-color"]');
     if (meta) {
-      const isDark = html.classList.contains('dark');
-      meta.setAttribute('content', isDark ? THEME_META[style].darkBg : THEME_META[style].lightBg);
+      meta.setAttribute('content', isDark ? metaInfo.darkBg : metaInfo.lightBg);
     }
 
     if (typeof root.svaraRefreshAmbientTheme === 'function') {
@@ -233,9 +493,47 @@
     `).join('');
   }
 
+  function renderCustomColorsPanel(activeStyle) {
+    const isCustom = activeStyle === 'custom';
+    const c = customColors;
+    const slots = [
+      { role: 'base', label: '60% Base' },
+      { role: 'secondary', label: '30% Soft' },
+      { role: 'accent', label: '10% Accent' }
+    ];
+    return `
+      <div class="cz-custom-panel">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-mut">Custom Colors (60-30-10)</div>
+            <div class="text-[10px] text-mut">Syncs app, icons, loaders &amp; ferrofluid live</div>
+          </div>
+          ${isCustom ? `<button type="button" onclick="window.SvaraCustomize.resetCustomToPreset('plum')" class="text-[11px] font-semibold text-[var(--accent)] hover:underline whitespace-nowrap">Reset to Preset</button>` : ''}
+        </div>
+        <div class="cz-color-row">
+          ${slots.map(s => `
+            <label class="cz-color-slot">
+              <span class="text-[10px] font-medium text-sec text-center">${s.label}</span>
+              <input type="color" value="${c[s.role]}" aria-label="${s.label} color picker" oninput="window.SvaraCustomize.setCustomColor('${s.role}', this.value)" />
+              <input type="text" maxlength="7" value="${c[s.role]}" aria-label="${s.label} hex code" onchange="window.SvaraCustomize.setCustomColor('${s.role}', this.value)" />
+            </label>
+          `).join('')}
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          ${CUSTOM_COMBOS.map(combo => `
+            <button type="button" onclick="window.SvaraCustomize.applyCustomCombo('${combo.base}','${combo.secondary}','${combo.accent}')" class="cz-combo-chip">
+              <span class="cz-combo-dots"><i style="background:${combo.base}"></i><i style="background:${combo.secondary}"></i><i style="background:${combo.accent}"></i></span>
+              <span>${combo.name}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
   function renderDesignControlsHtml(opts = {}) {
     const playerOnly = Boolean(opts.playerOnly);
-    const activeIcon = (root.state && root.state.appIcon) || 'sage';
+    const activeIcon = validIconStyle((root.state && root.state.appIcon) || 'plum');
     const isDark = root.document && root.document.documentElement.classList.contains('dark');
     return `
       <div class="space-y-4">
@@ -253,9 +551,10 @@
               </button>
             </div>
           </div>
-          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+          <div class="grid grid-cols-5 gap-1.5 sm:gap-2">
             ${renderPaletteSwatches(activeIcon)}
           </div>
+          ${playerOnly ? '' : renderCustomColorsPanel(activeIcon)}
         </div>
 
         ${chipGroup('Sound Waves', 'vizStyle', [
@@ -329,8 +628,13 @@
 
   const SvaraCustomize = {
     DEFAULT_PREFS,
+    CUSTOM_COMBOS,
     THEME_META,
     getPrefs,
+    getCustomColors,
+    setCustomColor,
+    applyCustomCombo,
+    resetCustomToPreset,
     getDefaultArt,
     isDefaultArtUrl,
     resolveTrackArt,

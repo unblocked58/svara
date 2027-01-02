@@ -1,25 +1,44 @@
 /* =========================================================================
  * Svara Design System — Three-Layer Token Architecture
- * Calm Acoustic Sanctuary: Primitive -> Semantic -> Component
+ * Strict 60-30-10 Tri-Color System (Dark + White/Light):
+ *   Dark : 60% Plum (#180C20/#3B1F4A), 30% Butter (#F8E7A0/#F5EFE6), 10% Poppy (#FF4A26)
+ *   Light: 60% Warm White (#FFFFFF/#FBF7F0), 30% Butter tint (#FDF6DC) + Plum ink (#3B1F4A),
+ *          10% Poppy (#FF4A26) non-text + Deep Poppy (#C93012) WCAG text on white
  * ========================================================================= */
 
 /* -------------------------------------------------------------------------
  * LAYER 1: PRIMITIVE TOKENS (Raw Foundation Values)
  * ------------------------------------------------------------------------- */
 :root {
-  /* Dark Sanctuary Pine Neutrals */
+  /* Plum 60% Neutrals */
+  --svara-plum-950: #180C20;
+  --svara-plum-900: #22122D;
+  --svara-plum-850: #2B1739;
+  --svara-plum-800: #3B1F4A;
+
+  /* Butter 30% Warm Highlights & Cream Canvas */
+  --svara-butter-50: #FDF6DC;
+  --svara-butter-100: #FBF7F0;
+  --svara-butter-200: #FCF1BE;
+  --svara-butter-300: #F8E7A0;
+  --svara-warm-ink: #F5EFE6;
+
+  /* Poppy 10% Focal Accent (Dark & WCAG-AA Light Text Variant) */
+  --svara-poppy-400: #FF6242;
+  --svara-poppy-500: #FF4A26;
+  --svara-poppy-700: #C93012;
+
+  /* Secondary Preset Neutrals (Sage, Ocean, Midnight, Cream) */
   --svara-pine-950: #0C0F0E;
   --svara-pine-900: #131816;
   --svara-pine-850: #1B211E;
   --svara-pine-800: #232B27;
 
-  /* Light Parchment Neutrals */
   --svara-parchment-50: #F7F5F0;
   --svara-parchment-0: #FFFFFF;
   --svara-parchment-100: #EFECE4;
   --svara-parchment-200: #E8E3D9;
 
-  /* Ink Scale */
   --svara-ink-50: #EEF2EE;
   --svara-ink-300: #AEB9B1;
   --svara-ink-450: #859289;
@@ -27,34 +46,14 @@
   --svara-ink-700: #5E6660;
   --svara-ink-900: #242926;
 
-  /* Brand Accents: Plum + Butter + Poppy (New Default) & Classic Sanctuary */
-  --svara-plum-950: #180C20;
-  --svara-plum-900: #22122D;
-  --svara-plum-850: #2B1739;
-  --svara-plum-800: #3B1F4A;
-  --svara-butter-200: #FCF1BE;
-  --svara-butter-300: #F8E7A0;
-  --svara-butter-50: #FDF6DC;
-  --svara-poppy-400: #FF6242;
-  --svara-poppy-500: #FF4A26;
-
   --svara-sage-300: #86C498;
   --svara-sage-400: #74B587;
   --svara-sage-700: #3E6B4B;
   --svara-sage-800: #32573D;
   --svara-sage-950: #0D1610;
 
-  --svara-clay-400: #D98E70;
-  --svara-clay-600: #A85D41;
   --svara-coral-400: #F27370;
   --svara-coral-600: #C83E3B;
-
-  /* HSL Triplets for Opacity Composition */
-  --svara-pine-950-hsl: 150 11% 5%;
-  --svara-pine-900-hsl: 156 11% 8%;
-  --svara-pine-850-hsl: 150 10% 12%;
-  --svara-sage-400-hsl: 137 31% 58%;
-  --svara-clay-400-hsl: 17 58% 65%;
 
   /* Typography Families (Multi-language Indic/CJK safe fallbacks) */
   --font-family-display: 'Plus Jakarta Sans', 'Inter', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -89,7 +88,7 @@
 }
 
 /* -------------------------------------------------------------------------
- * LAYER 2: SEMANTIC TOKENS (Dark-First + Light Fallback + Legacy Aliases)
+ * LAYER 2: SEMANTIC TOKENS (Dark-First + White/Light Mirror)
  * ------------------------------------------------------------------------- */
 :root,
 html.dark {
@@ -98,9 +97,9 @@ html.dark {
   --color-surface-subtle: var(--svara-plum-850);
   --color-surface-hover: var(--svara-plum-800);
 
-  --color-text-primary: #FAF3E3;
-  --color-text-secondary: #D9CBE0;
-  --color-text-muted: #A995B5;
+  --color-text-primary: var(--svara-warm-ink);
+  --color-text-secondary: #DECDE6;
+  --color-text-muted: #B098BE;
 
   --color-primary: var(--svara-butter-300);
   --color-primary-hover: var(--svara-butter-200);
@@ -108,19 +107,21 @@ html.dark {
   --color-primary-soft: rgba(248, 231, 160, 0.16);
 
   --color-warm: var(--svara-poppy-500);
+  --color-warm-fg: #180C20;
+  --color-warm-text: var(--svara-poppy-400);
   --color-warm-soft: rgba(255, 74, 38, 0.18);
   --color-destructive: var(--svara-poppy-400);
   --color-border: rgba(248, 231, 160, 0.14);
 
-  --color-glass: rgba(34, 18, 45, 0.78);
-  --color-glass-strong: rgba(24, 12, 32, 0.88);
+  --color-glass: rgba(34, 18, 45, 0.72);
+  --color-glass-strong: rgba(24, 12, 32, 0.84);
   --color-glass-border: rgba(248, 231, 160, 0.16);
 
   --font-display: var(--font-family-display);
   --font-body: var(--font-family-sans);
   --font-mono: var(--font-family-mono);
 
-  /* Backward-compatible semantic aliases (overridden cleanly by customize.css) */
+  /* Backward-compatible semantic aliases */
   --bg-app: var(--color-background);
   --bg-surface: var(--color-surface);
   --bg-subtle: var(--color-surface-subtle);
@@ -133,7 +134,10 @@ html.dark {
   --accent-hover: var(--color-primary-hover);
   --accent-fg: var(--color-primary-foreground);
   --accent-soft: var(--color-primary-soft);
+  --accent-text: var(--color-primary);
   --warm: var(--color-warm);
+  --warm-fg: var(--color-warm-fg);
+  --warm-text: var(--color-warm-text);
   --warm-soft: var(--color-warm-soft);
   --glass-bg: var(--color-glass);
   --glass-strong-bg: var(--color-glass-strong);
@@ -144,27 +148,29 @@ html.dark {
 }
 
 html:not(.dark) {
-  --color-background: var(--svara-butter-50);
-  --color-surface: #FFFDF4;
-  --color-surface-subtle: #F4E9C5;
-  --color-surface-hover: #EBDCA8;
+  --color-background: var(--svara-butter-100);
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: var(--svara-butter-50);
+  --color-surface-hover: #F5EAC4;
 
-  --color-text-primary: var(--svara-plum-800);
-  --color-text-secondary: #5B3C6B;
-  --color-text-muted: #7C608A;
+  --color-text-primary: var(--svara-plum-950);
+  --color-text-secondary: var(--svara-plum-800);
+  --color-text-muted: #6C4D7D;
 
   --color-primary: var(--svara-plum-800);
   --color-primary-hover: #2A1536;
   --color-primary-foreground: var(--svara-butter-300);
-  --color-primary-soft: rgba(59, 31, 74, 0.12);
+  --color-primary-soft: rgba(59, 31, 74, 0.11);
 
   --color-warm: var(--svara-poppy-500);
-  --color-warm-soft: rgba(255, 74, 38, 0.14);
-  --color-destructive: #D93819;
-  --color-border: rgba(59, 31, 74, 0.14);
+  --color-warm-fg: #180C20;
+  --color-warm-text: var(--svara-poppy-700);
+  --color-warm-soft: rgba(255, 74, 38, 0.13);
+  --color-destructive: var(--svara-poppy-700);
+  --color-border: rgba(59, 31, 74, 0.13);
 
-  --color-glass: rgba(255, 253, 244, 0.86);
-  --color-glass-strong: rgba(253, 246, 220, 0.92);
+  --color-glass: rgba(255, 255, 255, 0.68);
+  --color-glass-strong: rgba(251, 247, 240, 0.78);
   --color-glass-border: rgba(59, 31, 74, 0.12);
 }
 
@@ -176,11 +182,11 @@ html:not(.dark) {
   --player-surface: var(--bg-surface);
   --player-glass: var(--glass-strong-bg);
   --player-glass-border: var(--glass-border);
-  --player-backdrop-blur: 22px;
+  --player-backdrop-blur: 20px;
 
   --player-art-radius: var(--np-art-radius, var(--radius-art-balanced));
   --player-art-shadow: 0 24px 56px -14px rgba(0, 0, 0, 0.56);
-  --player-art-ring: rgba(255, 255, 255, 0.10);
+  --player-art-ring: rgba(248, 231, 160, 0.14);
 
   --player-title-font: var(--font-display);
   --player-title-size: 1.375rem;
@@ -188,22 +194,22 @@ html:not(.dark) {
   --player-time-font: var(--font-mono);
 
   --player-seek-track: var(--bg-subtle);
-  --player-seek-fill: var(--accent);
-  --player-seek-thumb: var(--accent);
+  --player-seek-fill: var(--warm, var(--accent));
+  --player-seek-thumb: var(--warm, var(--accent));
 
   --player-play-size: 4.25rem;
   --player-play-bg: var(--accent);
-  --player-play-fg: var(--accent-fg, #0D1610);
-  --player-play-shadow: 0 14px 30px -8px rgba(var(--ambient-rgb, 116, 181, 135), 0.48);
+  --player-play-fg: var(--accent-fg, #180C20);
+  --player-play-shadow: 0 14px 30px -8px rgba(var(--ambient-rgb, 248, 231, 160), 0.42);
   --player-control-min-target: 2.75rem;
   --player-control-bg: var(--bg-subtle);
   --player-control-hover-bg: var(--bg-hover);
 
-  --player-util-bg: rgba(255, 255, 255, 0.055);
-  --player-util-border: rgba(255, 255, 255, 0.085);
+  --player-util-bg: rgba(248, 231, 160, 0.06);
+  --player-util-border: rgba(248, 231, 160, 0.11);
   --player-util-btn-fg: var(--text-secondary);
 
-  --player-lyrics-bg: rgba(19, 24, 22, 0.64);
+  --player-lyrics-bg: rgba(34, 18, 45, 0.64);
   --player-lyrics-border: var(--border-soft);
   --player-lyrics-line-fg: var(--text-secondary);
   --player-lyrics-active-fg: var(--accent);
@@ -211,10 +217,10 @@ html:not(.dark) {
 }
 
 html:not(.dark) {
-  --player-art-shadow: 0 20px 44px -14px rgba(36, 41, 38, 0.24);
-  --player-art-ring: rgba(36, 41, 38, 0.10);
-  --player-util-bg: rgba(36, 41, 38, 0.045);
-  --player-util-border: rgba(36, 41, 38, 0.08);
+  --player-art-shadow: 0 20px 44px -14px rgba(59, 31, 74, 0.22);
+  --player-art-ring: rgba(59, 31, 74, 0.12);
+  --player-util-bg: rgba(59, 31, 74, 0.055);
+  --player-util-border: rgba(59, 31, 74, 0.10);
   --player-lyrics-bg: rgba(255, 255, 255, 0.78);
 }
 
