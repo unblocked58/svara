@@ -206,9 +206,18 @@
     return `
       <div class="space-y-4">
         <div class="space-y-2">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-mut">Color &amp; Theme</div>
-            <button type="button" onclick="document.getElementById('btn-theme-toggle')?.click(); window.SvaraCustomize.refreshOpenSheets();" class="cz-chip py-1 px-2.5 text-[11px]">${isDark ? 'Dark' : 'Light'}</button>
+            <div class="cz-theme-seg" role="group" aria-label="Appearance mode">
+              <button type="button" onclick="if(!document.documentElement.classList.contains('dark')){document.getElementById('btn-theme-toggle')?.click();window.SvaraCustomize.refreshOpenSheets();}" class="cz-theme-seg-btn ${isDark ? 'is-active' : ''}" aria-pressed="${isDark ? 'true' : 'false'}">
+                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                <span>Dark</span>
+              </button>
+              <button type="button" onclick="if(document.documentElement.classList.contains('dark')){document.getElementById('btn-theme-toggle')?.click();window.SvaraCustomize.refreshOpenSheets();}" class="cz-theme-seg-btn ${!isDark ? 'is-active' : ''}" aria-pressed="${!isDark ? 'true' : 'false'}">
+                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                <span>Light</span>
+              </button>
+            </div>
           </div>
           <div class="grid grid-cols-5 gap-2">
             ${renderPaletteSwatches(activeIcon)}
