@@ -85,7 +85,7 @@
   color: var(--warm, #D97757);
 }
 
-/* Driving Mode — Calm, High-Contrast, Zero-Distraction Overlay */
+/* Driving Mode — Glare-Free Night Default + High-Contrast Day Toggle (60-30-10 Aware) */
 #svara-drive-modal {
   position: fixed;
   inset: 0;
@@ -94,14 +94,36 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: calc(18px + var(--safe-top, env(safe-area-inset-top, 0px))) 24px calc(26px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
-  background: radial-gradient(120% 70% at 50% 24%, var(--accent-soft, rgba(116, 181, 135, 0.16)) 0%, var(--bg-app, #0C0F0E) 62%) var(--bg-app, #0C0F0E);
-  color: var(--text-primary);
+  padding: calc(16px + var(--safe-top, env(safe-area-inset-top, 0px))) calc(20px + var(--safe-right, env(safe-area-inset-right, 0px))) calc(22px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) calc(20px + var(--safe-left, env(safe-area-inset-left, 0px)));
+  background: radial-gradient(120% 70% at 50% 24%, color-mix(in srgb, var(--accent) 18%, transparent) 0%, #0D0812 62%) #0D0812;
+  color: #FAF6EE;
   transform: translate3d(0, 100%, 0);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, visibility 0s linear 320ms;
+}
+
+#svara-drive-modal[data-drive-theme="night"] {
+  --drive-surface: rgba(255, 255, 255, 0.08);
+  --drive-border: rgba(255, 255, 255, 0.16);
+  --drive-muted: rgba(245, 239, 230, 0.66);
+  --drive-accent: var(--accent, #F8E7A0);
+  --drive-accent-fg: #180C20;
+  --drive-progress: var(--warm, #FF4A26);
+  background: radial-gradient(120% 70% at 50% 24%, color-mix(in srgb, var(--accent, #F8E7A0) 16%, transparent) 0%, #0D0812 64%) #0D0812;
+  color: #FAF6EE;
+}
+
+#svara-drive-modal[data-drive-theme="day"] {
+  --drive-surface: rgba(24, 12, 32, 0.07);
+  --drive-border: rgba(24, 12, 32, 0.16);
+  --drive-muted: #5C4669;
+  --drive-accent: #180C20;
+  --drive-accent-fg: #FAF6EE;
+  --drive-progress: var(--warm-text, #C93012);
+  background: radial-gradient(120% 70% at 50% 22%, #FDF6DC 0%, #FBF7F0 65%) #FBF7F0;
+  color: #180C20;
 }
 
 .drive-ferrofluid-canvas {
@@ -111,12 +133,54 @@
   height: 100%;
   z-index: 0;
   pointer-events: none;
-  opacity: 0.92;
+  opacity: 0.72;
+}
+
+#svara-drive-modal[data-drive-theme="day"] .drive-ferrofluid-canvas {
+  opacity: 0.16;
 }
 
 .drive-ui-layer {
   position: relative;
   z-index: 2;
+}
+
+.drive-pill {
+  padding: 8px 14px;
+  min-height: 40px;
+  border-radius: 999px;
+  background: var(--drive-surface);
+  border: 1px solid var(--drive-border);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.drive-theme-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--drive-surface);
+  border: 1px solid var(--drive-border);
+  gap: 2px;
+}
+
+.drive-theme-seg button {
+  padding: 5px 11px;
+  min-height: 32px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--drive-muted);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.drive-theme-seg button.is-active {
+  background: var(--drive-accent);
+  color: var(--drive-accent-fg);
 }
 
 #svara-drive-modal.is-open {
@@ -128,12 +192,12 @@
 }
 
 .drive-art {
-  width: min(56vw, 240px);
-  height: min(56vw, 240px);
+  width: min(52vw, 224px);
+  height: min(52vw, 224px);
   border-radius: 26px;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48);
+  border: 1px solid var(--drive-border);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.42);
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -142,14 +206,16 @@
 }
 
 .drive-play-btn {
-  width: 88px;
-  height: 88px;
+  width: 84px;
+  height: 84px;
+  min-width: 64px;
+  min-height: 64px;
   border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--accent);
-  color: var(--accent-fg, #FFFFFF);
+  background: var(--drive-accent);
+  color: var(--drive-accent-fg);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
   transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -159,15 +225,17 @@
 }
 
 .drive-skip-btn {
-  width: 68px;
-  height: 68px;
+  width: 64px;
+  height: 64px;
+  min-width: 56px;
+  min-height: 56px;
   border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-soft);
-  color: var(--text-primary);
+  background: var(--drive-surface);
+  border: 1px solid var(--drive-border);
+  color: inherit;
   transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -177,9 +245,9 @@
 
 .drive-progress-track {
   width: 100%;
-  height: 6px;
+  height: 7px;
   border-radius: 999px;
-  background: var(--bg-subtle);
+  background: var(--drive-surface);
   overflow: hidden;
 }
 
@@ -188,7 +256,25 @@
   width: 100%;
   transform-origin: left center;
   transform: scaleX(0);
-  background: var(--accent);
+  background: var(--drive-progress, var(--warm, #FF4A26));
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  #svara-drive-modal {
+    padding-block: calc(10px + var(--safe-top, env(safe-area-inset-top, 0px))) calc(12px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+  .drive-art {
+    width: 120px;
+    height: 120px;
+  }
+  .drive-play-btn {
+    width: 68px;
+    height: 68px;
+  }
+  .drive-skip-btn {
+    width: 56px;
+    height: 56px;
+  }
 }
 
 /* Double-tap heart burst on album cover */

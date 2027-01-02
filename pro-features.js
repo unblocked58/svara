@@ -1275,34 +1275,63 @@
     if (typeof root.renderCurrentView === 'function') root.renderCurrentView();
   }
 
-  // ----- Driving Mode -----
+  // ----- Driving Mode (Night default + Day/Light toggle + AOD button) -----
+  let driveTheme = 'night';
+
+  function setDriveTheme(mode) {
+    driveTheme = mode === 'day' ? 'day' : 'night';
+    const el = root.document && root.document.getElementById('svara-drive-modal');
+    if (el) {
+      el.setAttribute('data-drive-theme', driveTheme);
+      const nBtn = el.querySelector('#drive-mode-night');
+      const dBtn = el.querySelector('#drive-mode-day');
+      if (nBtn) nBtn.classList.toggle('is-active', driveTheme === 'night');
+      if (dBtn) dBtn.classList.toggle('is-active', driveTheme === 'day');
+    }
+    try { if (root.localStorage) root.localStorage.setItem('svara_drive_theme', driveTheme); } catch (_) {}
+  }
+
   function ensureDriveModal() {
     let el = root.document && root.document.getElementById('svara-drive-modal');
     if (el) return el;
+    try {
+      const saved = root.localStorage && root.localStorage.getItem('svara_drive_theme');
+      if (saved === 'day' || saved === 'night') driveTheme = saved;
+    } catch (_) {}
     el = root.document.createElement('div');
     el.id = 'svara-drive-modal';
+    el.setAttribute('data-drive-theme', driveTheme);
     el.innerHTML = `
       <canvas id="drive-ferrofluid-canvas" class="drive-ferrofluid-canvas" aria-hidden="true"></canvas>
-      <div class="drive-ui-layer flex items-center justify-between">
-        <span class="text-xs font-semibold uppercase tracking-widest text-mut">Driving Mode</span>
-        <button type="button" onclick="window.SvaraPro.closeDriveMode()" class="px-4 py-2 rounded-full subtle-bg border border-soft text-xs font-semibold">Exit</button>
+      <div class="drive-ui-layer flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-xs font-semibold uppercase tracking-widest opacity-70 truncate">Drive</span>
+          <div class="drive-theme-seg" role="group" aria-label="Driving theme">
+            <button id="drive-mode-night" type="button" class="${driveTheme === 'night' ? 'is-active' : ''}" onclick="window.SvaraPro.setDriveTheme('night')">Night</button>
+            <button id="drive-mode-day" type="button" class="${driveTheme === 'day' ? 'is-active' : ''}" onclick="window.SvaraPro.setDriveTheme('day')">Day</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="window.SvaraFerrofluid&&window.SvaraFerrofluid.openWebAod&&window.SvaraFerrofluid.openWebAod()" class="drive-pill">AOD</button>
+          <button type="button" onclick="window.SvaraPro.closeDriveMode()" class="drive-pill">Exit</button>
+        </div>
       </div>
-      <div id="drive-swipe-stage" class="drive-ui-layer flex-1 flex flex-col items-center justify-center gap-5 py-4 text-center">
+      <div id="drive-swipe-stage" class="drive-ui-layer flex-1 flex flex-col items-center justify-center gap-4 py-3 text-center">
         <img id="drive-art" class="drive-art" alt="" />
         <div class="w-full max-w-sm space-y-1 px-2">
           <div id="drive-title" class="text-2xl font-bold truncate">Ready to play</div>
-          <div id="drive-artist" class="text-base text-sec truncate">Pick a song in Svara</div>
+          <div id="drive-artist" class="text-base opacity-75 truncate">Pick a song in Svara</div>
         </div>
         <div class="w-full max-w-sm space-y-2">
           <div class="drive-progress-track"><div id="drive-progress-fill" class="drive-progress-fill"></div></div>
-          <div class="flex justify-between text-xs text-mut tabular-nums">
+          <div class="flex justify-between text-xs opacity-70 tabular-nums">
             <span id="drive-time-cur">0:00</span>
             <span id="drive-time-tot">0:00</span>
           </div>
         </div>
       </div>
-      <div class="drive-ui-layer space-y-6">
-        <div class="flex items-center justify-center gap-7">
+      <div class="drive-ui-layer space-y-4">
+        <div class="flex items-center justify-center gap-6">
           <button type="button" onclick="playPrev()" class="drive-skip-btn" aria-label="Previous">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
           </button>
@@ -1313,9 +1342,9 @@
             <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
           </button>
         </div>
-        <div class="flex items-center justify-around max-w-sm mx-auto">
-          <button id="drive-like-btn" type="button" onclick="window.SvaraPro.toggleDriveLike(this)" class="px-5 py-2.5 rounded-full subtle-bg border border-soft text-xs font-semibold flex items-center gap-1.5">Like</button>
-          <button type="button" onclick="window.SvaraPro.startVoiceSearch(true)" class="px-5 py-2.5 rounded-full accent-soft-bg text-xs font-semibold">Voice AI</button>
+        <div class="flex items-center justify-around max-w-sm mx-auto gap-3">
+          <button id="drive-like-btn" type="button" onclick="window.SvaraPro.toggleDriveLike(this)" class="drive-pill px-5">Like</button>
+          <button type="button" onclick="window.SvaraPro.startVoiceSearch(true)" class="drive-pill px-5">Voice AI</button>
         </div>
       </div>
     `;
@@ -1419,7 +1448,7 @@
     const dLike = doc.getElementById('drive-like-btn');
     if (dLike) {
       dLike.textContent = liked ? '♥ Liked' : '♡ Like';
-      dLike.style.color = liked ? 'var(--warm, #D97757)' : '';
+      dLike.style.color = liked ? 'var(--drive-progress, var(--warm, #FF4A26))' : '';
     }
     const art = doc.getElementById('drive-art');
     if (art) {
@@ -1765,6 +1794,7 @@
     setAlbumPref,
     toggleAlbumCategory,
     openAlbumSettings,
+    setDriveTheme,
     openDriveMode,
     closeDriveMode,
     isEasyMode,

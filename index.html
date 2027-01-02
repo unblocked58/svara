@@ -61,22 +61,22 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./tokens.css?v=20270102-plum1" />
+  <link rel="stylesheet" href="./tokens.css?v=20270102-260" />
   <link rel="stylesheet" href="./styles.css?v=20270102-full1" />
   <link rel="stylesheet" href="./motion.css?v=20270102-full1" />
-  <link rel="stylesheet" href="./customize.css?v=20270102-plum1" />
-  <link rel="stylesheet" href="./pro-features.css?v=20261229a" />
+  <link rel="stylesheet" href="./customize.css?v=20270102-260" />
+  <link rel="stylesheet" href="./pro-features.css?v=20270102-260" />
   <link rel="stylesheet" href="./party-mode.css?v=20261228d" />
-  <link rel="stylesheet" href="./ferrofluid.css?v=20270102-plum1" />
-  <link rel="stylesheet" href="./redesign.css?v=20270102-plum1" />
+  <link rel="stylesheet" href="./ferrofluid.css?v=20270102-260" />
+  <link rel="stylesheet" href="./redesign.css?v=20270102-260" />
   <script src="./elastic-search.js?v=20261228a"></script>
   <script src="./smart-search.js?v=20270102-full1"></script>
   <script src="./community-albums.js?v=20261230c"></script>
   <script src="./albums.js?v=20261230j"></script>
-  <script src="./customize.js?v=20270102-plum2"></script>
-  <script src="./ferrofluid.js?v=20270102-plum1"></script>
+  <script src="./customize.js?v=20270102-260"></script>
+  <script src="./ferrofluid.js?v=20270102-260"></script>
   <script src="./beta-ai.js?v=20261225f"></script>
-  <script src="./pro-features.js?v=20261230c"></script>
+  <script src="./pro-features.js?v=20270102-260"></script>
   <script src="./motion.js?v=20270102-plum1" defer></script>
   <script>window.SVARA_PARTY_URL = 'https://svara-party-worker.grandhi-12103606.workers.dev';</script>
   <script defer src="./party-mode.js?v=20270102-full1"></script>
@@ -961,13 +961,16 @@
 
     // Native Svara Android plugin constants & helpers (declared before applyTheme/renderCurrentView)
     const APP_ICON_THEMES = [
-      { id: 'plum',       label: 'Plum',       bg: '#3B1F4A', fg: '#F8E7A0', dotFg: '#FF4A26' },
-      { id: 'sage',       label: 'Sage',       bg: '#4A7C59', fg: '#FFFFFF' },
-      { id: 'midnight',   label: 'Midnight',   bg: '#1A1E1C', fg: '#6DA37D' },
-      { id: 'terracotta', label: 'Clay',       bg: '#C87A5B', fg: '#FFF6F1' },
-      { id: 'ocean',      label: 'Ocean',      bg: '#4B6D88', fg: '#FFFFFF' },
-      { id: 'cream',      label: 'Cream',      bg: '#F7F5F0', fg: '#4A7C59' }
+      { id: 'plum',     label: 'Plum',     bg: '#3B1F4A', fg: '#F8E7A0', dotFg: '#FF4A26' },
+      { id: 'sage',     label: 'Sage',     bg: '#4A7C59', fg: '#FFFFFF' },
+      { id: 'midnight', label: 'Midnight', bg: '#1A1E1C', fg: '#6DA37D' },
+      { id: 'ocean',    label: 'Ocean',    bg: '#4B6D88', fg: '#FFFFFF' },
+      { id: 'cream',    label: 'Cream',    bg: '#F7F5F0', fg: '#4A7C59' }
     ];
+    if (state.appIcon === 'clay' || state.appIcon === 'terracotta') {
+      state.appIcon = 'plum';
+      saveStorage('svara_app_icon', 'plum');
+    }
     let lastWidgetSig = '';
 
     function getSvaraNative() {
@@ -975,6 +978,28 @@
     }
 
     function applyBrandIconTheme() {
+      if (state.appIcon === 'clay' || state.appIcon === 'terracotta') {
+        state.appIcon = 'plum';
+        saveStorage('svara_app_icon', 'plum');
+      }
+      if (state.appIcon === 'custom' && window.SvaraCustomize && typeof window.SvaraCustomize.getCustomColors === 'function') {
+        const cc = window.SvaraCustomize.getCustomColors();
+        document.querySelectorAll('.svara-brand-icon').forEach(el => {
+          el.style.background = cc.base;
+          el.style.border = '1px solid rgba(255,255,255,0.16)';
+          el.querySelectorAll('path').forEach(p => p.setAttribute('stroke', cc.secondary));
+          el.querySelectorAll('circle').forEach(c => c.setAttribute('fill', cc.accent));
+        });
+        window.SvaraCustomize.applyAll('custom');
+        DEFAULT_ART = window.SvaraCustomize.getDefaultArt('custom');
+        window.DEFAULT_ART = DEFAULT_ART;
+        const fav = document.querySelector('link[rel="icon"]');
+        if (fav) {
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${cc.base}"/><path d="M14 38C14 27 22 18 32 18C42 18 50 27 50 38" fill="none" stroke="${cc.secondary}" stroke-width="5" stroke-linecap="round"/><path d="M22 42C22 35 26.5 30 32 30C37.5 30 42 35 42 42" fill="none" stroke="${cc.secondary}" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="46" r="4.5" fill="${cc.accent}"/></svg>`;
+          fav.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+        }
+        return;
+      }
       const theme = APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0];
       const dotColor = theme.dotFg || theme.fg;
       const border = theme.id === 'cream' ? '1px solid rgba(74,124,89,0.28)' : (theme.id === 'midnight' ? '1px solid rgba(109,163,125,0.25)' : (theme.id === 'plum' ? '1px solid rgba(248,231,160,0.26)' : '1px solid transparent'));
@@ -8216,7 +8241,7 @@
 
         ${window.SvaraPro && typeof window.SvaraPro.renderSettingsExtrasHtml === 'function' ? window.SvaraPro.renderSettingsExtrasHtml() : ''}
         <div class="flex items-center justify-between gap-2 pt-2 border-t border-soft text-[11px] text-mut">
-          <span>Svara Web v2.5.0 • plum-logo-fix</span>
+          <span>Svara Web v2.6.0 • 60-30-10 glass</span>
           <button type="button" onclick="clearSvaraShellCache()" class="px-2.5 py-1 rounded-full surface border border-soft text-[11px] font-medium text-sec hover:text-[var(--text-primary)] whitespace-nowrap shrink-0">Clear Cache &amp; Reload</button>
         </div>
       `;
@@ -8267,7 +8292,8 @@
     };
 
     window.setSvaraAppIcon = async function(style) {
-      const found = APP_ICON_THEMES.find(x => x.id === style);
+      if (style === 'clay' || style === 'terracotta') style = 'plum';
+      const found = style === 'custom' ? { id: 'custom', label: 'Custom' } : APP_ICON_THEMES.find(x => x.id === style);
       if (!found) return;
       state.appIcon = style;
       saveStorage('svara_app_icon', style);

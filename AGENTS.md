@@ -12,7 +12,7 @@
 
 ## Design & Performance Guardrails
 - Follow the **Calm Acoustic Sanctuary** 3-layer token system (`#0C0F0E`, `#74B587`, `#D98E70`, `Plus Jakarta Sans` + `Inter` + `JetBrains Mono`) in both `index.html` and `admin.html` (also keep `projects/svara-yt-worker/admin-ui.js` aligned).
-- Preserve all 5 theme presets (`sage`, `midnight`, `terracotta`, `ocean`, `cream`) and Ferrofluid Glass visuals.
+- Preserve all 5 theme presets (`plum`, `sage`, `midnight`, `ocean`, `cream`) plus custom 60-30-10 coloring and Ferrofluid Glass visuals.
 - Keep `tailwind.css` static (no Play CDN), scope `lucide.createIcons({ root })`, coalesce `touchmove`/`pointermove` with `rAF`, and keep `pointerState.active` cleared on `#web-aod-bright-zone` capture/cancel.
 - Do not remove inline functions in `index.html` asserted by `/home/abhishek/projects/svara-android/tests/*.test.*` (`parseGlobalAutocomplete`, `SUGGEST_DEBOUNCE_MS`, `SEARCH_DEBOUNCE_MS`, `svaraSyncPlayerMotion`).
 
