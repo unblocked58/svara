@@ -73,7 +73,7 @@
   <script src="./smart-search.js?v=20270102-full1"></script>
   <script src="./community-albums.js?v=20261230c"></script>
   <script src="./albums.js?v=20261230j"></script>
-  <script src="./customize.js?v=20270102-270"></script>
+  <script src="./customize.js?v=20270102-271"></script>
   <script src="./ferrofluid.js?v=20270102-270"></script>
   <script src="./beta-ai.js?v=20261225f"></script>
   <script src="./pro-features.js?v=20270102-260"></script>
@@ -996,6 +996,7 @@
         window.DEFAULT_ART = DEFAULT_ART;
         const fav = document.querySelector('link[rel="icon"]');
         if (fav) {
+          fav.type = 'image/svg+xml';
           const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${cc.base}"/><path d="M14 38C14 27 22 18 32 18C42 18 50 27 50 38" fill="none" stroke="${cc.secondary}" stroke-width="5" stroke-linecap="round"/><path d="M22 42C22 35 26.5 30 32 30C37.5 30 42 35 42 42" fill="none" stroke="${cc.secondary}" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="46" r="4.5" fill="${cc.accent}"/></svg>`;
           fav.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
         }
@@ -1018,6 +1019,7 @@
       // Update browser tab favicon to match selected app icon color
       const fav = document.querySelector('link[rel="icon"]');
       if (fav) {
+        fav.type = 'image/svg+xml';
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${theme.bg}"/><path d="M14 38C14 27 22 18 32 18C42 18 50 27 50 38" fill="none" stroke="${theme.fg}" stroke-width="5" stroke-linecap="round"/><path d="M22 42C22 35 26.5 30 32 30C37.5 30 42 35 42 42" fill="none" stroke="${theme.fg}" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="46" r="4.5" fill="${dotColor}"/></svg>`;
         fav.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
       }
