@@ -68,12 +68,12 @@
   <link rel="stylesheet" href="./pro-features.css?v=20261229a" />
   <link rel="stylesheet" href="./party-mode.css?v=20261228d" />
   <link rel="stylesheet" href="./ferrofluid.css?v=20261230c" />
-  <link rel="stylesheet" href="./redesign.css?v=20270102-full1" />
+  <link rel="stylesheet" href="./redesign.css?v=20270102-polish1" />
   <script src="./elastic-search.js?v=20261228a"></script>
   <script src="./smart-search.js?v=20270102-full1"></script>
   <script src="./community-albums.js?v=20261230c"></script>
   <script src="./albums.js?v=20261230j"></script>
-  <script src="./customize.js?v=20261226i"></script>
+  <script src="./customize.js?v=20270102-polish1"></script>
   <script src="./ferrofluid.js?v=20261230c"></script>
   <script src="./beta-ai.js?v=20261225f"></script>
   <script src="./pro-features.js?v=20261230c"></script>
@@ -82,6 +82,42 @@
   <script defer src="./party-mode.js?v=20270102-full1"></script>
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
+
+  <!-- Quick Non-Blocking Boot Splash (Exact Untouched Svara Logo Mark) -->
+  <div id="svara-boot-splash" aria-hidden="true">
+    <div class="svara-boot-stage">
+      <div class="svara-boot-aura"></div>
+      <div class="svara-boot-ring"></div>
+      <div class="svara-boot-ring svara-boot-ring--2"></div>
+      <div class="svara-boot-mark svara-brand-icon accent-bg">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="white" stroke-width="2" stroke-linecap="round"/>
+          <path d="M7.5 15.5C7.5 12.46 9.51 10 12 10C14.49 10 16.5 12.46 16.5 15.5" stroke="white" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="12" cy="17" r="2" fill="white"/>
+        </svg>
+      </div>
+    </div>
+    <div class="text-center">
+      <div class="font-display text-sm font-semibold tracking-tight text-[var(--text-primary)]">Svara</div>
+      <div class="text-[11px] text-mut">Calm World Music</div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const hide = () => {
+        const el = document.getElementById('svara-boot-splash');
+        if (!el || el.classList.contains('is-done')) return;
+        el.classList.add('is-done');
+        setTimeout(() => { try { el.remove(); } catch (_) {} }, 500);
+      };
+      if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        setTimeout(hide, 520);
+      } else {
+        document.addEventListener('DOMContentLoaded', () => setTimeout(hide, 520), { once: true });
+      }
+      setTimeout(hide, 1800);
+    })();
+  </script>
 
   <!-- Main Workspace -->
   <div class="svara-workspace flex flex-1 min-h-0 overflow-hidden">
@@ -639,14 +675,14 @@
   </aside>
 
   <!-- App Icon & Android Settings Modal -->
-  <div id="settings-modal" class="hidden svara-modal-overlay fixed inset-0 z-[70] bg-black/45 backdrop-blur-xs flex items-center justify-center p-4" onclick="if (event.target.id === 'settings-modal') closeSettingsModal()">
-    <div class="surface border border-soft rounded-3xl max-w-md w-full p-5 shadow-xl space-y-4 max-h-[85dvh] overflow-y-auto">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2">
+  <div id="settings-modal" class="hidden svara-modal-overlay fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target.id === 'settings-modal') closeSettingsModal()">
+    <div class="surface border border-soft rounded-3xl max-w-md w-full shadow-2xl">
+      <div class="svara-settings-header">
+        <div class="flex items-center gap-2.5">
           <i data-lucide="settings" class="w-5 h-5 text-[var(--accent)]"></i>
-          <h2 class="font-semibold text-base">App Icon & Settings</h2>
+          <h2 class="font-semibold text-base tracking-tight">Settings</h2>
         </div>
-        <button type="button" onclick="closeSettingsModal()" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-sec">
+        <button type="button" onclick="closeSettingsModal()" aria-label="Close Settings" class="p-1.5 rounded-full hover:bg-[var(--bg-hover)] text-sec transition-colors">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -1481,25 +1517,82 @@
       handleBrokenAudioStream(track, reason);
     }
 
+    let isAudioBuffering = false;
+    function getLiveRadioState() {
+      const curr = typeof getCurrentTrack === 'function' ? getCurrentTrack() : null;
+      const isRadioTrack = Boolean(curr && curr.source === 'Radio');
+      if (!isRadioTrack) return { status: 'off', station: '' };
+      if (isAudioBuffering) return { status: 'tuning', station: formatDisplayTitle(curr.title || 'Live Radio') };
+      if (state.isPlaying) return { status: 'live', station: formatDisplayTitle(curr.title || 'Live Radio') };
+      return { status: 'off', station: '' };
+    }
+    function syncLiveRadioCard() {
+      const card = document.getElementById('bento-live-radio-card');
+      if (!card) return;
+      const info = getLiveRadioState();
+      card.setAttribute('data-radio-state', info.status);
+      const lbl = card.querySelector('[data-radio-label]');
+      const title = card.querySelector('[data-radio-title]');
+      const sub = card.querySelector('[data-radio-sub]');
+      const eq = card.querySelector('[data-radio-eq]');
+      if (lbl) lbl.textContent = info.status === 'live' ? 'On Air' : (info.status === 'tuning' ? 'Tuning…' : 'Global Streams');
+      if (title) title.textContent = info.status === 'live' && info.station ? info.station : 'Live Radio';
+      if (sub) sub.textContent = info.status === 'live' ? 'Streaming live right now' : (info.status === 'tuning' ? 'Connecting to station…' : 'Non-stop global streams');
+      if (eq) eq.classList.toggle('hidden', info.status !== 'live');
+    }
+    function setAudioBuffering(flag) {
+      const next = Boolean(flag);
+      if (isAudioBuffering === next) return;
+      isAudioBuffering = next;
+      document.body.classList.toggle('is-buffering', next);
+      const curr = typeof getCurrentTrack === 'function' ? getCurrentTrack() : null;
+      const statusText = curr && curr.source === 'Radio' ? 'Tuning station' : 'Loading track';
+      const badgeEl = document.getElementById('player-source-badge');
+      const npSrc = document.getElementById('np-source-label');
+      if (next) {
+        const html = `${statusText}<span class="svara-dot-pulse" aria-hidden="true"><span></span><span></span><span></span></span>`;
+        if (badgeEl) badgeEl.innerHTML = html;
+        if (npSrc) npSrc.innerHTML = html;
+      } else {
+        const label = !curr ? 'Full Audio' : (curr.source === 'Radio' ? 'Live Radio' : (curr.isYouTube ? 'YouTube' : (curr.source === 'Audius' ? 'Audius Full' : 'Full Track')));
+        if (badgeEl) badgeEl.textContent = label;
+        if (npSrc) npSrc.textContent = label;
+      }
+      syncLiveRadioCard();
+    }
+
+    audioEl.addEventListener('loadstart', () => {
+      const track = getCurrentTrack();
+      if (track && !track.isYouTube && audioEl.getAttribute('src')) setAudioBuffering(true);
+    });
+
+    audioEl.addEventListener('canplay', () => {
+      setAudioBuffering(false);
+    });
+
     audioEl.addEventListener('playing', () => {
       audioConsecutiveErrors = 0;
       isRecoveringAudio = false;
+      setAudioBuffering(false);
       clearAudioStallTimer();
       resumeVibeTracker();
       if (mediaSourceNode) resumeAudioCtxIfNeeded();
+      syncLiveRadioCard();
     });
 
-    ['waiting', 'stalled'].forEach(evtName => {
+    ['waiting', 'stalled', 'seeking'].forEach(evtName => {
       audioEl.addEventListener(evtName, () => {
         const track = getCurrentTrack();
         if (!state.isPlaying || !track || track.isYouTube || audioEl.paused || audioEl.ended) return;
-        if (!audioStallTimer) {
+        setAudioBuffering(true);
+        if (evtName !== 'seeking' && !audioStallTimer) {
           scheduleAudioStallTimer(track, playbackGen, 12000);
         }
       });
     });
 
     audioEl.addEventListener('pause', () => {
+      setAudioBuffering(false);
       if (isRecoveringAudio || audioEl.ended || (Date.now() - lastInternalAudioOpAt < 500)) return;
       const track = getCurrentTrack();
       if (!track || track.isYouTube) return;
@@ -1515,6 +1608,7 @@
     });
 
     audioEl.addEventListener('error', () => {
+      setAudioBuffering(false);
       const track = getCurrentTrack();
       if (!track || track.isYouTube || !audioEl.getAttribute('src')) return;
       attemptAudioRecovery(track, 'Stream blocked or failed');
@@ -3521,7 +3615,11 @@
       if (mins < 1) return 'just now';
       if (mins === 1) return '1m ago';
       if (mins < 60) return `${mins}m ago`;
-      return `${Math.floor(mins / 60)}h ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs}h ago`;
+      const days = Math.floor(hrs / 24);
+      const remH = hrs % 24;
+      return remH > 0 ? `${days}d ${remH}h ago` : `${days}d ago`;
     }
 
     let _homeRenderRaf = null;
@@ -4424,6 +4522,7 @@
         aqBtn.classList.toggle('border-transparent', state.autoQueue);
         aqBtn.classList.toggle('text-sec', !state.autoQueue);
       }
+      if (typeof syncLiveRadioCard === 'function') syncLiveRadioCard();
 
       const npShuf = document.getElementById('btn-np-shuffle');
       if (npShuf) {
@@ -4919,8 +5018,23 @@
       `;
     }
 
+    function renderShimmerSkeletons(count = 5) {
+      const rows = Array.from({ length: count }, (_, i) => `
+        <div class="flex items-center gap-3 px-3.5 py-2.5">
+          <div class="svara-skeleton w-11 h-11 rounded-xl shrink-0" style="animation-delay:${i * 60}ms"></div>
+          <div class="flex-1 min-w-0 space-y-2">
+            <div class="svara-skeleton h-3.5 rounded-full" style="width:${62 + (i % 3) * 11}%"></div>
+            <div class="svara-skeleton h-2.5 rounded-full" style="width:${38 + (i % 2) * 14}%"></div>
+          </div>
+          <div class="svara-skeleton w-10 h-3 rounded-full shrink-0"></div>
+        </div>
+      `).join('');
+      return `<div class="surface border border-soft rounded-2xl overflow-hidden divide-y divide-[var(--border-soft)]">${rows}</div>`;
+    }
+
     function renderSearchResultsSections(visibleResults) {
-      if (state.isLoading || state.catalogMode !== 'all' || (state.searchSourceFilter && state.searchSourceFilter !== 'all') || !state.includeYouTube) {
+      if (state.isLoading) return renderShimmerSkeletons(6);
+      if (state.catalogMode !== 'all' || (state.searchSourceFilter && state.searchSourceFilter !== 'all') || !state.includeYouTube) {
         return renderTrackRows(visibleResults, 'searchResults');
       }
       const ytHits = visibleResults.filter(t => t.isYouTube || t.source === 'YouTube');
@@ -5009,19 +5123,40 @@
           <div class="svara-bento-deck">
             <section class="svara-hero-banner relative rounded-3xl overflow-hidden border border-soft shadow-sm">
               <img src="${HERO_BANNER_IMG}" alt="Serene hills" class="w-full h-44 md:h-52 object-cover" />
-              <div class="flex flex-col justify-end p-5 md:p-7 text-white">
-                <span class="svara-hero-eyebrow">${greeting} • Svara Sanctuary</span>
-                <h1 class="text-xl md:text-3xl font-semibold tracking-tight">Full-length music, ready in one tap.</h1>
-                <div class="flex flex-wrap gap-2 mt-4">
-                  <button onclick="playSomethingGood()" class="px-5 py-2.5 rounded-full accent-bg text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg hover:opacity-95 transition-opacity">
-                    <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i> Play Something Good
-                  </button>
-                  <button onclick="playLiveRadioNow()" class="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/15 backdrop-blur-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors">
-                    <i data-lucide="radio" class="w-3.5 h-3.5"></i> Live Radio
-                  </button>
-                  <button onclick="refreshHomeTracks()" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 backdrop-blur-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors">
-                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Shuffle Fresh
-                  </button>
+              <div class="svara-hero-inner text-white">
+                <div class="svara-hero-top-row">
+                  <span class="svara-hero-eyebrow mb-0">${greeting} • Svara Sanctuary</span>
+                  <span class="svara-hero-meta-chip">
+                    <span class="svara-eq-mini ${state.isPlaying ? '' : 'is-paused'}" aria-hidden="true"><span></span><span></span><span></span></span>
+                    <span>${activeLangObj.id === 'all' ? 'World Catalog' : escapeHtml(activeLangObj.label)}</span>
+                  </span>
+                </div>
+                <div class="svara-hero-main-row">
+                  <div class="min-w-0">
+                    <h1 class="font-display font-bold tracking-tight">Full-length music,<br />ready in one tap.</h1>
+                    <p class="svara-hero-subtitle">Curated global catalogs, instant mixes, and lossless-feel ambiance.</p>
+                    <div class="flex flex-wrap items-center gap-2.5 mt-4">
+                      <button onclick="playSomethingGood()" class="px-5 py-2.5 rounded-full accent-bg text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg hover:opacity-95 transition-opacity">
+                        <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i> Play Something Good
+                      </button>
+                      <button onclick="refreshHomeTracks()" class="px-4 py-2.5 rounded-full bg-white/14 hover:bg-white/24 border border-white/18 backdrop-blur-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Shuffle Fresh
+                      </button>
+                      <button type="button" onclick="state.view='albums';state.albumsTab='mood';state.activeAlbumKey=null;updateNavActive();renderCurrentView();" class="px-3.5 py-2.5 rounded-full text-xs sm:text-sm font-medium text-white/85 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1">
+                        <span>Explore Moods</span>
+                        <span aria-hidden="true">→</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="svara-hero-acoustic-card" aria-hidden="true">
+                    <span class="svara-wave-bar"></span>
+                    <span class="svara-wave-bar"></span>
+                    <span class="svara-wave-bar"></span>
+                    <span class="svara-wave-bar"></span>
+                    <span class="svara-wave-bar"></span>
+                    <span class="svara-wave-bar"></span>
+                    <span class="svara-wave-bar"></span>
+                  </div>
                 </div>
               </div>
             </section>
@@ -5038,16 +5173,28 @@
                   <div class="text-[11px] text-sec truncate">Freshly shuffled catalog</div>
                 </div>
               </button>
-              <button onclick="playLiveRadioNow()" class="svara-bento-tile svara-bento-tile--warm">
-                <div class="w-11 h-11 rounded-2xl subtle-bg border border-soft flex items-center justify-center shrink-0 text-[var(--warm)]">
-                  <i data-lucide="radio" class="w-4 h-4"></i>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="text-[10px] font-semibold uppercase tracking-wider text-mut flex items-center gap-1.5"><span class="svara-live-dot" aria-hidden="true"></span>On Air</div>
-                  <div class="text-sm font-semibold truncate">Live Radio</div>
-                  <div class="text-[11px] text-sec truncate">Non-stop global streams</div>
-                </div>
-              </button>
+              ${(() => {
+                const rInfo = typeof getLiveRadioState === 'function' ? getLiveRadioState() : { status: 'off', station: '' };
+                const rLbl = rInfo.status === 'live' ? 'On Air' : (rInfo.status === 'tuning' ? 'Tuning…' : 'Global Streams');
+                const rTitle = rInfo.status === 'live' && rInfo.station ? rInfo.station : 'Live Radio';
+                const rSub = rInfo.status === 'live' ? 'Streaming live right now' : (rInfo.status === 'tuning' ? 'Connecting to station…' : 'Non-stop global streams');
+                return `
+                  <button id="bento-live-radio-card" data-radio-state="${rInfo.status}" onclick="playLiveRadioNow()" class="svara-bento-tile svara-bento-radio">
+                    <div class="w-11 h-11 rounded-2xl subtle-bg border border-soft flex items-center justify-center shrink-0 text-sec">
+                      <i data-lucide="radio" class="svara-radio-icon w-4 h-4"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-[10px] font-semibold uppercase tracking-wider text-mut flex items-center gap-1.5">
+                        <span class="svara-radio-dot" aria-hidden="true"></span>
+                        <span data-radio-label>${rLbl}</span>
+                        <span data-radio-eq class="svara-eq-mini ${rInfo.status === 'live' ? '' : 'hidden'}" aria-hidden="true"><span></span><span></span><span></span></span>
+                      </div>
+                      <div data-radio-title class="text-sm font-semibold truncate">${escapeHtml(rTitle)}</div>
+                      <div data-radio-sub class="text-[11px] text-sec truncate">${rSub}</div>
+                    </div>
+                  </button>
+                `;
+              })()}
               <button onclick="${lastTrack ? 'playTrackList(state.recentTracks, 0)' : "document.getElementById('global-search-input').focus()"}" class="svara-bento-tile">
                 <div class="w-11 h-11 rounded-2xl overflow-hidden subtle-bg border border-soft flex items-center justify-center shrink-0">
                   ${lastTrack
@@ -7974,37 +8121,45 @@
       const activeTheme = APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0];
       const syncCode = getSyncCode();
       const lastSyncAt = Number(loadStorage('svara_cloud_sync_last', 0)) || 0;
-      const usernameHtml = (window.SvaraCommunity && typeof window.SvaraCommunity.renderUsernameSettingsCardHtml === 'function')
+      const rawUsernameHtml = (window.SvaraCommunity && typeof window.SvaraCommunity.renderUsernameSettingsCardHtml === 'function')
         ? window.SvaraCommunity.renderUsernameSettingsCardHtml()
         : '';
+      const usernameHtml = rawUsernameHtml.replace(/<div[^>]*>\s*You can change your username as many times as you want\.\s*<\/div>/i, '');
       const designHtml = (window.SvaraCustomize && typeof window.SvaraCustomize.renderDesignControlsHtml === 'function')
         ? window.SvaraCustomize.renderDesignControlsHtml({ playerOnly: false })
         : '';
       body.innerHTML = `
         ${usernameHtml}
 
-        <div class="p-3.5 rounded-2xl subtle-bg border border-soft space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <div class="text-xs font-semibold">Cross-Device Cloud Sync (Phone ↔ Web)</div>
-              <div class="text-[11px] text-mut">Sync playlists &amp; liked songs across devices${lastSyncAt ? ` • last ${formatSyncAge(lastSyncAt)}` : ''}</div>
+        <div class="p-3.5 rounded-2xl subtle-bg border border-soft space-y-3">
+          <div>
+            <div class="text-xs font-semibold">Cross-Device Cloud Sync</div>
+            <div class="text-[11px] text-mut">Phone ↔ Web playlists &amp; likes${lastSyncAt ? ` • Last synced: ${formatSyncAge(lastSyncAt)}` : ''}</div>
+          </div>
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl surface border border-soft">
+            <div class="min-w-0">
+              <div class="text-[10px] uppercase tracking-wider text-mut font-semibold">Your Sync Code</div>
+              <div class="text-xs font-mono font-semibold whitespace-nowrap truncate">${escapeHtml(syncCode)}</div>
             </div>
-            <button type="button" onclick="copySyncCode()" class="px-2.5 py-1 rounded-full surface border border-soft text-[11px] font-mono font-semibold">${escapeHtml(syncCode)}</button>
+            <button type="button" id="btn-copy-sync-code" onclick="copySyncCode(); this.textContent='Copied!'; setTimeout(() => { this.textContent='Copy'; }, 1500);" class="px-3 py-1.5 rounded-full accent-soft-bg text-[11px] font-semibold whitespace-nowrap shrink-0">Copy</button>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="pushCloudSync(false)" class="px-3 py-1.5 rounded-full accent-bg text-xs font-semibold">Upload &amp; Save</button>
-            <button type="button" onclick="pullCloudSync()" class="px-3 py-1.5 rounded-full surface border border-soft text-xs font-semibold">Pull &amp; Merge</button>
+            <button type="button" onclick="pushCloudSync(false)" class="px-3.5 py-1.5 rounded-full accent-bg text-xs font-semibold">Upload &amp; Save</button>
+            <button type="button" onclick="pullCloudSync()" class="px-3.5 py-1.5 rounded-full surface border border-soft text-xs font-semibold">Pull &amp; Merge</button>
           </div>
-          <div class="flex gap-2">
-            <input id="inp-link-sync-code" type="text" value="${escapeHtml(syncCode)}" placeholder="Enter Sync Code from other device…" class="flex-1 min-w-0 px-3 py-1.5 rounded-xl surface border border-soft text-xs font-mono outline-none" />
-            <button type="button" onclick="pullCloudSync(document.getElementById('inp-link-sync-code').value)" class="px-3 py-1.5 rounded-xl accent-soft-bg text-xs font-semibold shrink-0">Link</button>
+          <div class="space-y-1.5 pt-2 border-t border-soft">
+            <label for="inp-link-sync-code" class="text-[10px] uppercase tracking-wider text-mut font-semibold block">Link Another Device</label>
+            <div class="flex gap-2">
+              <input id="inp-link-sync-code" type="text" placeholder="Paste code from other device…" class="flex-1 min-w-0 px-3 py-1.5 rounded-xl surface border border-soft text-xs font-mono outline-none" />
+              <button type="button" onclick="pullCloudSync(document.getElementById('inp-link-sync-code').value)" class="px-3.5 py-1.5 rounded-xl accent-soft-bg text-xs font-semibold shrink-0">Link</button>
+            </div>
           </div>
         </div>
 
-        <div class="p-3.5 rounded-2xl subtle-bg border border-soft space-y-2">
+        <div class="p-3.5 rounded-2xl subtle-bg border border-soft space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-semibold">App Design &amp; Theme</span>
-            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full accent-soft-bg shrink-0">${escapeHtml(activeTheme.label)}</span>
+            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full accent-soft-bg shrink-0">${escapeHtml(activeTheme.label)}</span>
           </div>
           ${designHtml}
         </div>
@@ -8013,13 +8168,29 @@
             <div class="text-xs font-semibold">Include YouTube</div>
             <div class="text-[11px] text-mut">Also search and play songs from YouTube</div>
           </div>
-          <button type="button" onclick="toggleIncludeYouTube()" class="px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition-colors ${state.includeYouTube ? 'accent-bg' : 'surface border border-soft text-sec'}">${state.includeYouTube ? 'ON' : 'OFF'}</button>
+          <button type="button" onclick="toggleIncludeYouTube()" class="px-3.5 py-1 rounded-full text-xs font-semibold shrink-0 transition-colors ${state.includeYouTube ? 'accent-bg' : 'surface border border-soft text-sec'}">${state.includeYouTube ? 'ON' : 'OFF'}</button>
         </div>
 
         ${window.SvaraPro && typeof window.SvaraPro.renderSettingsExtrasHtml === 'function' ? window.SvaraPro.renderSettingsExtrasHtml() : ''}
-        <div class="text-[11px] text-mut text-center pt-1">Svara Web v2.5.0 • Private on-device personalization</div>
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-soft text-[11px] text-mut">
+          <span>Svara Web v2.5.0 • shell-polish1</span>
+          <button type="button" onclick="clearSvaraShellCache()" class="px-2.5 py-1 rounded-full surface border border-soft text-[11px] font-medium text-sec hover:text-[var(--text-primary)] whitespace-nowrap shrink-0">Clear Cache &amp; Reload</button>
+        </div>
       `;
     }
+    window.clearSvaraShellCache = async function() {
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.update()));
+        }
+      } catch (_) {}
+      location.reload();
+    };
     window.renderSettingsModalBody = renderSettingsModalBody;
 
     window.toggleIncludeYouTube = function() {
