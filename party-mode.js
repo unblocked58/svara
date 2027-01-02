@@ -27,8 +27,12 @@
     rttMs: 0,
     connected: false,
     reconnecting: false,
+    createInFlight: false,
+    joinInFlight: false,
     error: ''
   };
+
+  const RATE_LIMIT_MSG = 'Too many requests — try again in a few seconds';
 
   let activeSocket = null;
   let initialized = false;
@@ -341,7 +345,7 @@
               </div>
               <input type="checkbox" ${partyState.allowGuestControl ? 'checked' : ''} onchange="window.SvaraParty.setGuestControl(this.checked)" class="w-4 h-4 accent-[var(--accent)] shrink-0" />
             </label>
-            <button type="button" onclick="window.SvaraParty.createRoom()" class="w-full py-2.5 rounded-xl accent-bg text-xs font-semibold">Start Party (max ${partyState.selectedCapacity})</button>
+            <button type="button" onclick="window.SvaraParty.createRoom()" ${partyState.createInFlight ? 'disabled' : ''} class="w-full py-2.5 rounded-xl accent-bg text-xs font-semibold ${partyState.createInFlight ? 'opacity-60 cursor-not-allowed' : ''}">${partyState.createInFlight ? 'Starting…' : `Start Party (max ${partyState.selectedCapacity})`}</button>
           </div>
         ` : `
           <div class="space-y-3">
@@ -350,7 +354,7 @@
             ` : ''}
             <p class="text-[11px] text-mut leading-relaxed">Enter a friend's 6-character room code (or open their <code class="px-1 rounded subtle-bg">#party=CODE</code> link).</p>
             <input id="party-join-code" type="text" maxlength="8" value="${partyState.pendingJoinCode || ''}" placeholder="Enter room code (e.g. FK6GBT)" class="w-full px-3 py-2 rounded-xl subtle-bg text-sm uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
-            <button type="button" onclick="window.SvaraParty.joinRoomFromInput()" class="w-full py-2.5 rounded-xl accent-bg text-xs font-semibold">Join Party</button>
+            <button type="button" onclick="window.SvaraParty.joinRoomFromInput()" ${partyState.joinInFlight ? 'disabled' : ''} class="w-full py-2.5 rounded-xl accent-bg text-xs font-semibold ${partyState.joinInFlight ? 'opacity-60 cursor-not-allowed' : ''}">${partyState.joinInFlight ? 'Joining…' : 'Join Party'}</button>
           </div>
         `}
         ${partyState.error ? `<div class="text-xs text-[var(--warm)]">${escHtml(partyState.error)}</div>` : ''}
@@ -616,11 +620,15 @@
             if (msg.serverNow) clockOffsetMs = Number(msg.serverNow) - Date.now();
             applySyncedPlayback(msg.playback);
           } else if (msg.type === 'ERROR') {
-            partyState.error = msg.message || 'Could not join room';
+            partyState.error = msg.code === 'RATE_LIMITED'
+              ? RATE_LIMIT_MSG
+              : (msg.message || 'Could not join room');
             if (msg.code === 'ROOM_FULL') {
               partyState.active = false;
               renderBanner();
               openModal();
+            } else if (msg.code === 'RATE_LIMITED' && typeof root.showToast === 'function') {
+              root.showToast(RATE_LIMIT_MSG);
             }
           }
         } catch (_) {}
@@ -647,6 +655,7 @@
   }
 
   async function createRoom() {
+    if (partyState.createInFlight) return null;
     const clientId = getClientId();
     const maxParticipants = partyState.selectedCapacity;
     if (typeof root.fetch !== 'function') {
@@ -654,12 +663,20 @@
       renderModal();
       return null;
     }
+    partyState.createInFlight = true;
+    partyState.error = '';
+    renderModal();
     try {
       const res = await root.fetch(`${getPartyBaseUrl()}/api/party/create`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ maxParticipants, clientId, allowGuestControl: partyState.allowGuestControl })
       });
+      if (res.status === 429) {
+        partyState.error = RATE_LIMIT_MSG;
+        renderModal();
+        return null;
+      }
       const data = await res.json();
       if (!res.ok || !data || !data.code) {
         partyState.error = (data && data.error) || 'Could not start Party room';
@@ -681,10 +698,15 @@
       partyState.error = 'Could not reach Party server — check internet connection';
       renderModal();
       return null;
+    } finally {
+      partyState.createInFlight = false;
+      const modal = root.document && root.document.getElementById('svara-party-modal');
+      if (modal && modal.classList.contains('is-open') && !partyState.active) renderModal();
     }
   }
 
   async function joinRoom(code, opts = {}) {
+    if (partyState.joinInFlight) return false;
     const clean = sanitizeCode(code);
     if (!clean || clean.length < 4) {
       partyState.error = 'Enter a valid 4–8 character room code';
@@ -692,8 +714,17 @@
       return false;
     }
     if (typeof root.fetch === 'function' && !opts.skipNetwork) {
+      partyState.joinInFlight = true;
+      partyState.error = '';
+      renderModal();
       try {
         const infoRes = await root.fetch(`${getPartyBaseUrl()}/api/party/${clean}/info`);
+        if (infoRes.status === 429) {
+          openModal({ tab: 'join', code: clean });
+          partyState.error = RATE_LIMIT_MSG;
+          renderModal();
+          return false;
+        }
         if (!infoRes.ok) {
           openModal({ tab: 'join', code: clean });
           partyState.error = 'Could not verify room — try again';
@@ -722,6 +753,10 @@
         partyState.error = 'Network error — could not reach Party server';
         renderModal();
         return false;
+      } finally {
+        partyState.joinInFlight = false;
+        const modal = root.document && root.document.getElementById('svara-party-modal');
+        if (modal && modal.classList.contains('is-open') && !partyState.active) renderModal();
       }
     }
     unlockAudioForMobile();

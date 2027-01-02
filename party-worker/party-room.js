@@ -16,6 +16,71 @@ const ALLOWED_ORIGINS = new Set([
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+const WS_MAX_MESSAGE_BYTES = 4096;
+const HTTP_RATE_LIMITS = {
+  create: { max: 5, windowMs: 60 * 1000 },
+  health: { max: 30, windowMs: 60 * 1000 },
+  info: { max: 30, windowMs: 60 * 1000 }
+};
+const WS_RATE_LIMITS = {
+  reaction: { max: 5, windowMs: 2 * 1000 },
+  control: { max: 10, windowMs: 5 * 1000 },
+  timeSync: { max: 4, windowMs: 10 * 1000 }
+};
+const httpRateBuckets = new Map();
+const textEncoder = new TextEncoder();
+
+function checkSlidingWindow(buckets, key, max, windowMs, now = Date.now()) {
+  const safeKey = String(key || 'unknown');
+  if (buckets.size > 1000) {
+    for (const [k, arr] of buckets) {
+      const fresh = arr.filter((ts) => now - ts < windowMs);
+      if (fresh.length === 0) buckets.delete(k);
+      else buckets.set(k, fresh);
+    }
+  }
+  const prev = buckets.get(safeKey) || [];
+  const active = prev.filter((ts) => now - ts < windowMs);
+  if (active.length >= max) {
+    buckets.set(safeKey, active);
+    const oldest = active[0];
+    const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+  active.push(now);
+  buckets.set(safeKey, active);
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function getClientIp(request) {
+  return (
+    request.headers.get('CF-Connecting-IP') ||
+    (request.headers.get('X-Forwarded-For') || '').split(',')[0].trim() ||
+    'unknown'
+  );
+}
+
+function resetHttpRateLimits() {
+  httpRateBuckets.clear();
+}
+
+function getWsMessageBucket(type) {
+  if (type === 'REACTION' || type === 'EMOJI') return 'reaction';
+  if (type === 'TIME_SYNC' || type === 'PING') return 'timeSync';
+  if (
+    type === 'SYNC_PLAYBACK' ||
+    type === 'SET_GUEST_CONTROL' ||
+    type === 'QUEUE_ADD' ||
+    type === 'QUEUE_REMOVE' ||
+    type === 'QUEUE_REORDER' ||
+    type === 'QUEUE_EDIT' ||
+    type === 'PLAYBACK_CONTROL'
+  ) {
+    return 'control';
+  }
+  return null;
+}
+
 function clampEnvMaxParticipants(env) {
   const raw = env && env.MAX_PARTICIPANTS !== undefined ? Number(env.MAX_PARTICIPANTS) : DEFAULT_MAX_PARTICIPANTS;
   if (!Number.isFinite(raw)) return DEFAULT_MAX_PARTICIPANTS;
@@ -99,11 +164,20 @@ function emptyResponse(status = 204, origin = '') {
   });
 }
 
-function jsonResponse(data, status = 200, origin = '') {
+function jsonResponse(data, status = 200, origin = '', extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: corsHeaders(origin)
+    headers: Object.assign(corsHeaders(origin), extraHeaders)
   });
+}
+
+function rateLimitResponse(retryAfterSec, origin = '') {
+  return jsonResponse(
+    { error: 'Rate limit exceeded' },
+    429,
+    origin,
+    { 'Retry-After': String(Math.max(1, Number(retryAfterSec) || 1)) }
+  );
 }
 
 class PartyRoom {
@@ -297,20 +371,61 @@ class PartyRoom {
       }
     }
 
-    this.sessions.set(ws, { clientId, isHost });
+    this.sessions.set(ws, { clientId, isHost, wsRateBuckets: new Map() });
 
     const onMessage = (rawData) => {
+      const rawText = typeof rawData === 'string'
+        ? rawData
+        : (rawData && rawData.data !== undefined ? String(rawData.data) : '');
+      if (textEncoder.encode(rawText).byteLength > WS_MAX_MESSAGE_BYTES) {
+        try {
+          ws.send(JSON.stringify({ type: 'ERROR', code: 'PAYLOAD_TOO_LARGE', message: 'Message too large (max 4 KB)' }));
+        } catch (_) {}
+        return;
+      }
       let msg = null;
       try {
-        msg = typeof rawData === 'string' ? JSON.parse(rawData) : JSON.parse(String(rawData.data || ''));
+        msg = JSON.parse(rawText);
       } catch (_) {
         return;
       }
       if (!msg || typeof msg !== 'object') return;
+      const bucketName = getWsMessageBucket(msg.type);
+      if (bucketName) {
+        const entry = this.sessions.get(ws);
+        const cfg = WS_RATE_LIMITS[bucketName];
+        if (entry && entry.wsRateBuckets && cfg) {
+          const check = checkSlidingWindow(entry.wsRateBuckets, bucketName, cfg.max, cfg.windowMs);
+          if (!check.allowed) {
+            try {
+              ws.send(JSON.stringify({
+                type: 'ERROR',
+                code: 'RATE_LIMITED',
+                bucket: bucketName,
+                retryAfter: check.retryAfterSec,
+                message: 'Too many requests — slow down slightly'
+              }));
+            } catch (_) {}
+            return;
+          }
+        }
+      }
       if (msg.type === 'PING') {
         try {
           ws.send(JSON.stringify({ type: 'PONG', t: Number(msg.t) || 0, serverNow: Date.now() }));
         } catch (_) {}
+        return;
+      }
+      if (msg.type === 'TIME_SYNC') {
+        try {
+          ws.send(JSON.stringify({ type: 'TIME_SYNC', t: Number(msg.t) || 0, serverNow: Date.now() }));
+        } catch (_) {}
+        return;
+      }
+      if (msg.type === 'REACTION' || msg.type === 'EMOJI') {
+        const emoji = String(msg.emoji || msg.reaction || '').slice(0, 16);
+        if (!emoji) return;
+        this.broadcast({ type: msg.type, emoji, senderId: clientId }, ws);
         return;
       }
       if (msg.type === 'SET_GUEST_CONTROL') {
@@ -413,10 +528,15 @@ const worker = {
         return emptyResponse(204, origin);
       }
       const url = new URL(request.url);
+      const ip = getClientIp(request);
       if (request.method === 'GET' && url.pathname === '/api/party/health') {
+        const rl = checkSlidingWindow(httpRateBuckets, `health:${ip}`, HTTP_RATE_LIMITS.health.max, HTTP_RATE_LIMITS.health.windowMs);
+        if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec, origin);
         return jsonResponse({ ok: true }, 200, origin);
       }
       if (request.method === 'POST' && url.pathname === '/api/party/create') {
+        const rl = checkSlidingWindow(httpRateBuckets, `create:${ip}`, HTTP_RATE_LIMITS.create.max, HTTP_RATE_LIMITS.create.windowMs);
+        if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec, origin);
         let body = {};
         try { body = await request.json(); } catch (_) {}
         const code = sanitizeRoomCode(body.code || '') || generateRoomCode(6);
@@ -431,6 +551,14 @@ const worker = {
       }
       const match = url.pathname.match(/^\/(?:api\/)?party\/([A-Za-z0-9]{4,8})\/(create|info|ws)$/);
       if (!match) return jsonResponse({ error: 'Not found' }, 404, origin);
+      if (match[2] === 'info') {
+        const rl = checkSlidingWindow(httpRateBuckets, `info:${ip}`, HTTP_RATE_LIMITS.info.max, HTTP_RATE_LIMITS.info.windowMs);
+        if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec, origin);
+      }
+      if (match[2] === 'create' && request.method === 'POST') {
+        const rl = checkSlidingWindow(httpRateBuckets, `create:${ip}`, HTTP_RATE_LIMITS.create.max, HTTP_RATE_LIMITS.create.windowMs);
+        if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec, origin);
+      }
       const code = sanitizeRoomCode(match[1]);
       const id = env.PARTY_ROOMS.idFromName(code);
       const stub = env.PARTY_ROOMS.get(id);
@@ -446,6 +574,11 @@ export {
   DEFAULT_MAX_PARTICIPANTS,
   HARD_MAX_PARTICIPANTS,
   MIN_HOST_PARTICIPANTS,
+  WS_MAX_MESSAGE_BYTES,
+  HTTP_RATE_LIMITS,
+  WS_RATE_LIMITS,
+  checkSlidingWindow,
+  resetHttpRateLimits,
   clampEnvMaxParticipants,
   resolveRoomMaxParticipants,
   roomFullMessage,

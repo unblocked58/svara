@@ -78,7 +78,7 @@
   <script src="./pro-features.js?v=20261230c"></script>
   <script src="./motion.js?v=20261230e" defer></script>
   <script>window.SVARA_PARTY_URL = 'https://svara-party-worker.grandhi-12103606.workers.dev';</script>
-  <script defer src="./party-mode.js?v=20261228o"></script>
+  <script defer src="./party-mode.js?v=20270102a"></script>
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
 
@@ -4014,7 +4014,7 @@
       const matchingLive = (!isYouTubeOnly && q.length >= 2 && qKey === liveSugQuery) ? liveSugItems : [];
       paintSuggestionBox(buildSearchSuggestions(q, matchingLive));
 
-      // 2. Fetch up to 5 live JioSaavn autocomplete suggestions (debounced 180ms + AbortController)
+      // 2. Fetch up to 5 live JioSaavn autocomplete suggestions (debounced 300ms + AbortController)
       if (sugDebounceTimer) { clearTimeout(sugDebounceTimer); sugDebounceTimer = null; }
       if (sugAbortCtrl) { sugAbortCtrl.abort(); sugAbortCtrl = null; }
       if (isYouTubeOnly || q.length < 2 || extractYouTubeId(q)) {
@@ -4038,7 +4038,7 @@
         } catch (e) {} finally {
           if (sugAbortCtrl === myCtrl) sugAbortCtrl = null;
         }
-      }, 180);
+      }, 300);
     }
 
     function highlightSuggestion(idx) {
@@ -5932,7 +5932,7 @@
         state.searchQuery = normalizeSearchInput(val);
         return;
       }
-      searchDebounce = setTimeout(() => runSearch(val, { recordHistory: false }), 240);
+      searchDebounce = setTimeout(() => runSearch(val, { recordHistory: false }), 300);
     });
     searchInput.addEventListener('keydown', (e) => {
       const box = document.getElementById('search-suggestions');
