@@ -9,12 +9,22 @@
   --spring-snappy: cubic-bezier(0.2, 0.9, 0.25, 1);
   --spring-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ambient-rgb: 74, 124, 89;
+  --ambient-secondary-rgb: 46, 79, 66;
   --theme-x: 92vw;
   --theme-y: 28px;
 }
 
 html.dark {
   --ambient-rgb: 116, 181, 135;
+  --ambient-secondary-rgb: 46, 79, 66;
+}
+
+/* Smooth ambient background tint matching the Android app */
+body {
+  background-color: var(--bg-app);
+  background-image:
+    radial-gradient(ellipse 90% 45% at 15% -5%, rgba(var(--ambient-rgb), 0.13), transparent 60%),
+    radial-gradient(ellipse 75% 40% at 90% 10%, rgba(var(--ambient-secondary-rgb), 0.11), transparent 62%);
 }
 
 /* =========================================================================
