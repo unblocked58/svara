@@ -1,4 +1,4 @@
-const SVARA_SW_CACHE = 'svara-shell-v20270102-plum1';
+const SVARA_SW_CACHE = 'svara-shell-v20270102-plum2';
 const SHELL_ASSETS = [
   './',
   './tailwind.css',

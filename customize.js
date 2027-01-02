@@ -37,23 +37,55 @@
 
   function isDefaultArtUrl(src) {
     const s = String(src || '');
-    return s.startsWith('data:image/svg+xml') && (s.includes('M52%20138') || s.includes('M52 138'));
+    return !s || (s.startsWith('data:image/svg+xml') && (s.includes('M52%20138') || s.includes('M52 138') || s.includes('M14%2038') || s.includes('M14 38')));
+  }
+
+  function resolveTrackArt(rawUrl, style) {
+    const s = String(rawUrl || '').trim();
+    if (!s || isDefaultArtUrl(s)) return getDefaultArt(style);
+    return s;
+  }
+
+  function rewriteTrackListArt(list, nextArt) {
+    if (!Array.isArray(list)) return;
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      if (t && typeof t === 'object' && (!t.art || isDefaultArtUrl(t.art))) {
+        t.art = nextArt;
+      }
+    }
   }
 
   function refreshPlaceholderImages(style) {
     const doc = root.document;
-    if (!doc) return;
     const nextArt = getDefaultArt(style);
     root.DEFAULT_ART = nextArt;
+    // Update cached tracks in memory so stale SVG data-URLs never persist after switching theme
+    if (root.state && typeof root.state === 'object') {
+      rewriteTrackListArt(root.state.recentTracks, nextArt);
+      rewriteTrackListArt(root.state.likedTracks, nextArt);
+      rewriteTrackListArt(root.state.queue, nextArt);
+      rewriteTrackListArt(root.state.searchResults, nextArt);
+      if (Array.isArray(root.state.playlists)) {
+        for (const pl of root.state.playlists) {
+          if (pl && Array.isArray(pl.tracks)) rewriteTrackListArt(pl.tracks, nextArt);
+        }
+      }
+    }
+    if (!doc) return;
     doc.querySelectorAll('img').forEach(img => {
-      if (isDefaultArtUrl(img.getAttribute('src')) || img.getAttribute('data-default-art') === '1') {
+      const curSrc = img.getAttribute('src') || '';
+      if (isDefaultArtUrl(curSrc) || img.getAttribute('data-default-art') === '1') {
         img.setAttribute('data-default-art', '1');
         img.src = nextArt;
       }
     });
     const npBackdrop = doc.getElementById('np-backdrop');
-    if (npBackdrop && npBackdrop.style && isDefaultArtUrl(npBackdrop.style.backgroundImage.replace(/^url\(["']?|["']?\)$/g, ''))) {
-      npBackdrop.style.backgroundImage = `url("${nextArt}")`;
+    if (npBackdrop && npBackdrop.style) {
+      const bgRaw = (npBackdrop.style.backgroundImage || '').replace(/^url\(["']?|["']?\)$/g, '');
+      if (isDefaultArtUrl(bgRaw)) {
+        npBackdrop.style.backgroundImage = `url("${nextArt}")`;
+      }
     }
   }
 
@@ -301,6 +333,7 @@
     getPrefs,
     getDefaultArt,
     isDefaultArtUrl,
+    resolveTrackArt,
     refreshPlaceholderImages,
     applyAll,
     setPref,
