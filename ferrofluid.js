@@ -1352,6 +1352,9 @@
       webAodCtx.clearRect(0, 0, webAodCanvas.width, webAodCanvas.height);
       webAodCtx.drawImage(canvas, 0, 0, webAodCanvas.width, webAodCanvas.height);
     }
+    if (webAodOpen && webAodStyle === 'horizon') {
+      drawWebAodHorizon();
+    }
   }
 
   function loop(nowMs) {
@@ -1513,11 +1516,111 @@
   }
 
   const AOD_BRIGHT_KEY = 'svara_web_aod_brightness';
+  const AOD_STYLE_KEY = 'svara_aod_style_v1';
+  const AOD_STYLES = ['orbital', 'editorial', 'horizon'];
+  let webAodStyle = 'orbital';
+  let webAodHudTimer = null;
+  let webAodLastLyric = '';
   let webAodBrightness = 0.78;
   try {
     const savedB = root.localStorage && Number(root.localStorage.getItem(AOD_BRIGHT_KEY));
     if (Number.isFinite(savedB) && savedB >= 0.12 && savedB <= 1.0) webAodBrightness = savedB;
+    const savedS = root.localStorage && root.localStorage.getItem(AOD_STYLE_KEY);
+    if (savedS && AOD_STYLES.includes(savedS)) webAodStyle = savedS;
   } catch (_) {}
+
+  function setWebAodStyle(style) {
+    webAodStyle = AOD_STYLES.includes(style) ? style : 'orbital';
+    try { if (root.localStorage) root.localStorage.setItem(AOD_STYLE_KEY, webAodStyle); } catch (_) {}
+    const doc = root.document;
+    const el = doc && doc.getElementById('svara-web-aod');
+    if (el) {
+      el.setAttribute('data-aod-style', webAodStyle);
+      el.querySelectorAll('.web-aod-style-btn').forEach(btn => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-style') === webAodStyle);
+      });
+    }
+    if (webAodStyle === 'horizon') drawWebAodHorizon();
+    revealWebAodHud();
+  }
+
+  function revealWebAodHud() {
+    const doc = root.document;
+    const el = doc && doc.getElementById('svara-web-aod');
+    if (!el || !webAodOpen) return;
+    el.setAttribute('data-hud', 'visible');
+    if (webAodHudTimer) root.clearTimeout(webAodHudTimer);
+    webAodHudTimer = root.setTimeout(() => {
+      if (webAodOpen && !webAodBrightDragging) {
+        el.setAttribute('data-hud', 'hidden');
+      }
+    }, 4000);
+  }
+
+  function readAodSnapshot() {
+    if (typeof root.svaraGetAodLiveSnapshot === 'function') {
+      try { return root.svaraGetAodLiveSnapshot() || {}; } catch (_) {}
+    }
+    const track = typeof root.getCurrentTrack === 'function' ? root.getCurrentTrack() : null;
+    return {
+      title: (track && track.title) || 'Ready to play',
+      artist: (track && track.artist) || 'Pick a song in Svara',
+      album: (track && track.album) || '',
+      playing: isMusicPlaying(),
+      curSec: 0,
+      durSec: 0,
+      lyricText: '',
+      radioStatus: track && track.source === 'Radio' && isMusicPlaying() ? 'live' : 'off',
+      radioStation: track && track.source === 'Radio' ? (track.title || 'Live Radio') : ''
+    };
+  }
+
+  function drawWebAodHorizon() {
+    const doc = root.document;
+    if (!doc) return;
+    const hc = doc.getElementById('web-aod-horizon-canvas');
+    if (!hc || typeof hc.getContext !== 'function') return;
+    const rect = hc.getBoundingClientRect ? hc.getBoundingClientRect() : { width: 320, height: 112 };
+    const dpr = Math.min(root.devicePixelRatio || 1, 2);
+    const w = Math.max(240, Math.round((rect.width || 320) * dpr));
+    const h = Math.max(80, Math.round((rect.height || 112) * dpr));
+    if (hc.width !== w || hc.height !== h) {
+      hc.width = w;
+      hc.height = h;
+    }
+    const ctx = hc.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, w, h);
+    const bands = (smoothLevels && Array.isArray(smoothLevels.bands)) ? smoothLevels.bands : [];
+    const count = 48;
+    const midY = h * 0.56;
+    const gap = w / (count + 1);
+    const playing = isMusicPlaying();
+    const pri = rgbCss(curPrimaryRgb || [229, 233, 240], 0.52);
+    const peak = rgbCss(curPeakRgb || [255, 176, 32], 0.92);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(1.5, dpr * 1.8);
+    // Razor-thin horizon baseline
+    ctx.strokeStyle = 'rgba(229, 233, 240, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(0, midY);
+    ctx.lineTo(w, midY);
+    ctx.stroke();
+    for (let i = 0; i < count; i++) {
+      const bIdx = bands.length ? i % bands.length : 0;
+      const bandVal = bands.length ? Number(bands[bIdx]) || 0 : 0;
+      const env = Math.sin((i / (count - 1)) * Math.PI);
+      const idleWave = 0.08 + 0.07 * Math.sin(timeSec * 1.6 + i * 0.34);
+      const amp = playing ? clamp((idleWave + bandVal * 0.85) * env, 0.04, 1) : clamp(idleWave * env * 1.2, 0.03, 0.25);
+      const barH = Math.max(2 * dpr, amp * h * 0.44);
+      const x = gap * (i + 1);
+      ctx.strokeStyle = amp > 0.44 ? peak : pri;
+      ctx.beginPath();
+      ctx.moveTo(x, midY - barH);
+      ctx.lineTo(x, midY + barH * 0.55);
+      ctx.stroke();
+    }
+  }
 
   function applyWebAodBrightness(level, persist = false) {
     webAodBrightness = clamp(Number(level) || 0.78, 0.12, 1.0);
@@ -1534,26 +1637,83 @@
     if (pct) pct.textContent = `${Math.round(webAodBrightness * 100)}%`;
   }
 
+  function fmtAodSec(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
   function syncWebAodUI() {
     if (!webAodOpen || !root.document) return;
     const doc = root.document;
     const dt = formatAodDateTime();
+    const parts = dt.time.split(':');
+    const clockHtml = parts.length === 2 ? `${parts[0]}<span class="web-aod-colon">:</span>${parts[1]}` : dt.time;
     const clockEl = doc.getElementById('web-aod-clock');
+    const edClockEl = doc.getElementById('web-aod-ed-clock');
     const dateEl = doc.getElementById('web-aod-date');
-    if (clockEl) clockEl.textContent = dt.time;
+    if (clockEl) clockEl.innerHTML = clockHtml;
+    if (edClockEl) edClockEl.innerHTML = clockHtml;
     if (dateEl) dateEl.textContent = dt.date;
 
-    const track = typeof root.getCurrentTrack === 'function' ? root.getCurrentTrack() : null;
-    const playing = isMusicPlaying();
+    const snap = readAodSnapshot();
     const titleEl = doc.getElementById('web-aod-title');
     const artistEl = doc.getElementById('web-aod-artist');
     const playIcon = doc.getElementById('web-aod-play-icon');
-    if (titleEl) titleEl.textContent = (track && track.title) || 'Ready to play';
-    if (artistEl) artistEl.textContent = (track && track.artist) || 'Pick a song in Svara';
+    const radioBadge = doc.getElementById('web-aod-radio-badge');
+    const radioText = doc.getElementById('web-aod-radio-text');
+    const arcEl = doc.getElementById('web-aod-orbital-arc');
+    const headEl = doc.getElementById('web-aod-orbital-head');
+    const timeMeta = doc.getElementById('web-aod-orbital-time');
+    const hairFill = doc.getElementById('web-aod-hairline-fill');
+    const lyricEl = doc.getElementById('web-aod-lyric-whisper');
+
+    if (titleEl) titleEl.textContent = snap.title || 'Ready to play';
+    if (artistEl) artistEl.textContent = snap.artist || 'Pick a song in Svara';
     if (playIcon) {
-      playIcon.innerHTML = playing
+      playIcon.innerHTML = snap.playing
         ? '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'
         : '<path d="M8 5v14l11-7z"/>';
+    }
+
+    if (radioBadge && radioText) {
+      const liveRadio = snap.radioStatus === 'live';
+      radioBadge.classList.toggle('hidden', !liveRadio);
+      if (liveRadio) radioText.textContent = snap.radioStation ? `ON AIR • ${snap.radioStation}` : 'ON AIR';
+    }
+
+    const dur = Number(snap.durSec) || 0;
+    const cur = Number(snap.curSec) || 0;
+    const pct = dur > 0 ? clamp(cur / dur, 0, 1) : 0;
+    const r = 92;
+    const circ = 2 * Math.PI * r;
+    if (arcEl) {
+      arcEl.style.strokeDasharray = String(circ.toFixed(2));
+      arcEl.style.strokeDashoffset = String((circ * (1 - pct)).toFixed(2));
+    }
+    if (headEl) {
+      const ang = pct * Math.PI * 2;
+      headEl.setAttribute('cx', (104 + r * Math.cos(ang)).toFixed(2));
+      headEl.setAttribute('cy', (104 + r * Math.sin(ang)).toFixed(2));
+      headEl.style.opacity = dur > 0 ? '1' : '0.35';
+    }
+    if (timeMeta) {
+      timeMeta.textContent = snap.radioStatus === 'live' ? 'LIVE' : (dur > 0 ? `${fmtAodSec(cur)} / ${fmtAodSec(dur)}` : (snap.playing ? 'PLAYING' : 'STANDBY'));
+    }
+    if (hairFill) {
+      hairFill.style.transform = `scaleX(${pct.toFixed(4)})`;
+    }
+
+    if (lyricEl) {
+      const fallbackWhisper = snap.album ? `${snap.title} — ${snap.album}` : `${snap.title} — ${snap.artist}`;
+      const nextWhisper = snap.lyricText || fallbackWhisper;
+      if (nextWhisper !== webAodLastLyric) {
+        webAodLastLyric = nextWhisper;
+        lyricEl.classList.add('is-fading');
+        root.setTimeout(() => {
+          lyricEl.textContent = nextWhisper;
+          lyricEl.classList.remove('is-fading');
+        }, 200);
+      }
     }
   }
 
@@ -1564,7 +1724,11 @@
     if (el) return el;
     el = doc.createElement('div');
     el.id = 'svara-web-aod';
+    el.setAttribute('data-aod-style', webAodStyle);
+    el.setAttribute('data-hud', 'hidden');
     el.innerHTML = `
+      <div class="web-aod-backdrop-slot" aria-hidden="true"></div>
+      <div class="web-aod-aura" aria-hidden="true"></div>
       <canvas id="web-aod-ferrofluid-canvas" aria-hidden="true"></canvas>
       <div id="web-aod-dim-veil" aria-hidden="true"></div>
       <div id="web-aod-bright-zone" aria-label="Slide right edge up or down to adjust brightness" title="Slide right edge up/down for brightness"></div>
@@ -1572,29 +1736,67 @@
         <span id="web-aod-bright-pct">78%</span>
         <div class="web-aod-bright-track"><div id="web-aod-bright-fill"></div></div>
       </div>
-      <div class="web-aod-ui pt-2">
-        <div id="web-aod-clock" class="web-aod-clock">00:00</div>
-        <div id="web-aod-date" class="web-aod-date">SVARA</div>
-      </div>
-      <div class="web-aod-ui space-y-5 pb-1" onclick="event.stopPropagation()">
-        <div class="space-y-1 px-2">
-          <div id="web-aod-title" class="text-lg font-semibold truncate font-display">Ready to play</div>
-          <div id="web-aod-artist" class="text-xs text-white/60 truncate">Pick a song in Svara</div>
+
+      <div class="web-aod-drift-root">
+        <div class="web-aod-ui web-aod-top-clock-group pt-1">
+          <div id="web-aod-clock" class="web-aod-clock">00<span class="web-aod-colon">:</span>00</div>
+          <div id="web-aod-date" class="web-aod-date">SVARA</div>
+          <div id="web-aod-radio-badge" class="web-aod-radio-badge hidden"><span class="web-aod-radio-dot"></span><span id="web-aod-radio-text">ON AIR</span></div>
         </div>
-        <div class="flex items-center justify-center gap-6">
-          <button type="button" onclick="typeof playPrev==='function'&&playPrev();window.SvaraFerrofluid.syncWebAodUI()" class="web-aod-ctrl-btn" aria-label="Previous">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
-          </button>
-          <button type="button" onclick="typeof togglePlayPause==='function'&&togglePlayPause();setTimeout(()=>window.SvaraFerrofluid.syncWebAodUI(),60)" class="web-aod-play-btn" aria-label="Play or Pause">
-            <svg id="web-aod-play-icon" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-          </button>
-          <button type="button" onclick="typeof playNext==='function'&&playNext();window.SvaraFerrofluid.syncWebAodUI()" class="web-aod-ctrl-btn" aria-label="Next">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
-          </button>
+
+        <div class="web-aod-stage">
+          <!-- Style 1: Orbital Halo -->
+          <div class="web-aod-orbital-wrap">
+            <svg class="web-aod-orbital-svg" viewBox="0 0 208 208" aria-hidden="true">
+              <circle class="web-aod-orbital-track" cx="104" cy="104" r="92"></circle>
+              <circle id="web-aod-orbital-arc" class="web-aod-orbital-arc" cx="104" cy="104" r="92"></circle>
+              <circle id="web-aod-orbital-head" class="web-aod-orbital-head" cx="196" cy="104" r="3.8"></circle>
+            </svg>
+            <div class="web-aod-orbital-core">
+              <span id="web-aod-orbital-time" class="web-aod-orbital-time-meta">STANDBY</span>
+            </div>
+          </div>
+
+          <!-- Style 2: Editorial Clock + Lyric Whisper -->
+          <div class="web-aod-editorial-wrap">
+            <div id="web-aod-ed-clock" class="web-aod-ed-clock">00<span class="web-aod-colon">:</span>00</div>
+            <div class="web-aod-ed-divider" aria-hidden="true"></div>
+            <div id="web-aod-lyric-whisper" class="web-aod-lyric-whisper">Pick a song in Svara</div>
+            <div class="web-aod-hairline-progress"><div id="web-aod-hairline-fill" class="web-aod-hairline-fill"></div></div>
+          </div>
+
+          <!-- Style 3: Acoustic Horizon -->
+          <div class="web-aod-horizon-wrap">
+            <canvas id="web-aod-horizon-canvas" aria-hidden="true"></canvas>
+          </div>
+
+          <div class="web-aod-ui space-y-1 px-3">
+            <div id="web-aod-title" class="text-lg font-semibold truncate font-display">Ready to play</div>
+            <div id="web-aod-artist" class="text-xs truncate">Pick a song in Svara</div>
+          </div>
         </div>
-        <div class="flex flex-col items-center gap-2">
-          <button type="button" onclick="window.SvaraFerrofluid.closeWebAod()" class="web-aod-exit-pill">Open Svara ↗</button>
-          <div class="text-[11px] text-white/40 tracking-wide">Edge slide ↕ brightness • Double-tap to exit</div>
+
+        <div class="web-aod-hud" onclick="event.stopPropagation();window.SvaraFerrofluid.revealWebAodHud()">
+          <div class="web-aod-style-pills" role="tablist" aria-label="AOD visual style">
+            <button type="button" data-style="orbital" onclick="window.SvaraFerrofluid.setWebAodStyle('orbital')" class="web-aod-style-btn ${webAodStyle === 'orbital' ? 'is-active' : ''}">Halo</button>
+            <button type="button" data-style="editorial" onclick="window.SvaraFerrofluid.setWebAodStyle('editorial')" class="web-aod-style-btn ${webAodStyle === 'editorial' ? 'is-active' : ''}">Editorial</button>
+            <button type="button" data-style="horizon" onclick="window.SvaraFerrofluid.setWebAodStyle('horizon')" class="web-aod-style-btn ${webAodStyle === 'horizon' ? 'is-active' : ''}">Horizon</button>
+          </div>
+          <div class="flex items-center justify-center gap-6">
+            <button type="button" onclick="typeof playPrev==='function'&&playPrev();window.SvaraFerrofluid.syncWebAodUI()" class="web-aod-ctrl-btn" aria-label="Previous">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button type="button" onclick="typeof togglePlayPause==='function'&&togglePlayPause();setTimeout(()=>window.SvaraFerrofluid.syncWebAodUI(),60)" class="web-aod-play-btn" aria-label="Play or Pause">
+              <svg id="web-aod-play-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <button type="button" onclick="typeof playNext==='function'&&playNext();window.SvaraFerrofluid.syncWebAodUI()" class="web-aod-ctrl-btn" aria-label="Next">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+            </button>
+          </div>
+          <div class="flex flex-col items-center gap-1.5">
+            <button type="button" onclick="window.SvaraFerrofluid.closeWebAod()" class="web-aod-exit-pill">Open Svara ↗</button>
+            <div class="text-[10.5px] text-white/40 tracking-wide">Tap for controls • Edge slide ↕ brightness • Double-tap to exit</div>
+          </div>
         </div>
       </div>
     `;
@@ -1657,6 +1859,10 @@
     }
     applyWebAodBrightness(webAodBrightness, false);
     let lastTapAt = 0;
+    el.addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'web-aod-bright-zone') return;
+      revealWebAodHud();
+    });
     el.addEventListener('dblclick', (e) => {
       if (e.target && e.target.id === 'web-aod-bright-zone') return;
       closeWebAod();
@@ -1665,6 +1871,7 @@
       if (e.target !== el) return;
       const now = Date.now();
       if (now - lastTapAt < 340) closeWebAod();
+      else revealWebAodHud();
       lastTapAt = now;
     }, { passive: true });
     doc.body.appendChild(el);
@@ -1680,8 +1887,11 @@
     webAodBrightDragging = false;
     clearPointerAttractor(true);
     webAodOpen = true;
+    webAodLastLyric = '';
+    el.setAttribute('data-aod-style', webAodStyle);
     syncWebAodUI();
     el.classList.add('is-open');
+    revealWebAodHud();
     syncOverlays();
     if (webAodTimer) root.clearInterval(webAodTimer);
     webAodTimer = root.setInterval(syncWebAodUI, 1000);
@@ -1707,6 +1917,10 @@
     if (webAodTimer) {
       root.clearInterval(webAodTimer);
       webAodTimer = null;
+    }
+    if (webAodHudTimer) {
+      root.clearTimeout(webAodHudTimer);
+      webAodHudTimer = null;
     }
     if (webAodWakeLock && typeof webAodWakeLock.release === 'function') {
       webAodWakeLock.release().catch(() => {});
@@ -1991,6 +2205,8 @@
     openAod,
     openWebAod,
     closeWebAod,
+    setWebAodStyle,
+    revealWebAodHud,
     syncWebAodUI,
     syncOverlays,
     setEnabled,

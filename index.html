@@ -61,20 +61,20 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./tokens.css?v=20270102-260" />
+  <link rel="stylesheet" href="./tokens.css?v=20270102-270" />
   <link rel="stylesheet" href="./styles.css?v=20270102-full1" />
   <link rel="stylesheet" href="./motion.css?v=20270102-full1" />
-  <link rel="stylesheet" href="./customize.css?v=20270102-260" />
+  <link rel="stylesheet" href="./customize.css?v=20270102-270" />
   <link rel="stylesheet" href="./pro-features.css?v=20270102-260" />
   <link rel="stylesheet" href="./party-mode.css?v=20261228d" />
-  <link rel="stylesheet" href="./ferrofluid.css?v=20270102-260" />
+  <link rel="stylesheet" href="./ferrofluid.css?v=20270102-270" />
   <link rel="stylesheet" href="./redesign.css?v=20270102-260" />
   <script src="./elastic-search.js?v=20261228a"></script>
   <script src="./smart-search.js?v=20270102-full1"></script>
   <script src="./community-albums.js?v=20261230c"></script>
   <script src="./albums.js?v=20261230j"></script>
-  <script src="./customize.js?v=20270102-260"></script>
-  <script src="./ferrofluid.js?v=20270102-260"></script>
+  <script src="./customize.js?v=20270102-270"></script>
+  <script src="./ferrofluid.js?v=20270102-270"></script>
   <script src="./beta-ai.js?v=20261225f"></script>
   <script src="./pro-features.js?v=20270102-260"></script>
   <script src="./motion.js?v=20270102-plum1" defer></script>
@@ -962,6 +962,7 @@
     // Native Svara Android plugin constants & helpers (declared before applyTheme/renderCurrentView)
     const APP_ICON_THEMES = [
       { id: 'plum',     label: 'Plum',     bg: '#3B1F4A', fg: '#F8E7A0', dotFg: '#FF4A26' },
+      { id: 'basalt',   label: 'Basalt',   bg: '#1C2128', fg: '#E5E9F0', dotFg: '#FFB020' },
       { id: 'sage',     label: 'Sage',     bg: '#4A7C59', fg: '#FFFFFF' },
       { id: 'midnight', label: 'Midnight', bg: '#1A1E1C', fg: '#6DA37D' },
       { id: 'ocean',    label: 'Ocean',    bg: '#4B6D88', fg: '#FFFFFF' },
@@ -1002,7 +1003,7 @@
       }
       const theme = APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0];
       const dotColor = theme.dotFg || theme.fg;
-      const border = theme.id === 'cream' ? '1px solid rgba(74,124,89,0.28)' : (theme.id === 'midnight' ? '1px solid rgba(109,163,125,0.25)' : (theme.id === 'plum' ? '1px solid rgba(248,231,160,0.26)' : '1px solid transparent'));
+      const border = theme.id === 'cream' ? '1px solid rgba(74,124,89,0.28)' : (theme.id === 'midnight' ? '1px solid rgba(109,163,125,0.25)' : (theme.id === 'plum' ? '1px solid rgba(248,231,160,0.26)' : (theme.id === 'basalt' ? '1px solid rgba(229,233,240,0.22)' : '1px solid transparent')));
       document.querySelectorAll('.svara-brand-icon').forEach(el => {
         el.style.background = theme.bg;
         el.style.border = border;
@@ -1569,6 +1570,37 @@
       if (sub) sub.textContent = info.status === 'live' ? 'Streaming live right now' : (info.status === 'tuning' ? 'Connecting to station…' : 'Non-stop global streams');
       if (eq) eq.classList.toggle('hidden', info.status !== 'live');
     }
+    window.svaraGetAodLiveSnapshot = function() {
+      const curr = typeof getCurrentTrack === 'function' ? getCurrentTrack() : null;
+      const radio = typeof getLiveRadioState === 'function' ? getLiveRadioState() : { status: 'off', station: '' };
+      let curSec = 0, durSec = 0;
+      try {
+        if (typeof audioEl !== 'undefined' && audioEl && curr && !curr.isYouTube && curr.source !== 'Radio') {
+          curSec = Number.isFinite(audioEl.currentTime) ? audioEl.currentTime : 0;
+          durSec = Number.isFinite(audioEl.duration) ? audioEl.duration : (Number(curr.durationSec) || 0);
+        } else if (curr && curr.isYouTube && typeof ytPlayer !== 'undefined' && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+          curSec = Number(ytPlayer.getCurrentTime()) || 0;
+          durSec = Number(ytPlayer.getDuration && ytPlayer.getDuration()) || (Number(curr.durationSec) || 0);
+        }
+      } catch (_) {}
+      let lyricText = '';
+      try {
+        if (typeof lyricsMode !== 'undefined' && lyricsMode === 'synced' && Array.isArray(lyricsLines) && typeof activeLyricIdx === 'number' && activeLyricIdx >= 0 && lyricsLines[activeLyricIdx]) {
+          lyricText = String(lyricsLines[activeLyricIdx].text || '').trim();
+        }
+      } catch (_) {}
+      return {
+        title: (curr && curr.title) || 'Ready to play',
+        artist: (curr && curr.artist) || 'Pick a song in Svara',
+        album: (curr && curr.album) || '',
+        playing: Boolean(state && state.isPlaying),
+        curSec,
+        durSec,
+        lyricText,
+        radioStatus: radio.status,
+        radioStation: radio.station
+      };
+    };
     function setAudioBuffering(flag) {
       const next = Boolean(flag);
       if (isAudioBuffering === next) return;
@@ -8241,7 +8273,7 @@
 
         ${window.SvaraPro && typeof window.SvaraPro.renderSettingsExtrasHtml === 'function' ? window.SvaraPro.renderSettingsExtrasHtml() : ''}
         <div class="flex items-center justify-between gap-2 pt-2 border-t border-soft text-[11px] text-mut">
-          <span>Svara Web v2.6.0 • 60-30-10 glass</span>
+          <span>Svara Web v2.7.0 • basalt-aod</span>
           <button type="button" onclick="clearSvaraShellCache()" class="px-2.5 py-1 rounded-full surface border border-soft text-[11px] font-medium text-sec hover:text-[var(--text-primary)] whitespace-nowrap shrink-0">Clear Cache &amp; Reload</button>
         </div>
       `;
