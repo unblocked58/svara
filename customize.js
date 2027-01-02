@@ -313,14 +313,42 @@
   function applyBrandIconSvgs(meta) {
     const doc = root.document;
     if (!doc) return;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${meta.iconGrad[0]}"/><stop offset="100%" stop-color="${meta.iconGrad[1]}"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g)"/><path d="M14 38C14 27 22 19 32 19C42 19 50 27 50 38" fill="none" stroke="${meta.iconFg}" stroke-width="4.2" stroke-linecap="round"/><path d="M21 41C21 34 26 29 32 29C38 29 43 34 43 41" fill="none" stroke="${meta.iconFg}" stroke-width="4.2" stroke-linecap="round"/><circle cx="32" cy="45" r="4" fill="${meta.dotFg || meta.iconFg}"/></svg>`;
-    const fav = doc.getElementById('dynamic-favicon');
-    if (fav) fav.href = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-    doc.querySelectorAll('.svara-brand-tile').forEach(tile => {
+    const fg = meta.iconFg;
+    const dot = meta.dotFg || fg;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${meta.iconGrad[0]}"/><stop offset="100%" stop-color="${meta.iconGrad[1]}"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g)"/><path d="M14 38C14 27 22 19 32 19C42 19 50 27 50 38" fill="none" stroke="${fg}" stroke-width="4.2" stroke-linecap="round"/><path d="M21 41C21 34 26 29 32 29C38 29 43 34 43 41" fill="none" stroke="${fg}" stroke-width="4.2" stroke-linecap="round"/><circle cx="32" cy="45" r="4" fill="${dot}"/></svg>`;
+    const fav = doc.getElementById('dynamic-favicon') || doc.querySelector('link[rel="icon"]');
+    if (fav) {
+      fav.type = 'image/svg+xml';
+      fav.href = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+    }
+    const borderColor = contrastRatio(meta.iconBg, '#FFFFFF') < 2.2 ? 'rgba(20, 24, 31, 0.22)' : 'rgba(255, 255, 255, 0.18)';
+    doc.querySelectorAll('.svara-brand-icon, .svara-brand-tile').forEach(tile => {
       tile.style.background = `linear-gradient(135deg, ${meta.iconGrad[0]}, ${meta.iconGrad[1]})`;
-      tile.querySelectorAll('path').forEach(p => p.setAttribute('stroke', meta.iconFg));
-      tile.querySelectorAll('circle').forEach(c => c.setAttribute('fill', meta.dotFg || meta.iconFg));
+      tile.style.border = `1px solid ${borderColor}`;
+      tile.querySelectorAll('path').forEach(p => p.setAttribute('stroke', fg));
+      tile.querySelectorAll('circle').forEach(c => c.setAttribute('fill', dot));
     });
+  }
+
+  function updateCustomPreviewInPlace() {
+    const doc = root.document;
+    if (!doc) return;
+    const c = customColors;
+    const meta = activeThemeMeta('custom');
+    doc.querySelectorAll('[data-cz-hex]').forEach(inp => {
+      const r = inp.getAttribute('data-cz-hex');
+      if (r && c[r] && doc.activeElement !== inp) inp.value = c[r];
+    });
+    doc.querySelectorAll('[data-cz-picker]').forEach(inp => {
+      const r = inp.getAttribute('data-cz-picker');
+      if (r && c[r] && doc.activeElement !== inp) inp.value = c[r];
+    });
+    const prev = doc.getElementById('cz-custom-icon-preview');
+    if (prev) {
+      prev.style.background = `linear-gradient(135deg, ${meta.iconGrad[0]}, ${meta.iconGrad[1]})`;
+      prev.querySelectorAll('path').forEach(p => p.setAttribute('stroke', meta.iconFg));
+      prev.querySelectorAll('circle').forEach(ci => ci.setAttribute('fill', meta.dotFg || meta.iconFg));
+    }
   }
 
   function getPrefs() {
@@ -331,14 +359,19 @@
     return { ...customColors };
   }
 
-  function setCustomColor(role, hex) {
+  function setCustomColor(role, hex, fromPicker = false) {
     if (!['base', 'secondary', 'accent'].includes(role)) return;
     customColors[role] = normalizeHex(hex, customColors[role]);
     saveCustomColors();
     if (root.state) root.state.appIcon = 'custom';
     try { if (root.localStorage) root.localStorage.setItem('svara_app_icon', 'custom'); } catch (_) {}
     applyAll('custom');
-    refreshOpenSheets();
+    if (fromPicker) {
+      // Update hex label + preview icon in place so native color picker popup never closes mid-drag
+      updateCustomPreviewInPlace();
+    } else {
+      refreshOpenSheets();
+    }
   }
 
   function applyCustomCombo(base, secondary, accent) {
@@ -391,7 +424,7 @@
     else clearCustomVars(html);
 
     const metaInfo = activeThemeMeta(style);
-    if (style === 'custom') applyBrandIconSvgs(metaInfo);
+    applyBrandIconSvgs(metaInfo);
 
     const meta = doc.querySelector('meta[name="theme-color"]');
     if (meta) {
@@ -497,6 +530,7 @@
   function renderCustomColorsPanel(activeStyle) {
     const isCustom = activeStyle === 'custom';
     const c = customColors;
+    const cm = activeThemeMeta('custom');
     const slots = [
       { role: 'base', label: '60% Base' },
       { role: 'secondary', label: '30% Soft' },
@@ -504,19 +538,28 @@
     ];
     return `
       <div class="cz-custom-panel">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-mut">Custom Colors (60-30-10)</div>
-            <div class="text-[10px] text-mut">Syncs app, icons, loaders &amp; ferrofluid live</div>
+        <div class="flex items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="cz-custom-icon-preview" class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm" style="background:linear-gradient(135deg, ${cm.iconGrad[0]}, ${cm.iconGrad[1]}); border:1px solid rgba(255,255,255,0.18);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 14C4 9.58 7.58 6 12 6C16.42 6 20 9.58 20 14" stroke="${cm.iconFg}" stroke-width="2.1" stroke-linecap="round"/>
+                <path d="M7.5 15.5C7.5 12.46 9.51 10 12 10C14.49 10 16.5 12.46 16.5 15.5" stroke="${cm.iconFg}" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="12" cy="17" r="2" fill="${cm.dotFg || cm.iconFg}"/>
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-mut">Custom Colors (60-30-10)</div>
+              <div class="text-[10px] text-mut">Syncs in-app logo, tab icon &amp; ferrofluid live</div>
+            </div>
           </div>
-          ${isCustom ? `<button type="button" onclick="window.SvaraCustomize.resetCustomToPreset('plum')" class="text-[11px] font-semibold text-[var(--accent)] hover:underline whitespace-nowrap">Reset to Preset</button>` : ''}
+          ${isCustom ? `<button type="button" onclick="window.SvaraCustomize.resetCustomToPreset('plum')" class="text-[11px] font-semibold text-[var(--accent)] hover:underline whitespace-nowrap shrink-0">Reset</button>` : ''}
         </div>
         <div class="cz-color-row">
           ${slots.map(s => `
             <label class="cz-color-slot">
               <span class="text-[10px] font-medium text-sec text-center">${s.label}</span>
-              <input type="color" value="${c[s.role]}" aria-label="${s.label} color picker" oninput="window.SvaraCustomize.setCustomColor('${s.role}', this.value)" />
-              <input type="text" maxlength="7" value="${c[s.role]}" aria-label="${s.label} hex code" onchange="window.SvaraCustomize.setCustomColor('${s.role}', this.value)" />
+              <input type="color" data-cz-picker="${s.role}" value="${c[s.role]}" aria-label="${s.label} color picker" oninput="window.SvaraCustomize.setCustomColor('${s.role}', this.value, true)" onchange="window.SvaraCustomize.setCustomColor('${s.role}', this.value, false)" />
+              <input type="text" data-cz-hex="${s.role}" maxlength="7" value="${c[s.role]}" aria-label="${s.label} hex code" onchange="window.SvaraCustomize.setCustomColor('${s.role}', this.value, false)" />
             </label>
           `).join('')}
         </div>
