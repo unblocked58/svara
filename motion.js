@@ -800,6 +800,83 @@
     np.addEventListener('touchcancel', finishDismiss, { passive: true });
   }
 
+  function setupNowPlayingHorizontalSwipe() {
+    const np = document.getElementById('now-playing-modal');
+    if (!np) return;
+    let startX = 0, startY = 0, startTime = 0, lastDx = 0, eligible = false, swiping = false, hRaf = null;
+    const getTargetEl = () => np.querySelector('#np-art-wrap, .np-art-wrap, #np-cover-img, .np-cover-stage') || document.getElementById('np-body');
+    let targetEl = null;
+
+    np.addEventListener('touchstart', (e) => {
+      if (!np.classList.contains('is-open') || e.touches.length !== 1) return;
+      if (e.target.closest('input[type="range"], button, #np-lyrics-scroll, #np-queue-list, #np-header')) {
+        eligible = false;
+        return;
+      }
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      startTime = performance.now();
+      lastDx = 0;
+      swiping = false;
+      eligible = true;
+      targetEl = getTargetEl();
+    }, { passive: true });
+
+    np.addEventListener('touchmove', (e) => {
+      if (!eligible || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      if (!swiping) {
+        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 10) {
+          eligible = false;
+          return;
+        }
+        if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          swiping = true;
+        } else {
+          return;
+        }
+      }
+      lastDx = dx;
+      if (e.cancelable) e.preventDefault();
+      if (!hRaf && targetEl) {
+        hRaf = requestAnimationFrame(() => {
+          hRaf = null;
+          if (!swiping || !targetEl) return;
+          const clamped = Math.max(-140, Math.min(140, lastDx * 0.65));
+          targetEl.style.transition = 'none';
+          targetEl.style.transform = `translate3d(${clamped}px, 0, 0)`;
+          targetEl.style.opacity = String(Math.max(0.55, 1 - Math.abs(clamped) / 320));
+        });
+      }
+    }, { passive: false });
+
+    const finishSwipe = () => {
+      if (hRaf) { cancelAnimationFrame(hRaf); hRaf = null; }
+      if (!eligible) return;
+      eligible = false;
+      const dt = Math.max(16, performance.now() - startTime);
+      const velocity = lastDx / dt;
+      if (targetEl) {
+        targetEl.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease';
+        targetEl.style.transform = '';
+        targetEl.style.opacity = '';
+      }
+      if (!swiping) return;
+      swiping = false;
+      if (lastDx < -65 || velocity < -0.4) {
+        try { if (navigator.vibrate) navigator.vibrate(10); } catch (_) {}
+        if (typeof window.playNext === 'function') window.playNext();
+      } else if (lastDx > 65 || velocity > 0.4) {
+        try { if (navigator.vibrate) navigator.vibrate(10); } catch (_) {}
+        if (typeof window.playPrev === 'function') window.playPrev();
+      }
+    };
+
+    np.addEventListener('touchend', finishSwipe, { passive: true });
+    np.addEventListener('touchcancel', finishSwipe, { passive: true });
+  }
+
   function initMotion() {
     resetAmbientRgb();
     setupScrollReveal();
@@ -812,6 +889,7 @@
     setupSeekbarPreview('seek-slider', 'seek-preview');
     setupBottomPlayerSwipe();
     setupNowPlayingSwipeDismiss();
+    setupNowPlayingHorizontalSwipe();
   }
 
   if (document.readyState === 'loading') {
