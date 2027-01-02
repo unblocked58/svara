@@ -1641,10 +1641,19 @@
       const bIdx = bands.length ? i % bands.length : 0;
       const bandVal = bands.length ? Number(bands[bIdx]) || 0 : 0;
       const env = Math.sin((i / (count - 1)) * Math.PI);
-      const idleWave = 0.08 + 0.07 * Math.sin(timeSec * 1.6 + i * 0.34);
-      const amp = playing ? clamp((idleWave + bandVal * 0.85) * env, 0.04, 1) : clamp(idleWave * env * 1.2, 0.03, 0.25);
-      const barH = Math.max(2 * dpr, amp * h * 0.44);
       const x = gap * (i + 1);
+      if (!playing) {
+        // Calm flat static resting horizon when no song is playing
+        const restH = 2.2 * dpr;
+        ctx.strokeStyle = 'rgba(229, 233, 240, 0.24)';
+        ctx.beginPath();
+        ctx.moveTo(x, midY - restH);
+        ctx.lineTo(x, midY + restH);
+        ctx.stroke();
+        continue;
+      }
+      const amp = clamp((0.10 + bandVal * 0.88) * env, 0.04, 1);
+      const barH = Math.max(2 * dpr, amp * h * 0.44);
       ctx.strokeStyle = amp > 0.44 ? peak : pri;
       ctx.beginPath();
       ctx.moveTo(x, midY - barH);
