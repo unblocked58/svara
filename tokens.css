@@ -27,7 +27,17 @@
   --svara-ink-700: #5E6660;
   --svara-ink-900: #242926;
 
-  /* Brand Accents: Acoustic Sage + Terracotta Clay */
+  /* Brand Accents: Plum + Butter + Poppy (New Default) & Classic Sanctuary */
+  --svara-plum-950: #180C20;
+  --svara-plum-900: #22122D;
+  --svara-plum-850: #2B1739;
+  --svara-plum-800: #3B1F4A;
+  --svara-butter-200: #FCF1BE;
+  --svara-butter-300: #F8E7A0;
+  --svara-butter-50: #FDF6DC;
+  --svara-poppy-400: #FF6242;
+  --svara-poppy-500: #FF4A26;
+
   --svara-sage-300: #86C498;
   --svara-sage-400: #74B587;
   --svara-sage-700: #3E6B4B;
@@ -83,28 +93,28 @@
  * ------------------------------------------------------------------------- */
 :root,
 html.dark {
-  --color-background: var(--svara-pine-950);
-  --color-surface: var(--svara-pine-900);
-  --color-surface-subtle: var(--svara-pine-850);
-  --color-surface-hover: var(--svara-pine-800);
+  --color-background: var(--svara-plum-950);
+  --color-surface: var(--svara-plum-900);
+  --color-surface-subtle: var(--svara-plum-850);
+  --color-surface-hover: var(--svara-plum-800);
 
-  --color-text-primary: var(--svara-ink-50);
-  --color-text-secondary: var(--svara-ink-300);
-  --color-text-muted: var(--svara-ink-450);
+  --color-text-primary: #FAF3E3;
+  --color-text-secondary: #D9CBE0;
+  --color-text-muted: #A995B5;
 
-  --color-primary: var(--svara-sage-400);
-  --color-primary-hover: var(--svara-sage-300);
-  --color-primary-foreground: var(--svara-sage-950);
-  --color-primary-soft: rgba(116, 181, 135, 0.16);
+  --color-primary: var(--svara-butter-300);
+  --color-primary-hover: var(--svara-butter-200);
+  --color-primary-foreground: #180C20;
+  --color-primary-soft: rgba(248, 231, 160, 0.16);
 
-  --color-warm: var(--svara-clay-400);
-  --color-warm-soft: rgba(217, 142, 112, 0.16);
-  --color-destructive: var(--svara-coral-400);
-  --color-border: rgba(255, 255, 255, 0.09);
+  --color-warm: var(--svara-poppy-500);
+  --color-warm-soft: rgba(255, 74, 38, 0.18);
+  --color-destructive: var(--svara-poppy-400);
+  --color-border: rgba(248, 231, 160, 0.14);
 
-  --color-glass: rgba(19, 24, 22, 0.74);
-  --color-glass-strong: rgba(12, 15, 14, 0.86);
-  --color-glass-border: rgba(255, 255, 255, 0.11);
+  --color-glass: rgba(34, 18, 45, 0.78);
+  --color-glass-strong: rgba(24, 12, 32, 0.88);
+  --color-glass-border: rgba(248, 231, 160, 0.16);
 
   --font-display: var(--font-family-display);
   --font-body: var(--font-family-sans);
@@ -134,28 +144,28 @@ html.dark {
 }
 
 html:not(.dark) {
-  --color-background: var(--svara-parchment-50);
-  --color-surface: var(--svara-parchment-0);
-  --color-surface-subtle: var(--svara-parchment-100);
-  --color-surface-hover: var(--svara-parchment-200);
+  --color-background: var(--svara-butter-50);
+  --color-surface: #FFFDF4;
+  --color-surface-subtle: #F4E9C5;
+  --color-surface-hover: #EBDCA8;
 
-  --color-text-primary: var(--svara-ink-900);
-  --color-text-secondary: var(--svara-ink-700);
-  --color-text-muted: var(--svara-ink-600);
+  --color-text-primary: var(--svara-plum-800);
+  --color-text-secondary: #5B3C6B;
+  --color-text-muted: #7C608A;
 
-  --color-primary: var(--svara-sage-700);
-  --color-primary-hover: var(--svara-sage-800);
-  --color-primary-foreground: var(--svara-parchment-0);
-  --color-primary-soft: rgba(62, 107, 75, 0.12);
+  --color-primary: var(--svara-plum-800);
+  --color-primary-hover: #2A1536;
+  --color-primary-foreground: var(--svara-butter-300);
+  --color-primary-soft: rgba(59, 31, 74, 0.12);
 
-  --color-warm: var(--svara-clay-600);
-  --color-warm-soft: #F7EAE4;
-  --color-destructive: var(--svara-coral-600);
-  --color-border: rgba(36, 41, 38, 0.10);
+  --color-warm: var(--svara-poppy-500);
+  --color-warm-soft: rgba(255, 74, 38, 0.14);
+  --color-destructive: #D93819;
+  --color-border: rgba(59, 31, 74, 0.14);
 
-  --color-glass: rgba(255, 255, 255, 0.84);
-  --color-glass-strong: rgba(247, 245, 240, 0.90);
-  --color-glass-border: rgba(36, 41, 38, 0.08);
+  --color-glass: rgba(255, 253, 244, 0.86);
+  --color-glass-strong: rgba(253, 246, 220, 0.92);
+  --color-glass-border: rgba(59, 31, 74, 0.12);
 }
 
 /* -------------------------------------------------------------------------

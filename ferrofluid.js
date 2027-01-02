@@ -654,6 +654,7 @@
     uniform float uPeak;
     uniform vec3 uPrimary;
     uniform vec3 uSecondary;
+    uniform vec3 uPeakAccent;
     uniform float uIsDark;
     uniform float uGlass;
     uniform float uRipple;
@@ -773,31 +774,34 @@
       float specks;
       float df = fluidField(p, specks);
 
-      float aa = 1.6 / min(uRes.x, uRes.y);
+      float aa = 1.05 / min(uRes.x, uRes.y);
       float blobMask = 1.0 - smoothstep(-aa, aa, df);
       float speckMask = 1.0 - smoothstep(-aa, aa, specks);
       float fluidMask = max(blobMask, speckMask);
 
-      // Glossy oil-meniscus highlight rim & subtle curved depth glint on ink-black liquid
-      float meniscus = exp(-max(0.0, df) * 28.0) * 0.30;
-      float specEdge = smoothstep(-0.024, -0.002, df) * (1.0 - smoothstep(-0.002, 0.004, df));
-      vec3 inkColor = mix(vec3(0.038, 0.042, 0.05), vec3(0.014, 0.016, 0.020), uIsDark);
-      vec3 edgeSheen = mix(uPrimary, vec3(1.0), 0.38);
+      // Crisp glossy oil-meniscus highlight rim & defined curved specular glint
+      float meniscus = exp(-max(0.0, df) * 44.0) * 0.34;
+      float specEdge = smoothstep(-0.014, -0.001, df) * (1.0 - smoothstep(-0.001, 0.0025, df));
+      vec3 inkColor = mix(mix(uSecondary * 0.38, vec3(0.05, 0.03, 0.06), 0.35), mix(uSecondary * 0.28, vec3(0.02, 0.012, 0.03), 0.42), uIsDark);
+      vec3 edgeSheen = mix(uPrimary, vec3(1.0), 0.24);
+      vec3 peakGlowCol = mix(uPrimary, uPeakAccent, clamp(uPeak * 0.9 + acousticRing * 0.85, 0.0, 1.0));
 
       float gx = 0.0;
       float gy = 0.0;
-      if (df < 0.005) {
-        float eps = 0.008;
+      if (df < 0.004) {
+        float eps = 0.004;
         float sx;
         gx = fluidField(p + vec2(eps, 0.0), sx) - df;
         gy = fluidField(p + vec2(0.0, eps), sx) - df;
       }
       vec2 gradN = normalize(vec2(gx, gy) + vec2(0.0001));
-      float liquidShine = pow(max(0.0, dot(gradN, normalize(vec2(-0.55, 0.83)))), 6.0) * smoothstep(-0.09, -0.005, df);
+      float liquidShine = pow(max(0.0, dot(gradN, normalize(vec2(-0.55, 0.83)))), 18.0) * smoothstep(-0.06, -0.003, df);
+      float rimBounce = pow(max(0.0, dot(gradN, normalize(vec2(0.62, -0.78)))), 10.0) * smoothstep(-0.04, -0.002, df);
 
       vec3 fluidCol = inkColor
-        + edgeSheen * specEdge * (0.30 + uPeak * 0.18 + acousticRing * 0.4)
-        + edgeSheen * liquidShine * (0.20 + uBass * 0.10);
+        + peakGlowCol * specEdge * (0.48 + uPeak * 0.36 + acousticRing * 0.55)
+        + edgeSheen * liquidShine * (0.62 + uBass * 0.22)
+        + uPeakAccent * rimBounce * (0.18 + uPeak * 0.42);
 
       vec3 bgPremul = (chamberCol + edgeSheen * meniscus * 0.32) * chamberAlpha;
       float fluidAlpha = mix(0.94, 0.76, uGlass * 0.6);
@@ -838,8 +842,9 @@
   let targetLevels = { bass: 0, mid: 0, treble: 0, rms: 0, peak: 0, bands: [0, 0, 0, 0, 0, 0, 0, 0] };
   let smoothLevels = { bass: 0, mid: 0, treble: 0, rms: 0, peak: 0, bands: [0, 0, 0, 0, 0, 0, 0, 0] };
 
-  let curPrimaryRgb = [230, 155, 126];
-  let curSecRgb = [70, 51, 44];
+  let curPrimaryRgb = [248, 231, 160];
+  let curSecRgb = [59, 31, 74];
+  let curPeakRgb = [255, 74, 38];
   let curCoreDark = 1;
   let curGlass = cfg.glass / 100;
   let lastNativeAnalysisState = null;
@@ -911,11 +916,12 @@
       };
     }
     const cs = root.getComputedStyle(html);
-    const themePri = parseRgbString(cs.getPropertyValue('--theme-ambient-rgb'), isDark ? [116, 181, 135] : [62, 107, 75]);
-    const themeSec = parseRgbString(cs.getPropertyValue('--theme-ambient-sec-rgb'), [46, 79, 66]);
+    const themePri = parseRgbString(cs.getPropertyValue('--theme-ambient-rgb'), isDark ? [248, 231, 160] : [59, 31, 74]);
+    const themeSec = parseRgbString(cs.getPropertyValue('--theme-ambient-sec-rgb'), [59, 31, 74]);
+    const themePeak = parseRgbString(cs.getPropertyValue('--theme-peak-rgb'), [255, 74, 38]);
     const ambPri = parseRgbString(cs.getPropertyValue('--ambient-rgb'), themePri);
     const matchCover = !(root.SvaraCustomize && typeof root.SvaraCustomize.getPrefs === 'function' && root.SvaraCustomize.getPrefs().matchCoverGlow === false);
-    return { primary: matchCover ? mixRgb(themePri, ambPri, 0.35) : themePri, secondary: themeSec, isDark };
+    return { primary: matchCover ? mixRgb(themePri, ambPri, 0.35) : themePri, secondary: themeSec, peak: themePeak, isDark };
   }
 
   function syncNativeAnalysisFlag(shouldAnalyze) {
@@ -980,6 +986,7 @@
         uPeak: context.getUniformLocation(prog, 'uPeak'),
         uPrimary: context.getUniformLocation(prog, 'uPrimary'),
         uSecondary: context.getUniformLocation(prog, 'uSecondary'),
+        uPeakAccent: context.getUniformLocation(prog, 'uPeakAccent'),
         uIsDark: context.getUniformLocation(prog, 'uIsDark'),
         uGlass: context.getUniformLocation(prog, 'uGlass'),
         uRipple: context.getUniformLocation(prog, 'uRipple'),
@@ -1006,32 +1013,34 @@
   function resize() {
     if (!canvas) return;
     const doc = root.document;
-    viewW = Math.max(240, root.innerWidth || (doc && doc.documentElement.clientWidth) || 360);
-    viewH = Math.max(360, root.innerHeight || (doc && doc.documentElement.clientHeight) || 800);
+    const rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : null;
+    viewW = Math.max(240, Math.round((rect && rect.width) || root.innerWidth || (doc && doc.documentElement.clientWidth) || 360));
+    viewH = Math.max(360, Math.round((rect && rect.height) || root.innerHeight || (doc && doc.documentElement.clientHeight) || 800));
+    const dpr = Math.min(2, Math.max(1, root.devicePixelRatio || 1));
     if (useWebGL && gl) {
-      const baseScale = viewW <= 768 ? 0.55 : 0.65;
-      const minSide = Math.max(1, Math.min(viewW, viewH));
-      const scale = Math.min(baseScale, 680 / minSide);
-      canvas.width = Math.max(180, Math.round(viewW * scale));
-      canvas.height = Math.max(240, Math.round(viewH * scale));
+      // Crisp DPR-matched backing buffer (capped at 2x) — eliminates half-res upscaling blur
+      canvas.width = Math.max(240, Math.round(viewW * dpr));
+      canvas.height = Math.max(360, Math.round(viewH * dpr));
       gl.viewport(0, 0, canvas.width, canvas.height);
     } else if (ctx2d) {
-      const dpr = Math.min(1.25, Math.max(1, root.devicePixelRatio || 1));
       canvas.width = Math.round(viewW * dpr);
       canvas.height = Math.round(viewH * dpr);
       ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     if (npCanvas) {
-      npCanvas.width = Math.max(180, Math.round(viewW * 0.55));
-      npCanvas.height = Math.max(240, Math.round(viewH * 0.55));
+      const npr = npCanvas.getBoundingClientRect ? npCanvas.getBoundingClientRect() : null;
+      const nw = (npr && npr.width > 0) ? npr.width : viewW;
+      const nh = (npr && npr.height > 0) ? npr.height : viewH;
+      npCanvas.width = Math.max(240, Math.round(nw * dpr));
+      npCanvas.height = Math.max(240, Math.round(nh * dpr));
     }
     if (driveCanvas) {
-      driveCanvas.width = Math.max(200, Math.round(viewW * 0.65));
-      driveCanvas.height = Math.max(280, Math.round(viewH * 0.65));
+      driveCanvas.width = Math.max(240, Math.round(viewW * dpr));
+      driveCanvas.height = Math.max(360, Math.round(viewH * dpr));
     }
     if (webAodCanvas) {
-      webAodCanvas.width = Math.max(200, Math.round(viewW * 0.72));
-      webAodCanvas.height = Math.max(280, Math.round(viewH * 0.72));
+      webAodCanvas.width = Math.max(240, Math.round(viewW * dpr));
+      webAodCanvas.height = Math.max(360, Math.round(viewH * dpr));
     }
   }
 
@@ -1253,6 +1262,7 @@
     const cLerp = 1 - Math.exp(-3.6 * clamp(dt, 0.004, 0.08));
     curPrimaryRgb = mixRgb(curPrimaryRgb, theme.primary, cLerp);
     curSecRgb = mixRgb(curSecRgb, theme.secondary, cLerp);
+    curPeakRgb = mixRgb(curPeakRgb, theme.peak || [255, 74, 38], cLerp);
     const wantDark = webAodOpen ? 1 : (theme.isDark ? 1 : 0);
     curCoreDark += (wantDark - curCoreDark) * cLerp;
     curGlass += ((webAodOpen ? 0.52 : cfg.glass / 100) - curGlass) * (1 - Math.exp(-9.0 * clamp(dt, 0.004, 0.08)));
@@ -1308,6 +1318,9 @@
       gl.uniform1f(uniforms.uPeak, smoothLevels.peak);
       gl.uniform3f(uniforms.uPrimary, curPrimaryRgb[0] / 255, curPrimaryRgb[1] / 255, curPrimaryRgb[2] / 255);
       gl.uniform3f(uniforms.uSecondary, curSecRgb[0] / 255, curSecRgb[1] / 255, curSecRgb[2] / 255);
+      if (uniforms.uPeakAccent) {
+        gl.uniform3f(uniforms.uPeakAccent, curPeakRgb[0] / 255, curPeakRgb[1] / 255, curPeakRgb[2] / 255);
+      }
       gl.uniform1f(uniforms.uIsDark, curCoreDark);
       gl.uniform1f(uniforms.uGlass, curGlass);
       gl.uniform1f(uniforms.uRipple, world.rippleAmp);
@@ -1931,9 +1944,17 @@
     cachedThemeTarget = initial;
     curPrimaryRgb = initial.primary;
     curSecRgb = initial.secondary;
+    curPeakRgb = initial.peak || [255, 74, 38];
     curCoreDark = initial.isDark ? 1 : 0;
 
     root.addEventListener('resize', resize, { passive: true });
+    if (typeof root.ResizeObserver === 'function' && canvas) {
+      try {
+        const ro = new root.ResizeObserver(() => resize());
+        ro.observe(canvas);
+        if (root.document.body) ro.observe(root.document.body);
+      } catch (_) {}
+    }
     root.document.addEventListener('visibilitychange', () => {
       webAodBrightDragging = false;
       clearPointerAttractor(true);

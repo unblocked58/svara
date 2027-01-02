@@ -10,10 +10,11 @@
   position: fixed;
   inset: 0;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   pointer-events: none;
   z-index: 0;
   opacity: 1;
+  filter: none !important;
   display: none;
 }
 
@@ -24,8 +25,25 @@
   height: 100%;
   pointer-events: none;
   z-index: 2;
-  opacity: 0.94;
+  opacity: 0.96;
+  filter: none !important;
   display: none;
+}
+
+/* Keep Now Playing audio visualizer sharp & unobstructed */
+#np-visualizer {
+  position: relative;
+  z-index: 4;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Never blur the live ferrofluid canvas through #main-scroll */
+html[data-beta-ferrofluid="on"] #main-scroll {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: transparent !important;
 }
 
 html[data-beta-ferrofluid="on"] #svara-ferrofluid-canvas,
@@ -258,7 +276,7 @@ html[data-beta-ferrofluid="on"] #ai-drawer {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.18em;
-  color: var(--accent, #74B587);
+  color: var(--accent, #F8E7A0);
   text-transform: uppercase;
 }
 
@@ -292,8 +310,8 @@ html[data-beta-ferrofluid="on"] #ai-drawer {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--accent, #78B88A);
-  color: #08110B;
+  background: var(--accent, #F8E7A0);
+  color: var(--accent-fg, #180C20);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
   transition: transform 120ms ease;
 }
@@ -354,7 +372,7 @@ html[data-beta-ferrofluid="on"] #ai-drawer {
 
 #web-aod-bright-zone.is-adjusting::after {
   height: 64px;
-  background: var(--accent, #74B587);
+  background: var(--accent, #F8E7A0);
 }
 
 #web-aod-bright-hud {
@@ -401,5 +419,5 @@ html[data-beta-ferrofluid="on"] #ai-drawer {
   width: 100%;
   height: 75%;
   border-radius: 999px;
-  background: var(--accent, #78B88A);
+  background: var(--accent, #F8E7A0);
 }

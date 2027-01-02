@@ -11,7 +11,7 @@
   let pendingSkipDir = 0; // -1 prev, +1 next, 0 neutral
   let scrollObserver = null;
 
-  const DEFAULT_DARK_RGB = [116, 181, 135];
+  const DEFAULT_DARK_RGB = [248, 231, 160];
   const DEFAULT_LIGHT_RGB = [74, 124, 89];
 
   function prefersReducedMotion() {

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
-  <meta name="theme-color" content="#0C0F0E" />
+  <meta name="theme-color" content="#180C20" />
   <meta name="format-detection" content="telephone=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -61,23 +61,23 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./tokens.css?v=20270101a" />
+  <link rel="stylesheet" href="./tokens.css?v=20270102-plum1" />
   <link rel="stylesheet" href="./styles.css?v=20270102-full1" />
   <link rel="stylesheet" href="./motion.css?v=20270102-full1" />
-  <link rel="stylesheet" href="./customize.css?v=20261225f" />
+  <link rel="stylesheet" href="./customize.css?v=20270102-plum1" />
   <link rel="stylesheet" href="./pro-features.css?v=20261229a" />
   <link rel="stylesheet" href="./party-mode.css?v=20261228d" />
-  <link rel="stylesheet" href="./ferrofluid.css?v=20261230c" />
-  <link rel="stylesheet" href="./redesign.css?v=20270102-polish2" />
+  <link rel="stylesheet" href="./ferrofluid.css?v=20270102-plum1" />
+  <link rel="stylesheet" href="./redesign.css?v=20270102-plum1" />
   <script src="./elastic-search.js?v=20261228a"></script>
   <script src="./smart-search.js?v=20270102-full1"></script>
   <script src="./community-albums.js?v=20261230c"></script>
   <script src="./albums.js?v=20261230j"></script>
-  <script src="./customize.js?v=20270102-polish1"></script>
-  <script src="./ferrofluid.js?v=20261230c"></script>
+  <script src="./customize.js?v=20270102-plum1"></script>
+  <script src="./ferrofluid.js?v=20270102-plum1"></script>
   <script src="./beta-ai.js?v=20261225f"></script>
   <script src="./pro-features.js?v=20261230c"></script>
-  <script src="./motion.js?v=20270102-full1" defer></script>
+  <script src="./motion.js?v=20270102-plum1" defer></script>
   <script>window.SVARA_PARTY_URL = 'https://svara-party-worker.grandhi-12103606.workers.dev';</script>
   <script defer src="./party-mode.js?v=20270102-full1"></script>
 </head>
@@ -899,7 +899,7 @@
       activeQuickPick: null,
       catalogMode: 'all', // 'all' | 'radio'
       includeYouTube: loadStorage('svara_include_youtube', false),
-      appIcon: loadStorage('svara_app_icon', 'sage'),
+      appIcon: loadStorage('svara_app_icon', 'plum'),
       ytPipEnabled: loadStorage('svara_yt_pip_enabled', true),
       sidebarOpen: false,
       latestTracks: {},
@@ -961,6 +961,7 @@
 
     // Native Svara Android plugin constants & helpers (declared before applyTheme/renderCurrentView)
     const APP_ICON_THEMES = [
+      { id: 'plum',       label: 'Plum',       bg: '#3B1F4A', fg: '#F8E7A0', dotFg: '#FF4A26' },
       { id: 'sage',       label: 'Sage',       bg: '#4A7C59', fg: '#FFFFFF' },
       { id: 'midnight',   label: 'Midnight',   bg: '#1A1E1C', fg: '#6DA37D' },
       { id: 'terracotta', label: 'Clay',       bg: '#C87A5B', fg: '#FFF6F1' },
@@ -975,12 +976,13 @@
 
     function applyBrandIconTheme() {
       const theme = APP_ICON_THEMES.find(x => x.id === state.appIcon) || APP_ICON_THEMES[0];
-      const border = theme.id === 'cream' ? '1px solid rgba(74,124,89,0.28)' : (theme.id === 'midnight' ? '1px solid rgba(109,163,125,0.25)' : '1px solid transparent');
+      const dotColor = theme.dotFg || theme.fg;
+      const border = theme.id === 'cream' ? '1px solid rgba(74,124,89,0.28)' : (theme.id === 'midnight' ? '1px solid rgba(109,163,125,0.25)' : (theme.id === 'plum' ? '1px solid rgba(248,231,160,0.26)' : '1px solid transparent'));
       document.querySelectorAll('.svara-brand-icon').forEach(el => {
         el.style.background = theme.bg;
         el.style.border = border;
         el.querySelectorAll('path').forEach(p => p.setAttribute('stroke', theme.fg));
-        el.querySelectorAll('circle').forEach(c => c.setAttribute('fill', theme.fg));
+        el.querySelectorAll('circle').forEach(c => c.setAttribute('fill', dotColor));
       });
       if (window.SvaraCustomize && typeof window.SvaraCustomize.applyAll === 'function') {
         window.SvaraCustomize.applyAll(theme.id);
@@ -990,7 +992,7 @@
       // Update browser tab favicon to match selected app icon color
       const fav = document.querySelector('link[rel="icon"]');
       if (fav) {
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${theme.bg}"/><path d="M14 38C14 27 22 18 32 18C42 18 50 27 50 38" fill="none" stroke="${theme.fg}" stroke-width="5" stroke-linecap="round"/><path d="M22 42C22 35 26.5 30 32 30C37.5 30 42 35 42 42" fill="none" stroke="${theme.fg}" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="46" r="4.5" fill="${theme.fg}"/></svg>`;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${theme.bg}"/><path d="M14 38C14 27 22 18 32 18C42 18 50 27 50 38" fill="none" stroke="${theme.fg}" stroke-width="5" stroke-linecap="round"/><path d="M22 42C22 35 26.5 30 32 30C37.5 30 42 35 42 42" fill="none" stroke="${theme.fg}" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="46" r="4.5" fill="${dotColor}"/></svg>`;
         fav.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
       }
     }
@@ -6765,7 +6767,7 @@
       return { bass: bAvg, mid: mAvg, treble: tAvg, rms: (bAvg + mAvg + tAvg) / 3, peak: Math.max(0, bAvg - 0.35) * 1.4, bands };
     };
 
-    // Full-Screen Now Playing + Live Visualizer Canvas
+    // Full-Screen Now Playing + Live Visualizer Canvas (DPR-sharp & theme-aware)
     function startVisualizer() {
       stopVisualizer();
       const canvas = document.getElementById('np-visualizer');
@@ -6773,21 +6775,42 @@
       const ctx2d = canvas.getContext('2d');
       const bars = 32;
       const dataArr = analyserNode ? new Uint8Array(analyserNode.frequencyBinCount) : null;
-      let cachedAccent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#74B587';
+      let cachedAccent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#F8E7A0';
+      let cachedPeak = getComputedStyle(document.documentElement).getPropertyValue('--warm').trim() || '#FF4A26';
       window._svaraVizThemeDirty = false;
+      let viewW = 280, viewH = 36;
+      const syncVizSize = () => {
+        const r = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = Math.max(120, Math.round(r.width || 280));
+        viewH = Math.max(24, Math.round(r.height || 36));
+        const targetW = Math.round(viewW * dpr);
+        const targetH = Math.round(viewH * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      syncVizSize();
+      if (typeof ResizeObserver === 'function' && !canvas._svaraVizRo) {
+        canvas._svaraVizRo = new ResizeObserver(syncVizSize);
+        canvas._svaraVizRo.observe(canvas);
+      }
 
       function draw(now) {
         if (document.getElementById('now-playing-modal').classList.contains('hidden')) {
           vizRaf = null;
           return;
         }
-        const w = canvas.width, h = canvas.height;
+        const w = viewW, h = viewH;
         ctx2d.clearRect(0, 0, w, h);
         if (window._svaraVizThemeDirty) {
-          cachedAccent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#74B587';
+          const cs = getComputedStyle(document.documentElement);
+          cachedAccent = cs.getPropertyValue('--accent').trim() || '#F8E7A0';
+          cachedPeak = cs.getPropertyValue('--warm').trim() || '#FF4A26';
           window._svaraVizThemeDirty = false;
         }
-        ctx2d.fillStyle = cachedAccent;
 
         let hasLive = false;
         if (analyserNode && state.isPlaying && getCurrentTrack() && !getCurrentTrack().isYouTube) {
@@ -6796,7 +6819,7 @@
         }
 
         const gap = 3;
-        const barW = (w - gap * (bars - 1)) / bars;
+        const barW = Math.max(2, (w - gap * (bars - 1)) / bars);
         for (let i = 0; i < bars; i++) {
           let level;
           if (hasLive) {
@@ -6807,10 +6830,11 @@
           } else {
             level = 0.08;
           }
-          const barH = Math.max(4, Math.min(h - 4, level * (h - 4)));
+          const barH = Math.max(3, Math.min(h - 4, level * (h - 4)));
           const x = i * (barW + gap);
           const y = (h - barH) / 2;
-          ctx2d.globalAlpha = 0.45 + level * 0.55;
+          ctx2d.fillStyle = level > 0.68 ? cachedPeak : cachedAccent;
+          ctx2d.globalAlpha = 0.55 + level * 0.45;
           ctx2d.beginPath();
           if (ctx2d.roundRect) ctx2d.roundRect(x, y, barW, barH, 3);
           else ctx2d.rect(x, y, barW, barH);
@@ -8175,7 +8199,7 @@
 
         ${window.SvaraPro && typeof window.SvaraPro.renderSettingsExtrasHtml === 'function' ? window.SvaraPro.renderSettingsExtrasHtml() : ''}
         <div class="flex items-center justify-between gap-2 pt-2 border-t border-soft text-[11px] text-mut">
-          <span>Svara Web v2.5.0 • shell-polish2</span>
+          <span>Svara Web v2.5.0 • plum-butter-poppy</span>
           <button type="button" onclick="clearSvaraShellCache()" class="px-2.5 py-1 rounded-full surface border border-soft text-[11px] font-medium text-sec hover:text-[var(--text-primary)] whitespace-nowrap shrink-0">Clear Cache &amp; Reload</button>
         </div>
       `;
