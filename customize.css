@@ -86,6 +86,87 @@ html[data-icon-theme="plum"] .svara-sidebar-rail .nav-btn.is-active {
   box-shadow: inset 3px 0 0 #FF4A26, 0 8px 22px -14px rgba(255, 74, 38, 0.45);
 }
 
+/* ----- BASALT & SAFFRON (60% #0D0F12 / 30% #E5E9F0 / 10% #FFB020) ----- */
+html.dark[data-icon-theme="basalt"] {
+  --bg-app: #0D0F12;
+  --bg-surface: #161A20;
+  --bg-subtle: #1C2128;
+  --bg-hover: #242B34;
+  --text-primary: #E5E9F0;
+  --text-secondary: #C5CDD8;
+  --text-muted: #8E98A6;
+  --border-soft: rgba(229, 233, 240, 0.12);
+  --accent: #FFB020;
+  --accent-hover: #FFC14D;
+  --accent-fg: #0D0F12;
+  --accent-soft: rgba(255, 176, 32, 0.16);
+  --accent-text: #FFB020;
+  --warm: #FFB020;
+  --warm-fg: #0D0F12;
+  --warm-text: #FFB020;
+  --warm-soft: rgba(255, 176, 32, 0.16);
+  --theme-ambient-rgb: 229, 233, 240;
+  --theme-ambient-sec-rgb: 28, 33, 40;
+  --theme-peak-rgb: 255, 176, 32;
+  --ambient-rgb: 229, 233, 240;
+  --ambient-secondary-rgb: 28, 33, 40;
+  --glass-bg: rgba(22, 26, 32, 0.78);
+  --glass-strong-bg: rgba(13, 15, 18, 0.88);
+  --glass-border: rgba(229, 233, 240, 0.14);
+  --player-lyrics-bg: rgba(22, 26, 32, 0.72);
+}
+
+html:not(.dark)[data-icon-theme="basalt"] {
+  --bg-app: #F9FAFB;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #ECEFF4;
+  --bg-hover: #E0E5EE;
+  --text-primary: #14181F;
+  --text-secondary: #2D3542;
+  --text-muted: #556070;
+  --border-soft: rgba(20, 24, 31, 0.12);
+  --accent: #14181F;
+  --accent-hover: #252C38;
+  --accent-fg: #F9FAFB;
+  --accent-soft: rgba(20, 24, 31, 0.10);
+  --accent-text: #14181F;
+  --warm: #C47400;
+  --warm-fg: #FFFFFF;
+  --warm-text: #8F5400;
+  --warm-soft: rgba(196, 116, 0, 0.14);
+  --theme-ambient-rgb: 20, 24, 31;
+  --theme-ambient-sec-rgb: 236, 239, 244;
+  --theme-peak-rgb: 196, 116, 0;
+  --ambient-rgb: 20, 24, 31;
+  --ambient-secondary-rgb: 236, 239, 244;
+  --glass-bg: rgba(255, 255, 255, 0.68);
+  --glass-strong-bg: rgba(249, 250, 251, 0.80);
+  --glass-border: rgba(20, 24, 31, 0.12);
+  --player-lyrics-bg: rgba(255, 255, 255, 0.82);
+}
+
+html.dark[data-icon-theme="basalt"] #seek-slider::-webkit-slider-thumb,
+html.dark[data-icon-theme="basalt"] #np-seek-slider::-webkit-slider-thumb,
+html.dark[data-icon-theme="basalt"] #seek-slider::-moz-range-thumb,
+html.dark[data-icon-theme="basalt"] #np-seek-slider::-moz-range-thumb {
+  background: #FFB020;
+  box-shadow: 0 0 0 3px rgba(229, 233, 240, 0.28), 0 4px 14px rgba(255, 176, 32, 0.45);
+}
+
+html:not(.dark)[data-icon-theme="basalt"] #seek-slider::-webkit-slider-thumb,
+html:not(.dark)[data-icon-theme="basalt"] #np-seek-slider::-webkit-slider-thumb,
+html:not(.dark)[data-icon-theme="basalt"] #seek-slider::-moz-range-thumb,
+html:not(.dark)[data-icon-theme="basalt"] #np-seek-slider::-moz-range-thumb {
+  background: #C47400;
+  box-shadow: 0 0 0 3px rgba(20, 24, 31, 0.16), 0 4px 12px rgba(196, 116, 0, 0.35);
+}
+
+html[data-icon-theme="basalt"] .svara-sidebar-rail .nav-btn.accent-soft-bg,
+html[data-icon-theme="basalt"] .svara-sidebar-rail .nav-btn[aria-current="page"],
+html[data-icon-theme="basalt"] .svara-sidebar-rail .nav-btn.is-active {
+  box-shadow: inset 3px 0 0 var(--warm), 0 8px 22px -14px rgba(255, 176, 32, 0.36);
+}
+
 /* ----- SAGE (Calm green) ----- */
 html.dark[data-icon-theme="sage"] {
   --bg-app: #0C0F0E;

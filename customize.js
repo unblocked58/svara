@@ -27,6 +27,7 @@
 
   const THEME_META = {
     plum:     { label: 'Plum',     darkBg: '#180C20', lightBg: '#FBF7F0', iconBg: '#3B1F4A', iconGrad: ['#4E2A61', '#22122D'], iconFg: '#F8E7A0', dotFg: '#FF4A26' },
+    basalt:   { label: 'Basalt',   darkBg: '#0D0F12', lightBg: '#F9FAFB', iconBg: '#1C2128', iconGrad: ['#262D36', '#0D0F12'], iconFg: '#E5E9F0', dotFg: '#FFB020' },
     sage:     { label: 'Sage',     darkBg: '#0C0F0E', lightBg: '#F7F5F0', iconBg: '#4A7C59', iconGrad: ['#568E67', '#2E4F42'], iconFg: '#FFFFFF' },
     midnight: { label: 'Midnight', darkBg: '#090B0A', lightBg: '#F1F4F2', iconBg: '#1A1E1C', iconGrad: ['#262C29', '#111513'], iconFg: '#6DA37D' },
     ocean:    { label: 'Ocean',    darkBg: '#0B0F13', lightBg: '#F1F5F8', iconBg: '#4B6D88', iconGrad: ['#5C83A1', '#31495D'], iconFg: '#FFFFFF' },
@@ -551,7 +552,7 @@
               </button>
             </div>
           </div>
-          <div class="grid grid-cols-5 gap-1.5 sm:gap-2">
+          <div class="grid grid-cols-3 gap-2">
             ${renderPaletteSwatches(activeIcon)}
           </div>
           ${playerOnly ? '' : renderCustomColorsPanel(activeIcon)}
